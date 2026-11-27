@@ -285,11 +285,12 @@ INSERT INTO clinic_alerts (clinic_id, kind, authorization_id, milestone)
   ON CONFLICT (clinic_id, dedupe_key) DO NOTHING;
 SELECT is((SELECT count(*)::int FROM clinic_alerts WHERE authorization_id = '88888888-0000-4000-a000-000000000001'), 1,
   'job de alertas é idempotente (sem duplicar)');
-SELECT throws_ok($$ INSERT INTO patient_link_invites (clinic_id, patient_id, email_normalized, token_sha256, expires_at, created_by)
-  VALUES ('22222222-0000-4000-a000-00000000000a', '33333333-0000-4000-a000-0000000000a2', 'qa2@example.test', repeat('c',64),
+-- S4/110100: um convite aberto por (paciente, responsável).
+SELECT throws_ok($$ INSERT INTO patient_link_invites (clinic_id, patient_id, guardian_id, email_normalized, token_sha256, expires_at, created_by)
+  VALUES ('22222222-0000-4000-a000-00000000000a', '33333333-0000-4000-a000-0000000000a1', (SELECT id FROM public.patient_guardians WHERE email = 'qa-r3-familia-a@example.test'), 'qa-r3-familia-a@example.test', repeat('c',64),
           now() + interval '1 day', '11111111-0000-4000-a000-000000000001'),
-         ('22222222-0000-4000-a000-00000000000a', '33333333-0000-4000-a000-0000000000a2', 'qa2@example.test', repeat('d',64),
-          now() + interval '1 day', '11111111-0000-4000-a000-000000000001') $$, '23505', NULL, 'um convite aberto por paciente');
+         ('22222222-0000-4000-a000-00000000000a', '33333333-0000-4000-a000-0000000000a1', (SELECT id FROM public.patient_guardians WHERE email = 'qa-r3-familia-a@example.test'), 'qa-r3-familia-a@example.test', repeat('d',64),
+          now() + interval '1 day', '11111111-0000-4000-a000-000000000001') $$, '23505', NULL, 'um convite aberto por paciente e responsável');
 UPDATE clinic_sessions SET status = 'realizada', session_date = current_date + 90 WHERE id = '66666666-0000-4000-a000-000000000002';
 SELECT is((SELECT sessions_done::int FROM insurance_authorization_balance WHERE authorization_id = '88888888-0000-4000-a000-000000000001'), 0,
   'sessão fora da validade não consome saldo');
