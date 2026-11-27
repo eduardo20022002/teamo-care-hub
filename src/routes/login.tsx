@@ -64,7 +64,8 @@ function LoginPage() {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [submitting, setSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-  const [emailNotConfirmed, setEmailNotConfirmed] = useState(false);
+  // Mensagem do aviso de e-mail não confirmado (null = sem aviso).
+  const [emailNotConfirmed, setEmailNotConfirmed] = useState<string | null>(null);
   const [inviteOwnerName, setInviteOwnerName] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -122,15 +123,15 @@ function LoginPage() {
     if (!res.ok) {
       if (res.emailNotConfirmed) {
         try { sessionStorage.setItem("teamo:pendingEmail", parsed.data.email); } catch { /* ok */ }
-        setEmailNotConfirmed(true);
+        setEmailNotConfirmed(res.error ?? "Seu e-mail ainda não foi confirmado.");
       } else {
-        setEmailNotConfirmed(false);
+        setEmailNotConfirmed(null);
         toast.error(res.error ?? "Não foi possível entrar.");
       }
       if (res.rateLimitSeconds) setCooldown(res.rateLimitSeconds);
       return;
     }
-    setEmailNotConfirmed(false);
+    setEmailNotConfirmed(null);
     toast.success("Bem-vindo de volta!");
     if (therapistInvite) {
       navigate({ to: "/convite-terapeuta/$token/aceitar", params: { token: therapistInvite } });
@@ -251,10 +252,10 @@ function LoginPage() {
           {emailNotConfirmed && (
             <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <span className="mt-0.5 text-base">✉️</span>
-              <p>
-                Seu e-mail ainda não foi confirmado.{" "}
+              <p role="alert">
+                {emailNotConfirmed}{" "}
                 <Link to="/verificar-conta" className="font-medium text-primary hover:underline">
-                  Verificar agora →
+                  Digitar o código agora →
                 </Link>
               </p>
             </div>

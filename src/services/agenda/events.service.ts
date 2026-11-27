@@ -8,6 +8,7 @@ import type {
 import type { AgendaEventInput } from "@/lib/agenda/validation";
 import { combineDateTime } from "@/lib/agenda/format";
 import { expandOccurrences, isIndefinite } from "@/lib/agenda/occurrences";
+import { friendlyAgendaError } from "@/lib/errors/friendly-error";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -223,11 +224,9 @@ const SESSION_TYPE_LABELS: Record<string, string> = {
   familiar: "Familiar",
 };
 
-function mapError(message: string): string {
-  if (/network|failed to fetch/i.test(message)) {
-    return "Sem conexão com o servidor. Tente novamente.";
-  }
-  return "Não foi possível concluir a operação. Tente novamente.";
+/** Erro do PostgREST/Postgres → mensagem amigável (nunca a mensagem crua do servidor). */
+function mapError(error: unknown): string {
+  return friendlyAgendaError(error).message;
 }
 
 const SELECT_WITH_RELATIONS =
@@ -244,7 +243,7 @@ export async function listAgendaEvents(opts?: { from?: string; to?: string }): P
     .gte("start_at", from)
     .lte("start_at", to)
     .order("start_at", { ascending: true });
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error));
   return (data ?? []) as unknown as AgendaEventWithRelations[];
 }
 
@@ -314,7 +313,7 @@ export async function createAgendaEvent(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .insert(rows as any)
     .select();
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error));
   const inserted = (data as unknown as AgendaEvent[]) ?? [];
   // Ocorrência âncora (a mais próxima da data informada) para retorno/links.
   const created =
@@ -426,7 +425,7 @@ export async function createTherapistSession(
       } as any)
       .select()
       .single();
-    if (error) throw new Error(mapError(error.message));
+    if (error) throw new Error(mapError(error));
     return data as unknown as AgendaEvent;
   }
 
@@ -450,7 +449,7 @@ export async function createTherapistSession(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .insert(rows as any)
     .select();
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error));
 
   // Retorna a primeira ocorrência (a mais próxima)
   return (data as unknown as AgendaEvent[])[0];
@@ -462,7 +461,7 @@ export async function deleteAgendaEvent(id: string): Promise<void> {
     .from("agenda_events")
     .delete()
     .eq("id", id);
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error));
 }
 
 /**
@@ -480,7 +479,7 @@ export async function deleteAgendaSeries(
     .delete()
     .eq("series_id", seriesId)
     .gte("start_at", from);
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error));
 }
 
 /** Reagenda uma ocorrência (move data/hora). Não altera as demais da série. */
@@ -494,7 +493,7 @@ export async function rescheduleAgendaEvent(
     .from("agenda_events")
     .update({ start_at: newStartISO, end_at: newEndISO ?? null })
     .eq("id", id);
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error));
 }
 
 /**
@@ -510,7 +509,7 @@ export async function extendAgendaSeries(seriesId: string): Promise<number> {
     .eq("series_id", seriesId)
     .order("start_at", { ascending: false })
     .limit(1);
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error));
   const lastRow = (data as unknown as AgendaEvent[])?.[0];
   if (!lastRow || !isIndefinite(lastRow.recurrence)) return 0;
 
@@ -546,7 +545,7 @@ export async function extendAgendaSeries(seriesId: string): Promise<number> {
     .from("agenda_events")
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .insert(rows as any);
-  if (insErr) throw new Error(mapError(insErr.message));
+  if (insErr) throw new Error(mapError(insErr));
   return rows.length;
 }
 
@@ -561,7 +560,7 @@ export async function updateAgendaEventStatus(
     .from("agenda_events")
     .update({ status })
     .eq("id", id);
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error));
 }
 
 // ─── Lembretes do responsável em sessões do terapeuta ─────────────────────────
@@ -583,7 +582,7 @@ export async function getParentEventReminder(
     .select("one_day_before, one_hour_before")
     .eq("event_id", eventId)
     .maybeSingle();
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error));
   return {
     oneDayBefore: (data as any)?.one_day_before ?? false,
     oneHourBefore: (data as any)?.one_hour_before ?? false,
@@ -608,5 +607,5 @@ export async function upsertParentEventReminder(
       },
       { onConflict: "parent_id,event_id" },
     );
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error));
 }
