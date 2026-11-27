@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { OutroTypeData } from "@/types/agenda";
 import { FieldLabel } from "./primitives/FieldLabel";
 
@@ -8,10 +9,14 @@ interface Props {
 }
 
 export function OutroFields({ data, onChange, disabled }: Props) {
+  const notesId = useId();
   return (
     <div>
-      <FieldLabel optional>Observações</FieldLabel>
+      <FieldLabel optional htmlFor={notesId}>
+        Observações
+      </FieldLabel>
       <textarea
+        id={notesId}
         value={data.notes ?? ""}
         onChange={(e) => onChange({ notes: e.target.value || undefined })}
         placeholder="Detalhes do compromisso"

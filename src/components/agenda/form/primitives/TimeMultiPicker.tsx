@@ -32,6 +32,7 @@ export function TimeMultiPicker({
           <div className="relative min-w-0 flex-1">
             <input
               type="time"
+              aria-label={`Horário ${idx + 1}`}
               value={t}
               onChange={(e) => {
                 if (value.length === 0) onChange([e.target.value]);

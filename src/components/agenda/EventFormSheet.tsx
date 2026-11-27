@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { Calendar, ChevronDown, Clock, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -54,6 +54,7 @@ export function EventFormSheet({
   professionals,
   defaultChildId,
 }: Props) {
+  const fieldId = useId();
   const [type, setType] = useState<AgendaEventType>("medicacao");
   const [title, setTitle] = useState("");
   const [childId, setChildId] = useState<string>(
@@ -226,8 +227,12 @@ export function EventFormSheet({
 
         <form onSubmit={handleSubmit} noValidate>
           {/* Tipo */}
-          <FieldLabel>Tipo</FieldLabel>
-          <div className="-mr-5 mb-3.5 flex gap-2 overflow-x-auto pb-1">
+          <FieldLabel id={`${fieldId}-type`}>Tipo</FieldLabel>
+          <div
+            role="group"
+            aria-labelledby={`${fieldId}-type`}
+            className="-mr-5 mb-3.5 flex gap-2 overflow-x-auto pb-1"
+          >
             {AGENDA_EVENT_TYPES.map((k) => {
               const t = TYPE_STYLES[k];
               const active = k === type;
@@ -252,8 +257,9 @@ export function EventFormSheet({
           </div>
 
           {/* Título */}
-          <FieldLabel>Título</FieldLabel>
+          <FieldLabel htmlFor={`${fieldId}-title`}>Título</FieldLabel>
           <input
+            id={`${fieldId}-title`}
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -278,9 +284,12 @@ export function EventFormSheet({
             </div>
           ) : childrenList.length > 1 ? (
             <>
-              <FieldLabel className="mt-3.5">Criança</FieldLabel>
+              <FieldLabel className="mt-3.5" htmlFor={`${fieldId}-child`}>
+                Criança
+              </FieldLabel>
               <div className="relative">
                 <select
+                  id={`${fieldId}-child`}
                   value={childId}
                   onChange={(e) => setChildId(e.target.value)}
                   disabled={submitting}
@@ -303,11 +312,12 @@ export function EventFormSheet({
           ) : null}
 
           {/* Profissional */}
-          <FieldLabel optional className="mt-3.5">
+          <FieldLabel optional className="mt-3.5" htmlFor={`${fieldId}-professional`}>
             Profissional
           </FieldLabel>
           <div className="relative">
             <select
+              id={`${fieldId}-professional`}
               value={professionalId}
               onChange={(e) => {
                 setProfessionalId(e.target.value);
@@ -333,6 +343,7 @@ export function EventFormSheet({
           {!professionalId && (
             <input
               type="text"
+              aria-label="Nome do profissional"
               value={professionalNameRaw}
               onChange={(e) => setProfessionalNameRaw(e.target.value)}
               placeholder="ou digite o nome do profissional"
@@ -346,9 +357,10 @@ export function EventFormSheet({
           {/* Data + Hora */}
           <div className="mt-3.5 grid grid-cols-2 gap-2.5">
             <div className="min-w-0">
-              <FieldLabel>Data</FieldLabel>
+              <FieldLabel htmlFor={`${fieldId}-date`}>Data</FieldLabel>
               <div className="relative min-w-0">
                 <input
+                  id={`${fieldId}-date`}
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
@@ -364,9 +376,10 @@ export function EventFormSheet({
               </div>
             </div>
             <div className="min-w-0">
-              <FieldLabel>Hora</FieldLabel>
+              <FieldLabel htmlFor={`${fieldId}-start`}>Hora</FieldLabel>
               <div className="relative min-w-0">
                 <input
+                  id={`${fieldId}-start`}
                   type="time"
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
@@ -382,11 +395,12 @@ export function EventFormSheet({
               </div>
             </div>
           </div>
-          <FieldLabel optional className="mt-3.5">
+          <FieldLabel optional className="mt-3.5" htmlFor={`${fieldId}-end`}>
             Hora final
           </FieldLabel>
           <div className="relative">
             <input
+              id={`${fieldId}-end`}
               type="time"
               value={endTime}
               onChange={(e) => setEndTime(e.target.value)}
@@ -402,10 +416,11 @@ export function EventFormSheet({
           </div>
 
           {/* Local */}
-          <FieldLabel optional className="mt-3.5">
+          <FieldLabel optional className="mt-3.5" htmlFor={`${fieldId}-locale`}>
             Local
           </FieldLabel>
           <input
+            id={`${fieldId}-locale`}
             type="text"
             value={locale}
             onChange={(e) => setLocale(e.target.value)}
@@ -506,8 +521,12 @@ export function EventFormSheet({
 
           {/* Lembretes */}
           <div className="mt-4">
-            <FieldLabel>Lembretes</FieldLabel>
-            <div className="flex flex-col gap-2">
+            <FieldLabel id={`${fieldId}-reminders`}>Lembretes</FieldLabel>
+            <div
+              role="group"
+              aria-labelledby={`${fieldId}-reminders`}
+              className="flex flex-col gap-2"
+            >
               {([
                 ["oneDayBefore", "1 dia antes"],
                 ["oneHourBefore", "1 hora antes"],

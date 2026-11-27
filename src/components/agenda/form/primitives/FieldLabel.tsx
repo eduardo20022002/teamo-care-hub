@@ -4,11 +4,17 @@ interface Props {
   children: ReactNode;
   optional?: boolean;
   className?: string;
+  /** id do input/select/textarea associado (acessibilidade). */
+  htmlFor?: string;
+  /** id do próprio rótulo, para grupos (aria-labelledby). */
+  id?: string;
 }
 
-export function FieldLabel({ children, optional, className = "" }: Props) {
+export function FieldLabel({ children, optional, className = "", htmlFor, id }: Props) {
   return (
     <label
+      htmlFor={htmlFor}
+      id={id}
       className={`mb-1.5 block text-[12.5px] font-semibold ${className}`}
       style={{ color: "#374151", letterSpacing: "-0.005em" }}
     >

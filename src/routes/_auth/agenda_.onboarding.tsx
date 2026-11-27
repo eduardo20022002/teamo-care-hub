@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, ChevronDown, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -622,6 +622,7 @@ function RoutineExpandedCard({
     value: RoutineProfile[K],
   ) => void;
 }) {
+  const fieldId = useId();
   const t = TYPE_STYLES[suggestion.type];
   const showDays =
     profile.freq === "weekly" || profile.freq === "biweekly";
@@ -721,12 +722,13 @@ function RoutineExpandedCard({
         {showDays && (
           <div>
             <div
+              id={`${fieldId}-days`}
               className="mb-1.5 text-[11.5px] font-bold uppercase tracking-[0.02em]"
               style={{ color: "#6B7280" }}
             >
               Dia da semana
             </div>
-            <div className="flex gap-1.5">
+            <div role="group" aria-labelledby={`${fieldId}-days`} className="flex gap-1.5">
               {DAY_LABELS.map((label, i) => {
                 const on = profile.daysOfWeek.includes(i);
                 return (
@@ -751,12 +753,14 @@ function RoutineExpandedCard({
 
         <div>
           <div
+            id={`${fieldId}-time`}
             className="mb-1.5 text-[11.5px] font-bold uppercase tracking-[0.02em]"
             style={{ color: "#6B7280" }}
           >
             Horário
           </div>
           <input
+            aria-labelledby={`${fieldId}-time`}
             type="time"
             value={profile.time}
             onChange={(e) => onChange("time", e.target.value)}
@@ -776,6 +780,7 @@ function RoutineExpandedCard({
 
         <div>
           <div
+            id={`${fieldId}-professional`}
             className="mb-1.5 text-[11.5px] font-bold uppercase tracking-[0.02em]"
             style={{ color: "#6B7280" }}
           >
@@ -784,6 +789,7 @@ function RoutineExpandedCard({
           </div>
           <div className="relative">
             <select
+              aria-labelledby={`${fieldId}-professional`}
               value={profile.professionalId}
               onChange={(e) => onChange("professionalId", e.target.value)}
               className="h-10 w-full appearance-none rounded-[10px] border bg-[#F6F7FB] px-3 pr-9 text-[13.5px] outline-none"

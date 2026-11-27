@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { AGENDA_BRAND } from "@/lib/agenda/tokens";
 import type { RecurrenceConfig } from "@/types/agenda";
 import { ChipGroup } from "../primitives/ChipGroup";
@@ -33,6 +34,7 @@ export function GenericRecurrence({
   activeTint = AGENDA_BRAND.tint,
   disabled,
 }: Props) {
+  const endsOnId = useId();
   const choice = toChoice(value);
   const currentEndsOn =
     value.freq === "weekly" || value.freq === "custom" ? value.endsOn : undefined;
@@ -63,6 +65,7 @@ export function GenericRecurrence({
           <span className="text-[13px] text-[#4B5563]">A cada</span>
           <input
             type="number"
+            aria-label="A cada quantos dias"
             min="1"
             max="365"
             inputMode="numeric"
@@ -82,8 +85,11 @@ export function GenericRecurrence({
       </AnimatedReveal>
       <AnimatedReveal show={choice !== "once"}>
         <div className="mt-3">
-          <FieldLabel optional>Até quando?</FieldLabel>
+          <FieldLabel optional htmlFor={endsOnId}>
+            Até quando?
+          </FieldLabel>
           <input
+            id={endsOnId}
             type="date"
             value={currentEndsOn ?? ""}
             onChange={(e) => setEndsOn(e.target.value || undefined)}

@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useId, useMemo } from "react";
 import { Plus, Trash2, Eye, EyeOff, Loader2, Link2, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
@@ -188,6 +188,7 @@ function GoalPickerSheet({
 // ─── Página ───────────────────────────────────────────────────────────────────
 
 function SessionPlanPage() {
+  const fieldId = useId();
   const navigate = useNavigate();
   const { eventId } = Route.useParams();
   const savePlan = useSaveSessionPlan();
@@ -391,10 +392,14 @@ function SessionPlanPage() {
           <div className="flex flex-col gap-4">
             {/* Objetivo geral */}
             <div>
-              <label className="block text-sm font-medium text-[#374151] mb-1.5">
+              <label
+                htmlFor={`${fieldId}-objectives`}
+                className="block text-sm font-medium text-[#374151] mb-1.5"
+              >
                 Objetivo geral
               </label>
               <textarea
+                id={`${fieldId}-objectives`}
                 rows={3}
                 placeholder="Ex: Trabalhar imitação motora e contato visual…"
                 value={objectives}
@@ -419,6 +424,7 @@ function SessionPlanPage() {
                       <div className="flex gap-2">
                         <input
                           type="text"
+                          aria-label={`Objetivo específico ${i + 1}`}
                           placeholder={`Objetivo específico ${i + 1}`}
                           value={obj}
                           onChange={(e) => updateSpecificObjective(i, e.target.value.slice(0, 200))}
@@ -516,6 +522,7 @@ function SessionPlanPage() {
                   <div key={i} className="flex gap-2">
                     <input
                       type="text"
+                      aria-label={`Atividade ${i + 1}`}
                       placeholder={`Atividade ${i + 1}`}
                       value={act}
                       onChange={(e) => updateActivity(i, e.target.value.slice(0, 200))}
@@ -545,11 +552,15 @@ function SessionPlanPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[#374151] mb-1.5">
+              <label
+                htmlFor={`${fieldId}-materials`}
+                className="block text-sm font-medium text-[#374151] mb-1.5"
+              >
                 Materiais necessários{" "}
                 <span className="text-[#9CA3AF] font-normal">(opcional)</span>
               </label>
               <textarea
+                id={`${fieldId}-materials`}
                 rows={2}
                 placeholder="Ex: Bolas sensoriais, cartões PECS…"
                 value={materials}

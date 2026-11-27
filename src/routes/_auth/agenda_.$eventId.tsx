@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -139,6 +139,7 @@ function formatRemindersLabel(reminders: {
 }
 
 function AgendaEventDetailPage() {
+  const fieldId = useId();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { eventId } = Route.useParams();
@@ -803,8 +804,14 @@ function AgendaEventDetailPage() {
         <CenterModal onClose={() => setRescheduleOpen(false)} title="Reagendar compromisso">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="mb-1 block text-[12.5px] font-semibold text-[#4B5563]">Nova data</label>
+              <label
+                htmlFor={`${fieldId}-redate`}
+                className="mb-1 block text-[12.5px] font-semibold text-[#4B5563]"
+              >
+                Nova data
+              </label>
               <input
+                id={`${fieldId}-redate`}
                 type="date"
                 value={reDate}
                 onChange={(e) => setReDate(e.target.value)}
@@ -813,8 +820,14 @@ function AgendaEventDetailPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-[12.5px] font-semibold text-[#4B5563]">Nova hora</label>
+              <label
+                htmlFor={`${fieldId}-retime`}
+                className="mb-1 block text-[12.5px] font-semibold text-[#4B5563]"
+              >
+                Nova hora
+              </label>
               <input
+                id={`${fieldId}-retime`}
                 type="time"
                 value={reTime}
                 onChange={(e) => setReTime(e.target.value)}
@@ -845,6 +858,7 @@ function AgendaEventDetailPage() {
       {editingObs && (
         <CenterModal onClose={() => setEditingObs(null)} title="Editar observação">
           <textarea
+            aria-label="Texto da observação"
             value={editingObs.text}
             onChange={(e) => setEditingObs((p) => (p ? { ...p, text: e.target.value } : p))}
             rows={5}

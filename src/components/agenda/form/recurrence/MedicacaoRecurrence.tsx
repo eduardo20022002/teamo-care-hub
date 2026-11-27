@@ -66,6 +66,7 @@ export function MedicacaoRecurrence({ value, onChange, disabled }: Props) {
           <span className="text-[13px] text-[#4B5563]">A cada</span>
           <input
             type="number"
+            aria-label="A cada quantos dias"
             min="1"
             max="365"
             inputMode="numeric"
