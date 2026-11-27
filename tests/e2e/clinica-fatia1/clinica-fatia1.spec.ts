@@ -17,7 +17,9 @@ recepcao.describe("Recepção", () => {
     "UX52-T1-01: vê Hoje, Agenda, Pacientes e Convênios (consulta) no menu",
     async ({ app: page }) => {
       await page.goto("/clinica");
-      await expect(page.getByRole("heading", { level: 1, name: /^Hoje, / })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { level: 1, name: /^(Bom dia|Boa tarde|Boa noite)/ }),
+      ).toBeVisible();
       const nav = menu(page);
       for (const item of ["Hoje", "Agenda", "Pacientes"]) {
         await expect(nav.getByRole("link", { name: item })).toBeVisible();
