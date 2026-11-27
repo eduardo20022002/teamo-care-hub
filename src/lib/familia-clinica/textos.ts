@@ -2,32 +2,22 @@
 // R2 de Design (F1, F3). DX-17: mudança de texto passa por Design e Produto.
 // Linguagem simples, sem "paciente", "glosa", "guia", "senha" ou "OTP".
 import { textoHoras } from "./regras";
+import {
+  CLINIC_LINK_CONSENT_FULL_TEXT,
+  CLINIC_LINK_CONSENT_KIND,
+  CLINIC_LINK_CONSENT_VERSION,
+} from "@/lib/clinic-link-consent-terms";
 
+// Integração (27/11): o termo exibido e gravado é o do S4 (Segurança), o mesmo
+// cujo hash o banco confere. Texto provisório até a revisão jurídica (doc 29).
 export const TERMO_VINCULO = {
-  kind: "vinculo_clinica",
-  /** Versão exibida e gravada. Texto PROVISÓRIO (só QA) até o SEC-20. */
-  version: "2026-11-27.v1-qa",
+  kind: CLINIC_LINK_CONSENT_KIND,
+  version: CLINIC_LINK_CONSENT_VERSION,
   label: "versão 1, de 27/11/2026",
 } as const;
 
 export function termoVinculoTexto(clinica: string): string {
-  return `TERMO DE CONEXÃO COM A CLÍNICA - versão 1, de 27/11/2026 (texto provisório, válido só em testes)
-
-1. O que é. Ao aceitar, você conecta a conta da criança que escolher à ${clinica}. A clínica continua sendo a responsável pelo atendimento e pelo histórico de atendimento dela.
-
-2. Quem pode aceitar. Só a mãe, o pai ou o responsável legal que cadastrou a criança no TEAmo.
-
-3. O que a clínica mostra para você. As sessões marcadas e o que aconteceu com elas, e avisos da clínica.
-
-4. O que a clínica vê da sua conta. O nome e a data de nascimento da criança escolhida, e se você confirmou a presença ou avisou que não vai.
-
-5. O que a clínica não vê. Seu diário, seus documentos, sua agenda pessoal e as outras crianças da sua conta.
-
-6. Para que serve. Organizar as sessões entre você e a clínica (LGPD, art. 11, I, e art. 14, §1º).
-
-7. Como desfazer. Em "Quem acompanha", toque em "Desfazer conexão". O efeito é imediato. A clínica guarda o histórico de atendimento, como manda a lei.
-
-[CONTROLADOR, ENCARREGADO E OPERADORES A DEFINIR - ver doc 15 D3 e SEC-20]`;
+  return `Clínica: ${clinica}\n\n${CLINIC_LINK_CONSENT_FULL_TEXT}`;
 }
 
 export const T = {

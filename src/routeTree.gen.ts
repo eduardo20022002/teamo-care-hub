@@ -46,10 +46,12 @@ import { Route as AvaliacaoFormTokenRouteImport } from './routes/avaliacao-form.
 import { Route as CadastroCompletoTokenRouteImport } from './routes/cadastro-completo.$token'
 import { Route as CompartilhamentoTokenRouteImport } from './routes/compartilhamento.$token'
 import { Route as ConfirmacaoClinicaTokenRouteImport } from './routes/confirmacao-clinica.$token'
+import { Route as ConviteFamiliaTokenRouteImport } from './routes/convite-familia.$token'
 import { Route as ConviteProfissionalTokenRouteImport } from './routes/convite-profissional.$token'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as DescadastroTokenRouteImport } from './routes/descadastro.$token'
 import { Route as FilaEsperaClinicSlugRouteImport } from './routes/fila-espera.$clinicSlug'
+import { Route as PrototipoFamiliaClinicaRouteImport } from './routes/prototipo.familia-clinica'
 import { Route as AuthAcompanhamentosAccessIdRouteImport } from './routes/_auth/acompanhamentos_.$accessId'
 import { Route as AuthAgendaEventIdRouteImport } from './routes/_auth/agenda_.$eventId'
 import { Route as AuthAgendaBuscaRouteImport } from './routes/_auth/agenda_.busca'
@@ -279,6 +281,11 @@ const ConfirmacaoClinicaTokenRoute = ConfirmacaoClinicaTokenRouteImport.update({
   path: '/confirmacao-clinica/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConviteFamiliaTokenRoute = ConviteFamiliaTokenRouteImport.update({
+  id: '/convite-familia/$token',
+  path: '/convite-familia/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConviteProfissionalTokenRoute =
   ConviteProfissionalTokenRouteImport.update({
     id: '/convite-profissional/$token',
@@ -298,6 +305,11 @@ const DescadastroTokenRoute = DescadastroTokenRouteImport.update({
 const FilaEsperaClinicSlugRoute = FilaEsperaClinicSlugRouteImport.update({
   id: '/fila-espera/$clinicSlug',
   path: '/fila-espera/$clinicSlug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrototipoFamiliaClinicaRoute = PrototipoFamiliaClinicaRouteImport.update({
+  id: '/prototipo/familia-clinica',
+  path: '/prototipo/familia-clinica',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthAcompanhamentosAccessIdRoute =
@@ -584,10 +596,12 @@ export interface FileRoutesByFullPath {
   '/cadastro-completo/$token': typeof CadastroCompletoTokenRoute
   '/compartilhamento/$token': typeof CompartilhamentoTokenRoute
   '/confirmacao-clinica/$token': typeof ConfirmacaoClinicaTokenRoute
+  '/convite-familia/$token': typeof ConviteFamiliaTokenRoute
   '/convite-profissional/$token': typeof ConviteProfissionalTokenRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/descadastro/$token': typeof DescadastroTokenRoute
   '/fila-espera/$clinicSlug': typeof FilaEsperaClinicSlugRouteWithChildren
+  '/prototipo/familia-clinica': typeof PrototipoFamiliaClinicaRoute
   '/acompanhamentos/$accessId': typeof AuthAcompanhamentosAccessIdRoute
   '/agenda/$eventId': typeof AuthAgendaEventIdRoute
   '/agenda/busca': typeof AuthAgendaBuscaRoute
@@ -669,10 +683,12 @@ export interface FileRoutesByTo {
   '/cadastro-completo/$token': typeof CadastroCompletoTokenRoute
   '/compartilhamento/$token': typeof CompartilhamentoTokenRoute
   '/confirmacao-clinica/$token': typeof ConfirmacaoClinicaTokenRoute
+  '/convite-familia/$token': typeof ConviteFamiliaTokenRoute
   '/convite-profissional/$token': typeof ConviteProfissionalTokenRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/descadastro/$token': typeof DescadastroTokenRoute
   '/fila-espera/$clinicSlug': typeof FilaEsperaClinicSlugRouteWithChildren
+  '/prototipo/familia-clinica': typeof PrototipoFamiliaClinicaRoute
   '/acompanhamentos/$accessId': typeof AuthAcompanhamentosAccessIdRoute
   '/agenda/$eventId': typeof AuthAgendaEventIdRoute
   '/agenda/busca': typeof AuthAgendaBuscaRoute
@@ -757,10 +773,12 @@ export interface FileRoutesById {
   '/cadastro-completo/$token': typeof CadastroCompletoTokenRoute
   '/compartilhamento/$token': typeof CompartilhamentoTokenRoute
   '/confirmacao-clinica/$token': typeof ConfirmacaoClinicaTokenRoute
+  '/convite-familia/$token': typeof ConviteFamiliaTokenRoute
   '/convite-profissional/$token': typeof ConviteProfissionalTokenRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/descadastro/$token': typeof DescadastroTokenRoute
   '/fila-espera/$clinicSlug': typeof FilaEsperaClinicSlugRouteWithChildren
+  '/prototipo/familia-clinica': typeof PrototipoFamiliaClinicaRoute
   '/_auth/acompanhamentos_/$accessId': typeof AuthAcompanhamentosAccessIdRoute
   '/_auth/agenda_/$eventId': typeof AuthAgendaEventIdRoute
   '/_auth/agenda_/busca': typeof AuthAgendaBuscaRoute
@@ -845,10 +863,12 @@ export interface FileRouteTypes {
     | '/cadastro-completo/$token'
     | '/compartilhamento/$token'
     | '/confirmacao-clinica/$token'
+    | '/convite-familia/$token'
     | '/convite-profissional/$token'
     | '/convite/$token'
     | '/descadastro/$token'
     | '/fila-espera/$clinicSlug'
+    | '/prototipo/familia-clinica'
     | '/acompanhamentos/$accessId'
     | '/agenda/$eventId'
     | '/agenda/busca'
@@ -930,10 +950,12 @@ export interface FileRouteTypes {
     | '/cadastro-completo/$token'
     | '/compartilhamento/$token'
     | '/confirmacao-clinica/$token'
+    | '/convite-familia/$token'
     | '/convite-profissional/$token'
     | '/convite/$token'
     | '/descadastro/$token'
     | '/fila-espera/$clinicSlug'
+    | '/prototipo/familia-clinica'
     | '/acompanhamentos/$accessId'
     | '/agenda/$eventId'
     | '/agenda/busca'
@@ -1017,10 +1039,12 @@ export interface FileRouteTypes {
     | '/cadastro-completo/$token'
     | '/compartilhamento/$token'
     | '/confirmacao-clinica/$token'
+    | '/convite-familia/$token'
     | '/convite-profissional/$token'
     | '/convite/$token'
     | '/descadastro/$token'
     | '/fila-espera/$clinicSlug'
+    | '/prototipo/familia-clinica'
     | '/_auth/acompanhamentos_/$accessId'
     | '/_auth/agenda_/$eventId'
     | '/_auth/agenda_/busca'
@@ -1083,10 +1107,12 @@ export interface RootRouteChildren {
   CadastroCompletoTokenRoute: typeof CadastroCompletoTokenRoute
   CompartilhamentoTokenRoute: typeof CompartilhamentoTokenRoute
   ConfirmacaoClinicaTokenRoute: typeof ConfirmacaoClinicaTokenRoute
+  ConviteFamiliaTokenRoute: typeof ConviteFamiliaTokenRoute
   ConviteProfissionalTokenRoute: typeof ConviteProfissionalTokenRoute
   ConviteTokenRoute: typeof ConviteTokenRoute
   DescadastroTokenRoute: typeof DescadastroTokenRoute
   FilaEsperaClinicSlugRoute: typeof FilaEsperaClinicSlugRouteWithChildren
+  PrototipoFamiliaClinicaRoute: typeof PrototipoFamiliaClinicaRoute
   ConviteClinicaTokenAceitarRoute: typeof ConviteClinicaTokenAceitarRoute
   ApiPublicShareDocumentUrlRoute: typeof ApiPublicShareDocumentUrlRoute
   ApiPublicShareRequestOtpRoute: typeof ApiPublicShareRequestOtpRoute
@@ -1354,6 +1380,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConfirmacaoClinicaTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/convite-familia/$token': {
+      id: '/convite-familia/$token'
+      path: '/convite-familia/$token'
+      fullPath: '/convite-familia/$token'
+      preLoaderRoute: typeof ConviteFamiliaTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/convite-profissional/$token': {
       id: '/convite-profissional/$token'
       path: '/convite-profissional/$token'
@@ -1380,6 +1413,13 @@ declare module '@tanstack/react-router' {
       path: '/fila-espera/$clinicSlug'
       fullPath: '/fila-espera/$clinicSlug'
       preLoaderRoute: typeof FilaEsperaClinicSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prototipo/familia-clinica': {
+      id: '/prototipo/familia-clinica'
+      path: '/prototipo/familia-clinica'
+      fullPath: '/prototipo/familia-clinica'
+      preLoaderRoute: typeof PrototipoFamiliaClinicaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth/acompanhamentos_/$accessId': {
@@ -1922,10 +1962,12 @@ const rootRouteChildren: RootRouteChildren = {
   CadastroCompletoTokenRoute: CadastroCompletoTokenRoute,
   CompartilhamentoTokenRoute: CompartilhamentoTokenRoute,
   ConfirmacaoClinicaTokenRoute: ConfirmacaoClinicaTokenRoute,
+  ConviteFamiliaTokenRoute: ConviteFamiliaTokenRoute,
   ConviteProfissionalTokenRoute: ConviteProfissionalTokenRoute,
   ConviteTokenRoute: ConviteTokenRoute,
   DescadastroTokenRoute: DescadastroTokenRoute,
   FilaEsperaClinicSlugRoute: FilaEsperaClinicSlugRouteWithChildren,
+  PrototipoFamiliaClinicaRoute: PrototipoFamiliaClinicaRoute,
   ConviteClinicaTokenAceitarRoute: ConviteClinicaTokenAceitarRoute,
   ApiPublicShareDocumentUrlRoute: ApiPublicShareDocumentUrlRoute,
   ApiPublicShareRequestOtpRoute: ApiPublicShareRequestOtpRoute,

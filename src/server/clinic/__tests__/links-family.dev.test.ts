@@ -66,7 +66,7 @@ function expectErr<T>(r: Result<T>, ...codes: string[]) {
   expect(r.ok).toBe(false);
   if (!r.ok) expect(codes).toContain(r.error);
 }
-const tokenOf = (url: string) => url.split("/conectar-clinica/")[1];
+const tokenOf = (url: string) => url.split("/convite-familia/")[1];
 const rnd = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -223,7 +223,7 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
     const first = expectOk(
       await createLinkInvite(ids.renata, { clinicId: CLINIC, patientId, guardianId }),
     );
-    expect(first.url).toMatch(/\/conectar-clinica\/[A-Za-z0-9_-]{43}$/);
+    expect(first.url).toMatch(/\/convite-familia\/[A-Za-z0-9_-]{43}$/);
     expect(first.email).toBe(EMAILS.juliana);
     firstToken = tokenOf(first.url);
 

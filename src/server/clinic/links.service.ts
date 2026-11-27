@@ -250,7 +250,7 @@ export function createLinkInvite(
       invite_id: inv.id as string,
       cancelled_previous: (cancelled ?? []).length,
     });
-    return ok({ url: `${baseUrl()}/conectar-clinica/${token}`, expiresAt, email });
+    return ok({ url: `${baseUrl()}/convite-familia/${token}`, expiresAt, email });
   });
 }
 

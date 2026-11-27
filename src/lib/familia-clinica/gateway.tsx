@@ -11,6 +11,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FamiliaClinicaGateway, FamilyClinicSession } from "./contrato";
 import { criarGatewayPrototipo, type PrototipoGateway } from "./prototipo";
+import { criarGatewayServidor } from "./gateway-servidor";
 
 const gatewayDesligado: FamiliaClinicaGateway = {
   kind: "desligado",
@@ -70,8 +71,17 @@ export function registrarGatewayServidor(gw: FamiliaClinicaGateway) {
   gatewayServidor = gw;
 }
 
+/** VITE_FAMILIA_CLINICA_MODO=servidor liga as telas no backend real (só no staging). */
+export function modoServidorAtivo(): boolean {
+  return import.meta.env.VITE_FAMILIA_CLINICA_MODO === "servidor";
+}
+
 function gatewayPadrao(): FamiliaClinicaGateway {
   if (gatewayServidor) return gatewayServidor;
+  if (modoServidorAtivo()) {
+    gatewayServidor = criarGatewayServidor();
+    return gatewayServidor;
+  }
   if (modoPrototipoAtivo()) return gatewayPrototipo();
   return gatewayDesligado;
 }
