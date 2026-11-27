@@ -250,7 +250,7 @@ describe.skipIf(!ENABLED)("agenda fatia 1 · TEAmo - Dev", () => {
     s.daviTue = row.id as string;
   });
 
-  it("particular exige responsável do paciente", async () => {
+  it("particular exige o responsável financeiro do paciente e grava o aceite (R4-D2)", async () => {
     const { data: g } = await db
       .from("patient_guardians")
       .select("id")
@@ -266,7 +266,12 @@ describe.skipIf(!ENABLED)("agenda fatia 1 · TEAmo - Dev", () => {
         roomId: ROOM(3),
         startsOn: TUE,
         startTime: "13:00",
-        coverage: { status: "particular", agreedGuardianId: g.id },
+        coverage: {
+          status: "particular",
+          agreedGuardianId: g.id,
+          channel: "presencial_assinado",
+          reason: "Plano não cobre psicologia (QA)",
+        },
       }),
     );
     expect(bad).toMatchObject({ ok: false, error: "aceite_particular_obrigatorio" });
@@ -279,7 +284,12 @@ describe.skipIf(!ENABLED)("agenda fatia 1 · TEAmo - Dev", () => {
         roomId: ROOM(3),
         startsOn: TUE,
         startTime: "13:00",
-        coverage: { status: "particular", agreedGuardianId: g.id },
+        coverage: {
+          status: "particular",
+          agreedGuardianId: g.id,
+          channel: "presencial_assinado",
+          reason: "Plano não cobre psicologia (QA)",
+        },
       }),
     );
     expect(good).toMatchObject({ ok: true, data: { created: 1 } });
@@ -287,6 +297,16 @@ describe.skipIf(!ENABLED)("agenda fatia 1 · TEAmo - Dev", () => {
     expect(row.coverage_status).toBe("particular");
     expect(row.private_agreed_guardian_id).toBe(g.id);
     expect(row.private_agreed_at).toBeTruthy();
+    const { data: agreement } = await db
+      .from("session_private_agreements")
+      .select("guardian_id, recorded_by, agreement_channel")
+      .eq("session_id", row.id)
+      .single();
+    expect(agreement).toMatchObject({
+      guardian_id: g.id,
+      recorded_by: U.joice,
+      agreement_channel: "presencial_assinado",
+    });
   });
 
   it("Lucas (AT) marca presença na própria sessão e não consegue remarcar", async () => {

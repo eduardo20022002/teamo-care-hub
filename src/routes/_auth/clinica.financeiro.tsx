@@ -9,8 +9,6 @@ import { useUpgrade } from "@/components/premium/PremiumGate";
 import { UsageBar } from "@/components/premium/UsageBar";
 import {
   listInsuranceAuthorizationsServer,
-  startAuthorizationRenewalServer,
-  completeAuthorizationRenewalServer,
   createInsuranceAuthorizationServer,
   listClinicPatientsServer,
 } from "@/lib/clinic-financial.functions";
@@ -22,8 +20,9 @@ import {
   type InsuranceAuthorization,
   type AuthorizationStatus,
 } from "@/types/clinic-financial";
+import { RenovarAutorizacaoDialog } from "@/components/clinica/convenio/RenovarAutorizacaoDialog";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
-import { AlertTriangle, CreditCard, RefreshCw, ChevronRight, Plus, X, Search } from "lucide-react";
+import { AlertTriangle, CreditCard, RefreshCw, Plus, X, Search } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_auth/clinica/financeiro")({
@@ -307,121 +306,16 @@ function NewAuthModal({ clinicId, onSuccess, onClose }: NewAuthModalProps) {
   );
 }
 
-// ─── Modal de completar renovação ────────────────────────────────────────────
-
-interface CompleteRenewalModalProps {
-  clinicId: string;
-  authorizationId: string;
-  onSuccess: () => void;
-  onClose: () => void;
-}
-
-function CompleteRenewalModal({ clinicId, authorizationId, onSuccess, onClose }: CompleteRenewalModalProps) {
-  const qc = useQueryClient();
-  const completeRenewal = useServerFn(completeAuthorizationRenewalServer);
-  const [form, setForm] = useState({
-    newNumber:             "",
-    newValidUntil:         "",
-    newSessionsAuthorized: "",
-  });
-  const [loading, setLoading] = useState(false);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      const res = await completeRenewal({
-        data: {
-          clinicId,
-          authorizationId,
-          newNumber:             form.newNumber,
-          newValidUntil:         form.newValidUntil,
-          newSessionsAuthorized: parseInt(form.newSessionsAuthorized, 10),
-        },
-        headers: await authHeaders(),
-      });
-      if (!res.ok) throw new Error((res as { ok: false; error: string }).error);
-      toast.success("Renovação concluída com sucesso");
-      qc.invalidateQueries({ queryKey: ["insuranceAuthorizations", clinicId] });
-      onSuccess();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao concluir renovação");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl w-full max-w-sm flex flex-col" style={{ border: "0.5px solid #E5E7EB" }}>
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <h2 className="text-base font-semibold text-gray-900">Concluir renovação</h2>
-          <button
-            aria-label="Fechar"
-            onClick={onClose}
-            className="relative tap-area text-gray-400 hover:text-gray-600"
-          >
-            <X size={18} />
-          </button>
-        </div>
-        <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-gray-700">Novo número de autorização *</label>
-            <input
-              className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
-              value={form.newNumber}
-              onChange={(e) => setForm((f) => ({ ...f, newNumber: e.target.value }))}
-              placeholder="AU-2027-0001"
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-gray-700">Novo vencimento *</label>
-            <input
-              type="date"
-              className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
-              value={form.newValidUntil}
-              onChange={(e) => setForm((f) => ({ ...f, newValidUntil: e.target.value }))}
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-gray-700">Novas sessões autorizadas *</label>
-            <input
-              type="number" min={1}
-              className="px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300"
-              value={form.newSessionsAuthorized}
-              onChange={(e) => setForm((f) => ({ ...f, newSessionsAuthorized: e.target.value }))}
-              placeholder="96"
-              required
-            />
-          </div>
-          <div className="flex gap-3 justify-end">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg border border-gray-200 text-sm text-gray-600 hover:bg-gray-50 transition-colors">
-              Cancelar
-            </button>
-            <button type="submit" disabled={loading} className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors disabled:opacity-60">
-              {loading ? "Salvando..." : "Confirmar renovação"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
 // ─── Linha da tabela ──────────────────────────────────────────────────────────
 
 function AuthRow({
   auth,
   onRenew,
-  onCompleteRenewal,
   readOnly = false,
 }: {
   auth: InsuranceAuthorization;
   readOnly?: boolean;
   onRenew: (authId: string) => void;
-  onCompleteRenewal: (authId: string) => void;
 }) {
   const pct =
     auth.sessions_authorized > 0
@@ -464,22 +358,14 @@ function AuthRow({
       </td>
       <td className="px-4 py-3">
         {readOnly ? (
-          <span className="text-xs text-gray-500">Consulta</span>
-        ) : auth.status === "renovacao_em_andamento" ? (
-          <button
-            onClick={() => onCompleteRenewal(auth.id)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
-          >
-            <RefreshCw size={12} />
-            Concluir renovação
-          </button>
+          <span className="text-xs text-gray-600">Consulta</span>
         ) : auth.status !== "encerrada" ? (
           <button
             onClick={() => onRenew(auth.id)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 text-indigo-600 hover:bg-indigo-50 text-xs font-semibold transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-lg border border-indigo-200 text-indigo-600 hover:bg-indigo-50 text-xs font-semibold transition-colors"
           >
-            <ChevronRight size={12} />
-            {auth.status === "vencida" ? "Ver detalhes" : "Renovar"}
+            <RefreshCw size={12} aria-hidden="true" />
+            Renovar
           </button>
         ) : (
           <span className="text-xs text-gray-400">Encerrada</span>
@@ -501,7 +387,6 @@ function ClinicFinanceiroPage() {
 
   const getClinic = useServerFn(getMyClinicServer);
   const listAuths = useServerFn(listInsuranceAuthorizationsServer);
-  const startRenewal = useServerFn(startAuthorizationRenewalServer);
 
   const clinicQuery = useQuery({
     queryKey: ["myClinic"],
@@ -519,16 +404,6 @@ function ClinicFinanceiroPage() {
       listAuths({ data: { clinicId }, headers: await authHeaders() }),
     enabled: !!clinicId,
     staleTime: 30_000,
-  });
-
-  const startRenewalMutation = useMutation({
-    mutationFn: async (authorizationId: string) =>
-      startRenewal({ data: { clinicId, authorizationId }, headers: await authHeaders() }),
-    onSuccess: (res) => {
-      if (!res.ok) { toast.error((res as { ok: false; error: string }).error || "Erro"); return; }
-      toast.success("Renovação iniciada");
-      qc.invalidateQueries({ queryKey: ["insuranceAuthorizations", clinicId] });
-    },
   });
 
   const allAuths: InsuranceAuthorization[] = authsQuery.data?.ok
@@ -564,10 +439,11 @@ function ClinicFinanceiroPage() {
       )}
 
       {renewingId && clinicId && (
-        <CompleteRenewalModal
+        <RenovarAutorizacaoDialog
           clinicId={clinicId}
-          authorizationId={renewingId}
-          onSuccess={() => setRenewingId(null)}
+          previousId={renewingId}
+          invalidateKeys={[["insuranceAuthorizations", clinicId]]}
+          onDone={() => setRenewingId(null)}
           onClose={() => setRenewingId(null)}
         />
       )}
@@ -695,8 +571,7 @@ function ClinicFinanceiroPage() {
                       key={auth.id}
                       auth={auth}
                       readOnly={readOnly}
-                      onRenew={(id) => startRenewalMutation.mutate(id)}
-                      onCompleteRenewal={(id) => setRenewingId(id)}
+                      onRenew={(id) => setRenewingId(id)}
                     />
                   ))}
                 </tbody>

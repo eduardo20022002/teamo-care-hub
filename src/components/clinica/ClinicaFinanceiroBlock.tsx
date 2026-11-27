@@ -7,7 +7,6 @@ import { authHeaders } from "@/lib/auth-headers";
 import { parseISODateLocal } from "@/lib/date";
 import {
   getAuthorizationDetailServer,
-  startAuthorizationRenewalServer,
   createInsuranceAuthorizationServer,
 } from "@/lib/clinic-financial.functions";
 import {
@@ -17,6 +16,7 @@ import {
   type InsuranceAuthorization,
 } from "@/types/clinic-financial";
 import { toast } from "sonner";
+import { RenovarAutorizacaoDialog } from "@/components/clinica/convenio/RenovarAutorizacaoDialog";
 
 interface Props {
   clinicId: string;
@@ -283,26 +283,13 @@ export function ClinicaFinanceiroBlock({ clinicId, patientProfileId, patientName
   const [showHistory, setShowHistory] = useState(false);
   const [showNewForm, setShowNewForm] = useState(false);
   const getDetail = useServerFn(getAuthorizationDetailServer);
-  const startRenewal = useServerFn(startAuthorizationRenewalServer);
+  const [renewingId, setRenewingId] = useState<string | null>(null);
 
   const authQuery = useQuery({
     queryKey: ["authorizationDetail", patientProfileId],
     queryFn: async () =>
       getDetail({ data: { clinicId, patientProfileId }, headers: await authHeaders() }),
     enabled: !!patientProfileId && paymentType !== "particular",
-  });
-
-  const renewMutation = useMutation({
-    mutationFn: async (authorizationId: string) =>
-      startRenewal({ data: { clinicId, authorizationId }, headers: await authHeaders() }),
-    onSuccess: (res) => {
-      if (!res.ok) {
-        toast.error((res as { ok: false; error: string }).error || "Erro ao iniciar renovação");
-        return;
-      }
-      toast.success("Renovação iniciada");
-      qc.invalidateQueries({ queryKey: ["authorizationDetail", patientProfileId] });
-    },
   });
 
   if (paymentType === "particular") {
@@ -362,6 +349,16 @@ export function ClinicaFinanceiroBlock({ clinicId, patientProfileId, patientName
         />
       )}
 
+      {renewingId && (
+        <RenovarAutorizacaoDialog
+          clinicId={clinicId}
+          previousId={renewingId}
+          invalidateKeys={[["authorizationDetail", patientProfileId]]}
+          onDone={() => setRenewingId(null)}
+          onClose={() => setRenewingId(null)}
+        />
+      )}
+
       {authQuery.isLoading && (
         <p className="text-sm text-gray-400">Carregando autorizações...</p>
       )}
@@ -369,7 +366,7 @@ export function ClinicaFinanceiroBlock({ clinicId, patientProfileId, patientName
       {!authQuery.isLoading && active ? (
         <AuthorizationCard
           auth={active}
-          onRenew={(id) => renewMutation.mutate(id)}
+          onRenew={(id) => setRenewingId(id)}
         />
       ) : !authQuery.isLoading && !showNewForm ? (
         <p className="text-sm text-gray-500 py-2">
@@ -393,7 +390,7 @@ export function ClinicaFinanceiroBlock({ clinicId, patientProfileId, patientName
             <AuthorizationCard
               key={a.id}
               auth={a}
-              onRenew={(id) => renewMutation.mutate(id)}
+              onRenew={(id) => setRenewingId(id)}
             />
           ))}
         </div>

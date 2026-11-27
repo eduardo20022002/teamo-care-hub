@@ -5,7 +5,8 @@
 // sem cobertura com motivo, particular com o aceite do responsável; e Voltar.
 import { useId, useState } from "react";
 import { AlertTriangle } from "lucide-react";
-import type { AuthorizationOption } from "@/types/clinic-financial";
+import type { AuthorizationOption, PrivateAgreementChannel } from "@/types/clinic-financial";
+import { PRIVATE_AGREEMENT_CHANNEL_LABELS } from "@/types/clinic-financial";
 import { formatDateBR, formatSaldo, specialtyLabel } from "@/lib/clinic-insurance.rules";
 
 export type AvisoCoberturaEscolha =
@@ -13,13 +14,24 @@ export type AvisoCoberturaEscolha =
   | { choice: "so_cobertas" }
   | { choice: "outra_autorizacao"; authorizationId: string }
   | { choice: "sem_cobertura"; reason: string }
-  | { choice: "particular"; agreedBy: string; agreedAt: string; note?: string };
+  | {
+      choice: "particular";
+      /** patient_guardians.id do responsável FINANCEIRO cadastrado. */
+      guardianId: string;
+      /** ISO com fuso: quando o responsável aceitou (antes da sessão). */
+      agreedAt: string;
+      channel: PrivateAgreementChannel;
+      reason: string;
+    };
 
 export interface AvisoCoberturaProps {
   warning: { title: string; text: string; uncoveredDates: string[]; coveredCount: number };
   /** Outras autorizações válidas que a recepção pode escolher. */
   options?: AuthorizationOption[];
-  /** Responsáveis financeiros da criança, para o aceite do "particular". */
+  /**
+   * Responsáveis FINANCEIROS cadastrados (listFinancialGuardiansServer). Sem
+   * nenhum, o particular não pode ser marcado: não há campo livre.
+   */
   guardians?: { id: string; name: string }[];
   busy?: boolean;
   onConfirm: (escolha: AvisoCoberturaEscolha) => void;
@@ -35,18 +47,37 @@ export function avisoCoberturaBloqueio(
     reason?: string;
     authorizationId?: string;
     agreed?: boolean;
-    agreedBy?: string;
+    guardianId?: string;
+    guardians?: { id: string }[];
     agreedAt?: string;
+    channel?: string;
+    now?: Date;
   },
 ): string | null {
   if (choice === "sem_cobertura" && !fields.reason?.trim())
     return "Escreva o motivo para continuar.";
   if (choice === "outra_autorizacao" && !fields.authorizationId) return "Escolha a autorização.";
   if (choice === "particular") {
-    if (!fields.agreed) return "Confirme que o responsável concordou em pagar.";
-    if (!fields.agreedBy || !fields.agreedAt) return "Informe quem concordou e quando.";
+    if (!fields.guardians || fields.guardians.length === 0)
+      return "Cadastre o responsável financeiro na ficha da criança antes de marcar particular.";
+    if (!fields.agreed) return "Confirme que o responsável financeiro concordou em pagar.";
+    if (!fields.guardianId || !fields.guardians.some((g) => g.id === fields.guardianId))
+      return "Escolha o responsável financeiro que concordou.";
+    if (!fields.agreedAt) return "Informe quando o responsável concordou.";
+    const at = new Date(fields.agreedAt);
+    if (Number.isNaN(at.getTime())) return "Informe quando o responsável concordou.";
+    if (at.getTime() > (fields.now ?? new Date()).getTime())
+      return "A data do aceite não pode estar no futuro.";
+    if (!fields.channel) return "Informe como o responsável concordou.";
+    if ((fields.reason?.trim().length ?? 0) < 3) return "Escreva o motivo do particular.";
   }
   return null;
+}
+
+/** "2026-11-27T10:30" (campo datetime-local, hora de Brasília) -> ISO com fuso. */
+export function localDateTimeToIso(value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return "";
+  return `${value}:00-03:00`;
 }
 
 export function AvisoCobertura({
@@ -64,15 +95,18 @@ export function AvisoCobertura({
   const [reason, setReason] = useState("");
   const [authorizationId, setAuthorizationId] = useState<string>("");
   const [agreed, setAgreed] = useState(false);
-  const [agreedBy, setAgreedBy] = useState("");
+  const [guardianId, setGuardianId] = useState("");
   const [agreedAt, setAgreedAt] = useState("");
+  const [channel, setChannel] = useState<PrivateAgreementChannel | "">("");
 
   const blocked = avisoCoberturaBloqueio(choice, {
     reason,
     authorizationId,
     agreed,
-    agreedBy,
-    agreedAt,
+    guardianId,
+    guardians,
+    agreedAt: localDateTimeToIso(agreedAt),
+    channel,
   });
 
   const opts: { value: string; label: string; help?: string }[] = [
@@ -104,7 +138,14 @@ export function AvisoCobertura({
     else if (choice === "so_cobertas") onConfirm({ choice });
     else if (choice === "outra_autorizacao") onConfirm({ choice, authorizationId });
     else if (choice === "sem_cobertura") onConfirm({ choice, reason: reason.trim() });
-    else onConfirm({ choice: "particular", agreedBy, agreedAt, note: note.trim() || undefined });
+    else
+      onConfirm({
+        choice: "particular",
+        guardianId,
+        agreedAt: localDateTimeToIso(agreedAt),
+        channel: channel as PrivateAgreementChannel,
+        reason: reason.trim(),
+      });
   }
 
   const titleId = `${uid}-titulo`;
@@ -199,7 +240,14 @@ export function AvisoCobertura({
         </label>
       )}
 
-      {choice === "particular" && (
+      {choice === "particular" && guardians.length === 0 && (
+        <p className="text-sm text-gray-800">
+          Não há responsável financeiro cadastrado na ficha da criança. Cadastre antes de marcar
+          como particular.
+        </p>
+      )}
+
+      {choice === "particular" && guardians.length > 0 && (
         <div className="flex flex-col gap-2">
           <label className="flex items-start gap-3 min-h-[44px] text-sm text-gray-900">
             <input
@@ -208,45 +256,64 @@ export function AvisoCobertura({
               checked={agreed}
               onChange={(e) => setAgreed(e.target.checked)}
             />
-            O responsável financeiro concordou em pagar estas sessões como particular
+            O responsável financeiro concordou, antes da sessão, em pagar estas sessões como
+            particular (tabela particular vigente da clínica)
           </label>
           <label className="flex flex-col gap-1 text-sm text-gray-800">
             Quem concordou
-            {guardians.length > 0 ? (
-              <select
-                className={field}
-                value={agreedBy}
-                onChange={(e) => setAgreedBy(e.target.value)}
-              >
-                <option value="">Escolha</option>
-                {guardians.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                className={field}
-                value={agreedBy}
-                maxLength={120}
-                onChange={(e) => setAgreedBy(e.target.value)}
-              />
-            )}
+            <select
+              className={field}
+              value={guardianId}
+              onChange={(e) => setGuardianId(e.target.value)}
+            >
+              <option value="">Escolha</option>
+              {guardians.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="flex flex-col gap-1 text-sm text-gray-800">
             Quando
             <input
-              type="date"
+              type="datetime-local"
               className={field}
               value={agreedAt}
               onChange={(e) => setAgreedAt(e.target.value)}
             />
           </label>
+          <label className="flex flex-col gap-1 text-sm text-gray-800">
+            Como
+            <select
+              className={field}
+              value={channel}
+              onChange={(e) => setChannel(e.target.value as PrivateAgreementChannel)}
+            >
+              <option value="">Escolha</option>
+              {(Object.keys(PRIVATE_AGREEMENT_CHANNEL_LABELS) as PrivateAgreementChannel[]).map(
+                (c) => (
+                  <option key={c} value={c}>
+                    {PRIVATE_AGREEMENT_CHANNEL_LABELS[c]}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-sm text-gray-800">
+            Motivo
+            <textarea
+              className="w-full min-h-[44px] rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              maxLength={300}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Ex.: plano não cobre esta terapia"
+            />
+          </label>
         </div>
       )}
 
-      {(choice === "pendente_autorizacao" || choice === "particular") && (
+      {choice === "pendente_autorizacao" && (
         <label className="flex flex-col gap-1 text-sm text-gray-800">
           Observação (opcional)
           <input

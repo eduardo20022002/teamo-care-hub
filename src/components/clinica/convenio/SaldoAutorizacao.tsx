@@ -3,7 +3,8 @@
 // agendamento (variant="linha", "Plano: 5 de 8 restantes"). // encaixe D
 // Sem valores em reais, sem número de guia; senha só mascarada.
 // Cor de atenção: âmbar (token warning do doc 52), nunca vermelho para a família.
-import { RefreshCw, History } from "lucide-react";
+import { useEffect, useState } from "react";
+import { RefreshCw, History, Eye } from "lucide-react";
 import type { AuthorizationBalance } from "@/types/clinic-financial";
 import {
   daysBetween,
@@ -19,7 +20,72 @@ export interface SaldoAutorizacaoProps {
   /** Mostra os botões só para quem pode renovar (coordenação e faturamento). */
   onRenew?: (authorizationId: string) => void;
   onHistory?: (authorizationId: string) => void;
+  /**
+   * "Mostrar" a senha inteira (coordenação e faturamento; o servidor audita
+   * cada clique). Chame revealAuthorizationPasswordServer e devolva a senha,
+   * ou null se falhar. Só aparece quando balance.canRevealPassword.
+   */
+  onRevealPassword?: (authorizationId: string) => Promise<string | null>;
   today?: string;
+}
+
+/** Quanto tempo a senha revelada fica na tela. */
+export const REVEAL_SECONDS = 30;
+
+/** Linha da senha por papel (REVISAO-CONVENIOS §3.2). */
+export function SenhaAutorizacao({
+  balance: b,
+  onRevealPassword,
+}: {
+  balance: AuthorizationBalance;
+  onRevealPassword?: SaldoAutorizacaoProps["onRevealPassword"];
+}) {
+  const [shown, setShown] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!shown) return;
+    const t = setTimeout(() => setShown(null), REVEAL_SECONDS * 1000);
+    return () => clearTimeout(t);
+  }, [shown]);
+
+  if (!b.passwordMasked) {
+    // Terapeuta e família: nunca a senha, só se há senha cadastrada.
+    return (
+      <p className="text-xs text-gray-500">Senha cadastrada: {b.hasPassword ? "sim" : "não"}</p>
+    );
+  }
+  const canReveal = b.canRevealPassword && !!onRevealPassword;
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      <p className="text-xs text-gray-500">
+        Senha <span className="font-mono">{shown ?? b.passwordMasked}</span>
+      </p>
+      {canReveal && !shown && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              setShown(await onRevealPassword!(b.authorizationId));
+            } finally {
+              setBusy(false);
+            }
+          }}
+          aria-label="Mostrar a senha inteira por 30 segundos"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center gap-1 px-3 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600"
+        >
+          <Eye size={14} aria-hidden="true" />
+          Mostrar
+        </button>
+      )}
+      {shown && (
+        <span className="text-xs text-gray-500" aria-live="polite">
+          Some em {REVEAL_SECONDS} s
+        </span>
+      )}
+    </div>
+  );
 }
 
 const WARNING = { text: "#B45309", bg: "#FFFBEB", border: "#FDE68A" };
@@ -47,6 +113,7 @@ export function SaldoAutorizacao({
   variant = "cartao",
   onRenew,
   onHistory,
+  onRevealPassword,
   today,
 }: SaldoAutorizacaoProps) {
   const t = today ?? todayISODate();
@@ -138,7 +205,7 @@ export function SaldoAutorizacao({
             Há mais sessões marcadas do que o plano liberou.
           </p>
         )}
-        {b.passwordMasked && <p className="text-xs text-gray-500">Senha {b.passwordMasked}</p>}
+        <SenhaAutorizacao balance={b} onRevealPassword={onRevealPassword} />
       </div>
 
       {(onRenew || onHistory) && (

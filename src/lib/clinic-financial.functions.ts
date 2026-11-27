@@ -11,11 +11,6 @@ import { getClinicMembership } from "@/lib/clinic-auth.server";
 /** Quem consulta autorizações (sem valores; senha sempre mascarada). */
 const AUTH_READ_ROLES = ["coordinator", "receptionist", "billing"];
 
-/** Senha da guia nunca vai inteira para a tela ("****03"). */
-function maskAuthPassword<T extends Record<string, unknown>>(row: T): T {
-  const pw = row.password;
-  return { ...row, password: typeof pw === "string" && pw ? `****${pw.slice(-2)}` : null };
-}
 import { patientProfileBelongsToClinic } from "@/lib/clinic-tenant-guards.server";
 
 import type {
@@ -31,7 +26,16 @@ import {
 } from "@/lib/subscription.server";
 import { CLINIC_LIMITS } from "@/lib/plan-limits";
 import { todayISODate } from "@/lib/date";
-import { daysBetween } from "@/lib/clinic-insurance.rules";
+import { daysBetween, maskPassword } from "@/lib/clinic-insurance.rules";
+
+
+const GENERIC_ERROR = "Não conseguimos concluir agora. Nada foi alterado. Tente de novo.";
+
+/** A senha inteira só sai por revealAuthorizationPasswordServer (auditada). */
+function withoutPassword(r: Record<string, unknown>): Record<string, unknown> {
+  const { password, ...rest } = r;
+  return { ...rest, password_masked: maskPassword(password as string | null) };
+}
 
 // ─── createInsuranceAuthorizationServer ──────────────────────────────────────
 
@@ -86,7 +90,7 @@ export const createInsuranceAuthorizationServer = createServerFn({ method: "POST
       .select("id")
       .single();
 
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: GENERIC_ERROR }; // D2: nada do banco cru na tela
 
     return { ok: true, authorizationId: auth.id };
   });
@@ -127,10 +131,10 @@ export const listInsuranceAuthorizationsServer = createServerFn({ method: "GET" 
     }
 
     const { data: rows, error } = await q;
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: GENERIC_ERROR }; // D2: nada do banco cru na tela
 
     const authorizations = (rows ?? []).map((r: Record<string, unknown>) => ({
-      ...(maskAuthPassword(r) as unknown as InsuranceAuthorization),
+      ...(withoutPassword(r) as unknown as InsuranceAuthorization),
       patient_name: (r.patient_profiles as { child_full_name: string } | null)?.child_full_name ?? "",
     }));
 
@@ -166,114 +170,22 @@ export const getAuthorizationDetailServer = createServerFn({ method: "GET" })
       .eq("clinic_id", data.clinicId)
       .order("created_at", { ascending: false });
 
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: GENERIC_ERROR }; // D2: nada do banco cru na tela
 
     return {
       ok: true,
-      authorizations: (rows ?? []).map((r) => maskAuthPassword(r as Record<string, unknown>)) as unknown as InsuranceAuthorization[],
+      authorizations: ((rows ?? []) as Record<string, unknown>[]).map(
+        (r) => withoutPassword(r) as unknown as InsuranceAuthorization,
+      ),
       readOnly: member.role !== "coordinator",
     };
   });
 
-// ─── startAuthorizationRenewalServer ─────────────────────────────────────────
-
-export const startAuthorizationRenewalServer = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({
-      clinicId:        z.string().uuid(),
-      authorizationId: z.string().uuid(),
-    }).parse(d)
-  )
-  .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
-    const userId = context.userId;
-
-    const member = await getClinicMembership(data.clinicId, userId);
-
-    if (member?.role !== "coordinator") {
-      return { ok: false, error: "Apenas coordenadores podem iniciar renovações" };
-    }
-
-    const { error } = await supabaseAdmin
-      .from("insurance_authorizations")
-      .update({ status: "renovacao_em_andamento", updated_at: new Date().toISOString() })
-      .eq("id", data.authorizationId)
-      .eq("clinic_id", data.clinicId);
-
-    if (error) return { ok: false, error: error.message };
-    return { ok: true };
-  });
-
-// ─── completeAuthorizationRenewalServer ──────────────────────────────────────
-
-export const completeAuthorizationRenewalServer = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({
-      clinicId:              z.string().uuid(),
-      authorizationId:       z.string().uuid(),
-      newNumber:             z.string().min(1),
-      newValidUntil:         z.string(),
-      newSessionsAuthorized: z.number().int().positive(),
-    }).parse(d)
-  )
-  .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
-    const userId = context.userId;
-
-    const member = await getClinicMembership(data.clinicId, userId);
-
-    if (member?.role !== "coordinator") {
-      return { ok: false, error: "Apenas coordenadores podem concluir renovações" };
-    }
-
-    // R4-D (F1-05, CO-13): renovar NÃO sobrescreve nem zera o consumo.
-    // Cria uma linha nova ligada à anterior (renewal_of); a anterior fica
-    // "encerrada" com o saldo final visível no histórico. O saldo vem da view.
-    const { data: prev } = await supabaseAdmin
-      .from("insurance_authorizations")
-      .select("*")
-      .eq("id", data.authorizationId)
-      .eq("clinic_id", data.clinicId)
-      .maybeSingle();
-    if (!prev) return { ok: false, error: "Autorização não encontrada nesta clínica." };
-    const p = prev as Record<string, unknown>;
-    const todayIso = todayISODate();
-    if (data.newValidUntil < todayIso) {
-      return { ok: false, error: "A nova validade não pode estar no passado." };
-    }
-
-    const { error } = await supabaseAdmin.from("insurance_authorizations").insert({
-      clinic_id:            data.clinicId,
-      patient_profile_id:   p.patient_profile_id as string,
-      insurance_plan:       p.insurance_plan as string,
-      authorization_number: data.newNumber,
-      valid_from:           todayIso,
-      valid_until:          data.newValidUntil,
-      sessions_authorized:  data.newSessionsAuthorized,
-      status:               "ativa",
-      created_by:           userId,
-      // colunas da R3-51/R4-D (ainda fora do types.ts gerado)
-      ...({
-        specialty:   p.specialty ?? null,
-        coverage_id: p.coverage_id ?? null,
-        renewal_of:  data.authorizationId,
-        updated_by:  userId,
-      } as Record<string, unknown>),
-    } as never);
-    if (error) {
-      if ((error as { code?: string }).code === "23505") {
-        return { ok: false, error: "Já existe uma autorização com este número nesta clínica." };
-      }
-      return { ok: false, error: "Não conseguimos renovar agora. Nada foi alterado. Tente de novo." };
-    }
-
-    await supabaseAdmin
-      .from("insurance_authorizations")
-      .update({ status: "encerrada", updated_at: new Date().toISOString() })
-      .eq("id", data.authorizationId)
-      .eq("clinic_id", data.clinicId);
-    return { ok: true };
-  });
+// ─── Renovação ───────────────────────────────────────────────────────────────
+// R4-D2 (REVISAO-CONVENIOS P1-4): um caminho só. startAuthorizationRenewalServer
+// (mudava o status com um clique) e completeAuthorizationRenewalServer (gravava
+// o início como "hoje" e encerrava a anterior) foram removidas. A renovação é
+// renewAuthorizationServer (clinic-insurance.functions.ts), com formulário.
 
 // ─── createPaymentRecordServer ────────────────────────────────────────────────
 
@@ -316,7 +228,7 @@ export const createPaymentRecordServer = createServerFn({ method: "POST" })
         notes:             data.notes ?? null,
       });
 
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: GENERIC_ERROR }; // D2: nada do banco cru na tela
     return { ok: true };
   });
 
@@ -351,7 +263,7 @@ export const listPaymentRecordsServer = createServerFn({ method: "GET" })
     if (data.month)            q = q.eq("reference_month", data.month);
 
     const { data: rows, error } = await q;
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: GENERIC_ERROR }; // D2: nada do banco cru na tela
 
     return { ok: true, records: (rows ?? []) as ClinicPaymentRecord[] };
   });
@@ -444,7 +356,7 @@ export const listClinicPatientsServer = createServerFn({ method: "GET" })
       .eq("queue_entries.clinic_id", data.clinicId)
       .order("child_full_name");
 
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: GENERIC_ERROR }; // D2: nada do banco cru na tela
 
     return {
       ok: true,

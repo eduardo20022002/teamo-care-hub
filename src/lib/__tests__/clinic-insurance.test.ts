@@ -11,8 +11,12 @@ import {
   formatSaldo,
   mapBalanceRow,
   maskPassword,
+  insuranceErrorMessage,
+  ownSlot,
+  passwordAccess,
   pickAuthorization,
   planCoverage,
+  sessionsToMoveOnRenewal,
   uncoveredMessage,
   validateAuthorizationInput,
   type CandidateAuthorization,
@@ -38,6 +42,8 @@ function cand(
     patientId: DAVI,
     status: "ativa",
     ...p,
+    // sem agendadas, as vagas são o saldo (os casos de D2 informam as duas coisas)
+    remainingAfterScheduled: p.remainingAfterScheduled ?? p.sessionsRemaining ?? 5,
   };
 }
 
@@ -62,6 +68,8 @@ function bal(p: Partial<AuthorizationBalance> & { authorizationId: string }): Au
     situation: "normal",
     legacyDivergent: false,
     passwordMasked: null,
+    hasPassword: false,
+    canRevealPassword: false,
     ...p,
   };
 }
@@ -384,7 +392,8 @@ describe("apresentação", () => {
     expect(formatSaldo(-1, 8)).toBe("0 de 8 restantes");
   });
   it("senha mascarada, nunca inteira", () => {
-    expect(maskPassword("QASENHA03")).toBe("****03");
+    expect(maskPassword("QASENHA03")).toBe("****HA03");
+    expect(maskPassword("1234")).toBe("****");
     expect(maskPassword(null)).toBeNull();
   });
   it("dias entre datas civis, sem fuso", () => {
@@ -412,9 +421,10 @@ describe("apresentação", () => {
         legacy_divergent: false,
       },
       "QASENHA03",
+      "final",
     );
     expect(b.sessionsRemaining).toBe(0);
-    expect(b.passwordMasked).toBe("****03");
+    expect(b.passwordMasked).toBe("****HA03");
     expect(JSON.stringify(b)).not.toContain("QASENHA03");
   });
 });
@@ -440,6 +450,8 @@ describe("ServerFns do convênio: papel, clínica e GET sem escrita", () => {
     ["getInsuranceAlertsServer", "ROLES.alerts"],
     ["resolveInsuranceAlertServer", "ROLES.alerts"],
     ["getAuthorizationHistoryServer", "ROLES.alerts"],
+    ["revealAuthorizationPasswordServer", "ROLES.revealPassword"],
+    ["listFinancialGuardiansServer", "ROLES.link"],
   ])("%s exige o papel certo (%s)", (fn, roles) => {
     expect(handler(F, fn)).toContain(`roleIn(data.clinicId, context.userId, ${roles})`);
   });
@@ -470,13 +482,149 @@ describe("ServerFns do convênio: papel, clínica e GET sem escrita", () => {
     const h = handler("clinic-financial.functions.ts", "getAuthorizationAlertsServer");
     expect(h).not.toMatch(/\.insert\(|clinic_form_tokens|clinic_communications/);
   });
-  it("a renovação antiga não zera mais o consumo", () => {
-    const h = handler("clinic-financial.functions.ts", "completeAuthorizationRenewalServer");
-    expect(h).not.toMatch(/sessions_used:\s*0/);
-    expect(h).toContain("renewal_of:  data.authorizationId");
+  it("D2: um caminho só de renovação (os antigos foram removidos)", () => {
+    const fin = src("clinic-financial.functions.ts");
+    expect(fin).not.toContain("export const completeAuthorizationRenewalServer");
+    expect(fin).not.toContain("export const startAuthorizationRenewalServer");
+  });
+  it("D2: renovar não encerra a anterior e não tem início 'hoje'", () => {
+    const h = handler(F, "renewAuthorizationServer");
+    expect(h).not.toMatch(/status: "encerrada"/);
+    expect(h).not.toMatch(/closePrevious/);
+    expect(h).not.toMatch(/todayISODate\(\)/);
+    expect(h).toContain("sessionsToMoveOnRenewal(");
+    expect(h).toContain("password: z.string().trim().min(1");
+  });
+  it("D2: particular passa pela função do banco, com aceite", () => {
+    const h = handler(F, "decideSessionCoverageServer");
+    expect(h).toContain('db.rpc("record_private_session_agreement"');
+    expect(h).toContain("guardianId: z.string().uuid()");
+    expect(h).toContain("channel: z.enum(PRIVATE_AGREEMENT_CHANNELS)");
+    expect(h).not.toContain("familyAgreed");
+  });
+  it("D2: 'Mostrar' a senha audita cada clique, sem o valor, e só devolve se auditou", () => {
+    const h = handler(F, "revealAuthorizationPasswordServer");
+    expect(h).toContain('"insurance_authorization_password_revealed"');
+    expect(h).toMatch(
+      /metadata: \{ clinicId: data\.clinicId, authorizationId: data\.authorizationId \}/,
+    );
+    expect(h).toMatch(/if \(auditError\) return \{ ok: false/);
+    expect(src(F)).toMatch(/revealPassword: \["coordinator", "billing"\]/);
+  });
+  it("D2: mensagem do banco nunca vai crua para a tela", () => {
+    for (const f of [F, "clinic-financial.functions.ts"]) {
+      expect(src(f)).not.toMatch(/error:\s*\w*[eE]rror\.message/);
+    }
   });
   it("a senha nunca é devolvida em claro", () => {
     expect(src(F)).not.toMatch(/password:\s*(a|r|row|b)\.password/);
     expect(src(F)).toContain("mapBalanceRow(r, pw.get(");
+  });
+});
+
+// ─── R4-D2 · ajustes da revisão de negócio ───────────────────────────────────
+describe("D2 · cobertura conta realizadas e agendadas (P1-2)", () => {
+  // 8 liberadas, 3 feitas, 5 marcadas: saldo 5, vagas 0.
+  const fono = () =>
+    cand({ authorizationId: "fono", sessionsRemaining: 5, remainingAfterScheduled: 0 });
+  it("a 9ª não é coberta", () => {
+    expect(pickAuthorization([fono()], session("2026-12-10"))).toEqual({
+      kind: "acima_do_autorizado",
+      authorizationId: "fono",
+      authorized: 8,
+    });
+  });
+  it("no lote, a 9ª e as seguintes ficam sem cobertura e geram aviso", () => {
+    const r = planCoverage([fono()], { clinicId: CLINIC, patientId: DAVI, specialty: "fono" }, [
+      "2026-12-10",
+      "2026-12-11",
+    ]);
+    expect(r.map((x) => x.pick.kind)).toEqual(["acima_do_autorizado", "acima_do_autorizado"]);
+    expect(uncoveredMessage(r, "fono")!.uncoveredDates).toEqual(["2026-12-10", "2026-12-11"]);
+  });
+  it("com 2 vagas, o lote de 3 cobre 2 e avisa da 3ª", () => {
+    const r = planCoverage(
+      [cand({ authorizationId: "fono", sessionsRemaining: 5, remainingAfterScheduled: 2 })],
+      { clinicId: CLINIC, patientId: DAVI, specialty: "fono" },
+      ["2026-12-01", "2026-12-02", "2026-12-03"],
+    );
+    expect(r.map((x) => x.pick.kind)).toEqual(["coberta", "coberta", "acima_do_autorizado"]);
+  });
+  it("ao ligar uma sessão já agendada na senha, ela não conta contra si mesma", () => {
+    const self = { status: "agendada", date: "2026-12-05", authorizationId: "fono" };
+    expect(ownSlot(self, "fono", TODAY)).toBe(-1);
+    expect(ownSlot(self, "outra", TODAY)).toBe(0);
+    expect(ownSlot({ ...self, coverageStatus: "particular" }, "fono", TODAY)).toBe(0);
+    expect(ownSlot({ ...self, date: "2026-11-20" }, "fono", TODAY)).toBe(0);
+    expect(pickAuthorization([fono()], session("2026-12-05"), { fono: -1 }).kind).toBe("coberta");
+  });
+});
+
+describe("D2 · renovação não encerra a anterior (P1-3)", () => {
+  const sessions = [
+    { sessionId: "s1", date: "2026-12-20", status: "agendada", coverage: "coberta" },
+    { sessionId: "s2", date: "2027-01-05", status: "agendada", coverage: "fora_da_validade" },
+    { sessionId: "s3", date: "2026-12-28", status: "agendada", coverage: "acima_do_autorizado" },
+    { sessionId: "s4", date: "2027-05-01", status: "agendada", coverage: "fora_da_validade" },
+    { sessionId: "s5", date: "2026-12-10", status: "realizada", coverage: "coberta" },
+  ];
+  it("sessão que cabia na anterior fica nela; só as não cobertas no período novo mudam", () => {
+    expect(sessionsToMoveOnRenewal(sessions, "2026-12-01", "2027-03-31")).toEqual(["s2", "s3"]);
+  });
+  it("início vem do formulário: período novo depois da anterior não puxa as de dezembro", () => {
+    expect(sessionsToMoveOnRenewal(sessions, "2027-01-01", "2027-03-31")).toEqual(["s2"]);
+  });
+});
+
+describe("D2 · senha por papel (§3.2)", () => {
+  it("coordenação e faturamento: Mostrar; recepção: 4 últimos; terapeuta e família: nada", () => {
+    expect(passwordAccess("coordinator")).toBe("revelar");
+    expect(passwordAccess("billing")).toBe("revelar");
+    expect(passwordAccess("receptionist")).toBe("final");
+    for (const r of ["therapist", "at", "supervisor", "family", null]) {
+      expect(passwordAccess(r)).toBe("nenhum");
+    }
+  });
+  const row = {
+    authorization_id: "a",
+    patient_id: "p",
+    valid_from: "2026-10-25",
+    valid_until: "2026-12-07",
+    status: "ativa",
+  };
+  it("terapeuta só sabe que existe senha", () => {
+    const b = mapBalanceRow(row, "QASENHA03", "nenhum");
+    expect(b.passwordMasked).toBeNull();
+    expect(b.hasPassword).toBe(true);
+    expect(b.canRevealPassword).toBe(false);
+  });
+  it("recepção vê os 4 últimos e não tem Mostrar", () => {
+    const b = mapBalanceRow(row, "QASENHA03", "final");
+    expect(b.passwordMasked).toBe("****HA03");
+    expect(b.canRevealPassword).toBe(false);
+  });
+  it("coordenação vê mascarada e pode Mostrar; a senha inteira não vem na lista", () => {
+    const b = mapBalanceRow(row, "QASENHA03", "revelar");
+    expect(b.passwordMasked).toBe("****HA03");
+    expect(b.canRevealPassword).toBe(true);
+    expect(JSON.stringify(b)).not.toContain("QASENHA03");
+  });
+});
+
+describe("D2 · erros do banco (§ Segurança)", () => {
+  it("códigos conhecidos viram texto simples", () => {
+    expect(insuranceErrorMessage({ message: "d2_plano_cobre" })).toContain(
+      "O plano cobre esta sessão",
+    );
+    expect(insuranceErrorMessage({ message: "d2_responsavel" })).toContain(
+      "responsável financeiro",
+    );
+  });
+  it("texto do Postgres nunca passa", () => {
+    const raw = 'duplicate key value violates unique constraint "x" DETAIL: Key (cpf)=(123)';
+    expect(insuranceErrorMessage({ message: raw })).toBe(
+      "Não conseguimos concluir agora. Nada foi alterado. Tente de novo.",
+    );
+    expect(insuranceErrorMessage(null)).not.toContain("null");
   });
 });

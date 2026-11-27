@@ -148,7 +148,9 @@ export interface AuthorizationBalance {
   daysToExpiry: number;
   situation: BalanceSituation;
   legacyDivergent: boolean;   // contador antigo diverge da view (R5)
-  passwordMasked: string | null; // "****45"; a senha em claro nunca sai do servidor
+  passwordMasked: string | null; // "****AB45"; null para terapeuta e família
+  hasPassword: boolean;          // "Senha cadastrada: sim/não" (todos os papéis que veem o saldo)
+  canRevealPassword: boolean;    // coordenação e faturamento: botão "Mostrar" (auditado)
 }
 
 /** Situação de uma sessão frente à senha (V05, V06, V07). */
@@ -157,7 +159,22 @@ export type SessionCoverage =
   | 'sem_autorizacao'
   | 'fora_da_validade'
   | 'acima_do_autorizado'
+  | 'particular'
   | 'nao_se_aplica';
+
+/** Canal do aceite do particular (tabela session_private_agreements). */
+export type PrivateAgreementChannel =
+  | 'presencial_assinado'
+  | 'app_familia'
+  | 'mensagem_escrita'
+  | 'telefone';
+
+export const PRIVATE_AGREEMENT_CHANNEL_LABELS: Record<PrivateAgreementChannel, string> = {
+  presencial_assinado: 'Presencial, com termo assinado',
+  app_familia:         'Pelo app da família',
+  mensagem_escrita:    'Mensagem escrita (WhatsApp, e-mail)',
+  telefone:            'Telefone (colher assinatura até a próxima sessão)',
+};
 
 /** Decisão gravada na sessão (coluna coverage_status, da parte A). */
 export type CoverageDecision =
@@ -182,6 +199,8 @@ export interface AuthorizationOption {
   validUntil: string;
   sessionsRemaining: number;
   sessionsAuthorized: number;
+  /** autorizadas - realizadas - agendadas: vagas para agendar (P1-2). */
+  remainingAfterScheduled: number;
 }
 
 /** As 3 saídas do aviso "Sem cobertura" (PRD 50 F1-06; doc 52 T8, DX-05). */

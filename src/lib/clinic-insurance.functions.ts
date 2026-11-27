@@ -21,12 +21,18 @@ import { getClinicMembership } from "@/lib/clinic-auth.server";
 import { todayISODate } from "@/lib/date";
 import {
   buildInsuranceAlerts,
+  insuranceErrorMessage,
   mapBalanceRow,
+  ownSlot,
+  passwordAccess,
   pickAuthorization,
   planCoverage,
+  PRIVATE_AGREEMENT_CHANNELS,
+  sessionsToMoveOnRenewal,
   uncoveredMessage,
   validateAuthorizationInput,
   type CandidateAuthorization,
+  type PasswordAccess,
   type StoredAlertRow,
   type UnlinkedDoneSession,
 } from "@/lib/clinic-insurance.rules";
@@ -64,6 +70,7 @@ export const ROLES = {
   readAll: ["coordinator", "receptionist", "billing"],
   readOwn: ["therapist", "at", "supervisor"],
   alerts: ["coordinator", "billing"],
+  revealPassword: ["coordinator", "billing"],
 } as const;
 
 async function roleIn(
@@ -104,7 +111,11 @@ async function audit(userId: string, eventType: string, metadata: Record<string,
     .insert({ user_id: userId, event_type: eventType, metadata } as never);
 }
 
-async function loadBalances(clinicId: string, filter: { patientId?: string; ids?: string[] }) {
+async function loadBalances(
+  clinicId: string,
+  filter: { patientId?: string; ids?: string[] },
+  access: PasswordAccess = "nenhum",
+) {
   let q = db.from("v_authorization_balance").select("*").eq("clinic_id", clinicId);
   if (filter.patientId) q = q.eq("patient_id", filter.patientId);
   if (filter.ids) q = q.in("authorization_id", filter.ids);
@@ -114,7 +125,7 @@ async function loadBalances(clinicId: string, filter: { patientId?: string; ids?
   // Senha só para mascarar; lida à parte e nunca devolvida inteira.
   const ids = rows.map((r) => String(r.authorization_id));
   const pw = new Map<string, string | null>();
-  if (ids.length) {
+  if (ids.length && access !== "nenhum") {
     const { data: auths } = await db
       .from("insurance_authorizations")
       .select("id, password")
@@ -123,7 +134,17 @@ async function loadBalances(clinicId: string, filter: { patientId?: string; ids?
     for (const a of (auths ?? []) as { id: string; password: string | null }[])
       pw.set(a.id, a.password);
   }
-  return rows.map((r) => mapBalanceRow(r, pw.get(String(r.authorization_id)) ?? null));
+  if (ids.length && access === "nenhum") {
+    // Terapeuta e família: só "senha cadastrada: sim/não", sem ler o valor.
+    const { data: auths } = await db
+      .from("insurance_authorizations")
+      .select("id")
+      .in("id", ids)
+      .eq("clinic_id", clinicId)
+      .not("password", "is", null);
+    for (const a of (auths ?? []) as { id: string }[]) pw.set(a.id, "x");
+  }
+  return rows.map((r) => mapBalanceRow(r, pw.get(String(r.authorization_id)) ?? null, access));
 }
 
 async function loadCandidates(
@@ -141,6 +162,7 @@ async function loadCandidates(
       validUntil: b.validUntil,
       sessionsRemaining: b.sessionsRemaining,
       sessionsAuthorized: b.sessionsAuthorized,
+      remainingAfterScheduled: b.remainingAfterScheduled,
       clinicId,
       patientId: b.patientId,
       status: b.status,
@@ -173,7 +195,11 @@ export const getAuthorizationBalancesServer = createServerFn({ method: "GET" })
         }
       }
       try {
-        const balances = await loadBalances(data.clinicId, { patientId: data.patientId });
+        const balances = await loadBalances(
+          data.clinicId,
+          { patientId: data.patientId },
+          passwordAccess(member.role),
+        );
         return { ok: true, balances };
       } catch {
         return { ok: false, error: "Não conseguimos carregar o saldo do plano. Tente de novo." };
@@ -289,7 +315,13 @@ async function attachWaitingSessions(
   return (data ?? []).length;
 }
 
-// ─── Renovação: linha nova com renewal_of; a anterior não é sobrescrita ─────
+// ─── Renovação: um caminho só (REVISAO-CONVENIOS P1-3/P1-4) ──────────────────
+// Formulário com número, senha, quantidade, início e validade. Linha nova com
+// renewal_of; a anterior NÃO é encerrada nem sobrescrita: ela vale até vencer
+// ou esgotar (situação calculada pela view), e as sessões que ainda cabiam nela
+// continuam cobertas por ela. Só passam para a nova as agendadas que a anterior
+// já não cobre. O antigo completeAuthorizationRenewalServer (início = "hoje")
+// foi removido.
 
 export const renewAuthorizationServer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -299,12 +331,12 @@ export const renewAuthorizationServer = createServerFn({ method: "POST" })
         clinicId: z.string().uuid(),
         previousId: z.string().uuid(),
         authorizationNumber: z.string().trim().min(1).max(40),
-        password: z.string().trim().max(20).optional(),
+        password: z.string().trim().min(1, "Informe a senha da guia.").max(20),
         validFrom: isoDate,
         validUntil: isoDate,
         sessionsAuthorized: z.number().int(),
-        closePrevious: z.boolean().default(true),
       })
+      .strict()
       .parse(d),
   )
   .handler(
@@ -326,7 +358,7 @@ export const renewAuthorizationServer = createServerFn({ method: "POST" })
       if (!prev || prev.deleted_at)
         return { ok: false, error: "Autorização não encontrada nesta clínica." };
 
-      const errors = validateAuthorizationInput({ ...data, specialty: prev.specialty ?? "outra" });
+      const errors = validateAuthorizationInput({ ...data, specialty: prev.specialty });
       if (errors.length) return { ok: false, error: errors.join(" ") };
 
       const { data: row, error } = await db
@@ -340,8 +372,8 @@ export const renewAuthorizationServer = createServerFn({ method: "POST" })
           table_code: prev.table_code,
           insurance_plan: prev.insurance_plan,
           authorization_number: data.authorizationNumber,
-          password: data.password || null,
-          password_valid_until: data.password ? data.validUntil : null,
+          password: data.password,
+          password_valid_until: data.validUntil,
           valid_from: data.validFrom,
           valid_until: data.validUntil,
           sessions_authorized: data.sessionsAuthorized,
@@ -359,20 +391,46 @@ export const renewAuthorizationServer = createServerFn({ method: "POST" })
         return { ok: false, error: GENERIC };
       }
 
-      // Agendadas da senha antiga que caem no período novo passam para a nova.
-      const { data: moved } = await db
-        .from("clinic_sessions")
-        .update({
-          insurance_authorization_id: row.id,
-          coverage_status: "coberta",
-          coverage_note: null,
-        })
+      // Agendadas da anterior que ela já não cobre e que caem no período novo.
+      const { data: prevSessions } = await db
+        .from("v_session_coverage")
+        .select("session_id, session_date, status, coverage")
         .eq("clinic_id", data.clinicId)
-        .eq("insurance_authorization_id", prev.id)
-        .eq("status", "agendada")
-        .gte("session_date", data.validFrom)
-        .lte("session_date", data.validUntil)
-        .select("id");
+        .eq("authorization_id", prev.id)
+        .eq("status", "agendada");
+      const toMove = sessionsToMoveOnRenewal(
+        (
+          (prevSessions ?? []) as {
+            session_id: string;
+            session_date: string;
+            status: string;
+            coverage: string;
+          }[]
+        ).map((x) => ({
+          sessionId: x.session_id,
+          date: x.session_date,
+          status: x.status,
+          coverage: x.coverage,
+        })),
+        data.validFrom,
+        data.validUntil,
+      );
+      let moved = 0;
+      if (toMove.length) {
+        const { data: movedRows } = await db
+          .from("clinic_sessions")
+          .update({
+            insurance_authorization_id: row.id,
+            coverage_status: "coberta",
+            coverage_note: null,
+          })
+          .eq("clinic_id", data.clinicId)
+          .eq("insurance_authorization_id", prev.id)
+          .eq("status", "agendada")
+          .in("id", toMove)
+          .select("id");
+        moved = (movedRows ?? []).length;
+      }
       const attached = await attachWaitingSessions(
         data.clinicId,
         prev.patient_profile_id,
@@ -381,17 +439,6 @@ export const renewAuthorizationServer = createServerFn({ method: "POST" })
         data.validFrom,
         data.validUntil,
       );
-      if (data.closePrevious) {
-        await db
-          .from("insurance_authorizations")
-          .update({
-            status: "encerrada",
-            updated_by: context.userId,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", prev.id)
-          .eq("clinic_id", data.clinicId);
-      }
       // Tarefas "Renovar" da anterior: resolvidas por quem renovou.
       await db
         .from("insurance_authorization_alerts")
@@ -404,7 +451,7 @@ export const renewAuthorizationServer = createServerFn({ method: "POST" })
         .eq("authorization_id", prev.id)
         .is("resolved_at", null);
 
-      const movedSessions = (moved ?? []).length + attached;
+      const movedSessions = moved + attached;
       await audit(context.userId, "insurance_authorization_renewed", {
         clinicId: data.clinicId,
         authorizationId: row.id,
@@ -412,6 +459,73 @@ export const renewAuthorizationServer = createServerFn({ method: "POST" })
         movedSessions,
       });
       return { ok: true, authorizationId: row.id, movedSessions };
+    },
+  );
+
+// ─── Mostrar a senha (REVISAO-CONVENIOS §3.2) ────────────────────────────────
+// Só coordenação e faturamento. Cada clique grava no audit_logs quem, qual
+// autorização e quando, nunca o valor. A tela esconde de novo em 30 s.
+
+export const revealAuthorizationPasswordServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ clinicId: z.string().uuid(), authorizationId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true; password: string } | Fail> => {
+    if (!(await roleIn(data.clinicId, context.userId, ROLES.revealPassword))) {
+      return { ok: false, error: "Só a coordenação e o faturamento veem a senha inteira." };
+    }
+    const { data: row, error } = await db
+      .from("insurance_authorizations")
+      .select("id, password")
+      .eq("id", data.authorizationId)
+      .eq("clinic_id", data.clinicId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (error) return { ok: false, error: GENERIC };
+    if (!row || !row.password)
+      return { ok: false, error: "Esta autorização não tem senha cadastrada." };
+    const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
+      user_id: context.userId,
+      event_type: "insurance_authorization_password_revealed",
+      metadata: { clinicId: data.clinicId, authorizationId: data.authorizationId },
+    } as never);
+    // Sem auditoria, sem senha.
+    if (auditError) return { ok: false, error: GENERIC };
+    return { ok: true, password: String(row.password) };
+  });
+
+// ─── Responsáveis financeiros (para o aceite do particular) ──────────────────
+
+export const listFinancialGuardiansServer = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ clinicId: z.string().uuid(), patientId: z.string().uuid() }).parse(d),
+  )
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<{ ok: true; guardians: { id: string; name: string }[] } | Fail> => {
+      if (!(await roleIn(data.clinicId, context.userId, ROLES.link))) {
+        return { ok: false, error: "Só a coordenação e a recepção registram o particular." };
+      }
+      const { data: rows, error } = await db
+        .from("patient_guardians")
+        .select("id, full_name")
+        .eq("clinic_id", data.clinicId)
+        .eq("patient_id", data.patientId)
+        .eq("is_financial_guardian", true)
+        .is("archived_at", null)
+        .order("full_name");
+      if (error) return { ok: false, error: GENERIC };
+      return {
+        ok: true,
+        guardians: ((rows ?? []) as { id: string; full_name: string }[]).map((g) => ({
+          id: g.id,
+          name: g.full_name,
+        })),
+      };
     },
   );
 
@@ -442,7 +556,8 @@ export const suggestSessionCoverageServer = createServerFn({ method: "POST" })
         }
       | Fail
     > => {
-      if (!(await roleIn(data.clinicId, context.userId, ROLES.link))) {
+      const role = await roleIn(data.clinicId, context.userId, ROLES.link);
+      if (!role) {
         return { ok: false, error: "Só a coordenação e a recepção agendam." };
       }
       if (!(await patientInClinic(data.patientId, data.clinicId))) {
@@ -455,9 +570,9 @@ export const suggestSessionCoverageServer = createServerFn({ method: "POST" })
           { clinicId: data.clinicId, patientId: data.patientId, specialty: data.specialty },
           data.dates,
         );
-        const balances = (await loadBalances(data.clinicId, { patientId: data.patientId })).filter(
-          (b) => data.specialty == null || b.specialty === data.specialty,
-        );
+        const balances = (
+          await loadBalances(data.clinicId, { patientId: data.patientId }, passwordAccess(role))
+        ).filter((b) => data.specialty == null || b.specialty === data.specialty);
         return { ok: true, results, warning: uncoveredMessage(results, data.specialty), balances };
       } catch {
         return { ok: false, error: "Não conseguimos conferir o plano agora. Tente de novo." };
@@ -494,11 +609,25 @@ export const linkSessionAuthorizationServer = createServerFn({ method: "POST" })
       }
       const { data: s } = await db
         .from("clinic_sessions")
-        .select("id, clinic_id, patient_id, specialty, session_date, status")
+        .select(
+          "id, clinic_id, patient_id, specialty, session_date, status, insurance_authorization_id, coverage_status",
+        )
         .eq("id", data.sessionId)
         .eq("clinic_id", data.clinicId)
         .maybeSingle();
       if (!s || !s.patient_id) return { ok: false, error: "Sessão não encontrada nesta clínica." };
+      if (s.coverage_status === "particular")
+        return { ok: false, error: "Sessão particular não usa a autorização do plano." };
+      // A própria sessão, se já agendada na senha, não conta contra si mesma (P1-2).
+      const today = todayISODate();
+      const self = {
+        status: String(s.status),
+        date: String(s.session_date),
+        authorizationId: (s.insurance_authorization_id as string | null) ?? null,
+        coverageStatus: s.coverage_status as string | null,
+      };
+      const usedFor = (ids: string[]) =>
+        Object.fromEntries(ids.map((id) => [id, ownSlot(self, id, today)]));
 
       const candidates = await loadCandidates(data.clinicId, s.patient_id, s.specialty);
       let chosen: string;
@@ -510,24 +639,32 @@ export const linkSessionAuthorizationServer = createServerFn({ method: "POST" })
             ok: false,
             error: "Esta autorização não é desta criança, desta terapia ou desta clínica.",
           };
-        const pick = pickAuthorization([c], {
-          clinicId: data.clinicId,
-          patientId: s.patient_id,
-          specialty: s.specialty,
-          date: s.session_date,
-        });
+        const pick = pickAuthorization(
+          [c],
+          {
+            clinicId: data.clinicId,
+            patientId: s.patient_id,
+            specialty: s.specialty,
+            date: s.session_date,
+          },
+          usedFor([c.authorizationId]),
+        );
         if (pick.kind === "fora_da_validade") {
           return { ok: false, error: "A data da sessão está fora da validade desta autorização." };
         }
         chosen = c.authorizationId;
         overLimit = pick.kind === "acima_do_autorizado";
       } else {
-        const pick = pickAuthorization(candidates, {
-          clinicId: data.clinicId,
-          patientId: s.patient_id,
-          specialty: s.specialty,
-          date: s.session_date,
-        });
+        const pick = pickAuthorization(
+          candidates,
+          {
+            clinicId: data.clinicId,
+            patientId: s.patient_id,
+            specialty: s.specialty,
+            date: s.session_date,
+          },
+          usedFor(candidates.map((c) => c.authorizationId)),
+        );
         if (pick.kind !== "coberta" && pick.kind !== "acima_do_autorizado")
           return { ok: true, linked: false, pick };
         chosen = pick.authorizationId;
@@ -560,13 +697,31 @@ export const decideSessionCoverageServer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
     z
-      .object({
-        clinicId: z.string().uuid(),
-        sessionIds: z.array(z.string().uuid()).min(1).max(60),
-        choice: z.enum(["pendente_autorizacao", "sem_cobertura", "particular"]),
-        reason: z.string().trim().max(300).optional(),
-        familyAgreed: z.boolean().optional(),
-      })
+      .discriminatedUnion("choice", [
+        z.object({
+          choice: z.literal("pendente_autorizacao"),
+          clinicId: z.string().uuid(),
+          sessionIds: z.array(z.string().uuid()).min(1).max(60),
+          reason: z.string().trim().max(300).optional(),
+        }),
+        z.object({
+          choice: z.literal("sem_cobertura"),
+          clinicId: z.string().uuid(),
+          sessionIds: z.array(z.string().uuid()).min(1).max(60),
+          reason: z.string().trim().min(3).max(300),
+        }),
+        // REVISAO-CONVENIOS §3.1: aceite do responsável financeiro cadastrado,
+        // antes da sessão, com canal e motivo. Grava em session_private_agreements.
+        z.object({
+          choice: z.literal("particular"),
+          clinicId: z.string().uuid(),
+          sessionIds: z.array(z.string().uuid()).min(1).max(60),
+          guardianId: z.string().uuid(),
+          agreedAt: z.string().datetime({ offset: true }),
+          channel: z.enum(PRIVATE_AGREEMENT_CHANNELS),
+          reason: z.string().trim().min(3).max(300),
+        }),
+      ])
       .parse(d),
   )
   .handler(async ({ data, context }): Promise<{ ok: true; updated: number } | Fail> => {
@@ -574,22 +729,39 @@ export const decideSessionCoverageServer = createServerFn({ method: "POST" })
       return { ok: false, error: "Só a coordenação e a recepção decidem a cobertura." };
     }
     const choice = data.choice as UncoveredChoice;
-    if (choice === "sem_cobertura" && !data.reason) {
-      return { ok: false, error: "Escreva o motivo para marcar sem cobertura." };
-    }
-    if (choice === "particular" && !data.familyAgreed) {
-      return {
-        ok: false,
-        error: "Para marcar como particular, confirme que o responsável concordou em pagar.",
-      };
+    if (data.choice === "particular") {
+      // Recusa se o plano cobre, desliga da senha e grava o aceite: tudo no banco,
+      // numa transação só (record_private_session_agreement).
+      const { data: n, error } = await db.rpc("record_private_session_agreement", {
+        p_clinic_id: data.clinicId,
+        p_session_ids: data.sessionIds,
+        p_guardian_id: data.guardianId,
+        p_agreed_at: data.agreedAt,
+        p_channel: data.channel,
+        p_reason: data.reason,
+        p_recorded_by: context.userId,
+      });
+      if (error) return { ok: false, error: insuranceErrorMessage(error) };
+      await audit(context.userId, "session_coverage_decided", {
+        clinicId: data.clinicId,
+        choice,
+        sessions: Number(n ?? 0),
+        guardianId: data.guardianId,
+      });
+      return { ok: true, updated: Number(n ?? 0) };
     }
     const { data: rows, error } = await db
       .from("clinic_sessions")
-      .update({ coverage_status: choice, coverage_note: data.reason ?? null })
+      .update({
+        coverage_status: choice,
+        coverage_note: data.reason ?? null,
+        coverage_decided_by: context.userId,
+        coverage_decided_at: new Date().toISOString(),
+      })
       .eq("clinic_id", data.clinicId)
       .in("id", data.sessionIds)
       .select("id");
-    if (error) return { ok: false, error: GENERIC };
+    if (error) return { ok: false, error: insuranceErrorMessage(error) };
     await audit(context.userId, "session_coverage_decided", {
       clinicId: data.clinicId,
       choice,

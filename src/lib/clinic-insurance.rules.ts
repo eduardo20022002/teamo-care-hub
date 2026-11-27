@@ -49,11 +49,29 @@ export function formatSaldo(remaining: number, authorized: number): string {
   return `${Math.max(remaining, 0)} de ${authorized} restantes`;
 }
 
-/** Senha mascarada: só os 2 últimos caracteres. Nunca devolve a senha inteira. */
+/**
+ * Senha mascarada: só os 4 últimos caracteres (REVISAO-CONVENIOS §3.2; com 2,
+ * duas senhas parecidas se confundem). Senha com até 4 caracteres não mostra nada.
+ * Nunca devolve a senha inteira.
+ */
 export function maskPassword(password: string | null | undefined): string | null {
   if (!password) return null;
-  const tail = password.length > 2 ? password.slice(-2) : "";
+  const tail = password.length > 4 ? password.slice(-4) : "";
   return `****${tail}`;
+}
+
+/**
+ * O que cada papel vê da senha da autorização (REVISAO-CONVENIOS §3.2):
+ *  - "revelar": coordenação e faturamento. Mascarada por padrão; botão "Mostrar"
+ *    chama revealAuthorizationPasswordServer, que audita cada clique.
+ *  - "final": recepção. Só os 4 últimos caracteres, sem "Mostrar".
+ *  - "nenhum": terapeuta, AT, supervisão e família. Só "senha cadastrada: sim/não".
+ */
+export type PasswordAccess = "revelar" | "final" | "nenhum";
+export function passwordAccess(role: string | null | undefined): PasswordAccess {
+  if (role === "coordinator" || role === "billing") return "revelar";
+  if (role === "receptionist") return "final";
+  return "nenhum";
 }
 
 // ─── Cadastro e renovação (F1-05) ────────────────────────────────────────────
@@ -97,7 +115,10 @@ export interface CandidateAuthorization extends AuthorizationOption {
   deletedAt?: string | null;
 }
 
-const LIBERADAS = new Set(["ativa", "vencendo", "renovacao_em_andamento"]);
+const LIBERADAS = new Set(["ativa", "parcial", "vencendo", "renovacao_em_andamento"]);
+
+/** Vagas já usadas na projeção, por senha (número = vale para a senha escolhida). */
+export type UsedSlots = number | Record<string, number>;
 
 /**
  * Escolhe a senha para uma sessão. Nunca adivinha:
@@ -106,7 +127,10 @@ const LIBERADAS = new Set(["ativa", "vencendo", "renovacao_em_andamento"]);
  *  - duas ou mais -> pede escolha;
  *  - nenhuma válida mas existe da especialidade -> "fora da validade" (V06), 3 saídas;
  *  - nenhuma -> "sem autorização" (V05).
- * `extraBefore` = sessões que entram antes desta na mesma senha (agendamento em lote).
+ * Vaga = autorizadas - realizadas - agendadas (REVISAO-CONVENIOS P1-2): com 8
+ * liberadas, 3 feitas e 5 marcadas, a 9ª é "acima do autorizado".
+ * `used` = vagas que o próprio lote já tomou (número ou por senha). Valor
+ * negativo devolve a vaga da própria sessão quando ela já estava agendada na senha.
  */
 export function pickAuthorization(
   candidates: CandidateAuthorization[],
@@ -116,7 +140,7 @@ export function pickAuthorization(
     specialty: InsuranceSpecialty | null;
     date: string;
   },
-  extraBefore = 0,
+  used: UsedSlots = 0,
 ): AuthorizationPick {
   const same = candidates.filter(
     (c) =>
@@ -133,7 +157,8 @@ export function pickAuthorization(
   }
   if (valid.length === 1) {
     const a = valid[0];
-    const remainingBefore = a.sessionsRemaining - extraBefore;
+    const taken = typeof used === "number" ? used : (used[a.authorizationId] ?? 0);
+    const remainingBefore = a.remainingAfterScheduled - taken;
     if (remainingBefore <= 0) {
       return {
         kind: "acima_do_autorizado",
@@ -163,6 +188,7 @@ function toOption(c: CandidateAuthorization): AuthorizationOption {
     validUntil: c.validUntil,
     sessionsRemaining: c.sessionsRemaining,
     sessionsAuthorized: c.sessionsAuthorized,
+    remainingAfterScheduled: c.remainingAfterScheduled,
   };
 }
 
@@ -175,14 +201,12 @@ export function planCoverage(
   session: { clinicId: string; patientId: string; specialty: InsuranceSpecialty | null },
   dates: string[],
 ): { date: string; pick: AuthorizationPick }[] {
-  const used = new Map<string, number>();
+  // As datas do próprio lote também tomam vaga (além das já agendadas na senha).
+  const used: Record<string, number> = {};
   return [...dates].sort().map((date) => {
-    const pick = pickAuthorization(candidates, { ...session, date }, 0);
+    const pick = pickAuthorization(candidates, { ...session, date }, used);
     if (pick.kind === "coberta" || pick.kind === "acima_do_autorizado") {
-      const before = used.get(pick.authorizationId) ?? 0;
-      const again = pickAuthorization(candidates, { ...session, date }, before);
-      used.set(pick.authorizationId, before + 1);
-      return { date, pick: again };
+      used[pick.authorizationId] = (used[pick.authorizationId] ?? 0) + 1;
     }
     return { date, pick };
   });
@@ -407,6 +431,7 @@ function makeAlert(
 export function mapBalanceRow(
   r: Record<string, unknown>,
   password?: string | null,
+  access: PasswordAccess = "nenhum",
 ): AuthorizationBalance {
   return {
     authorizationId: String(r.authorization_id),
@@ -428,6 +453,87 @@ export function mapBalanceRow(
     daysToExpiry: Number(r.days_to_expiry ?? 0),
     situation: (r.situation as AuthorizationBalance["situation"]) ?? "normal",
     legacyDivergent: Boolean(r.legacy_divergent),
-    passwordMasked: maskPassword(password),
+    passwordMasked: access === "nenhum" ? null : maskPassword(password),
+    hasPassword: !!password,
+    canRevealPassword: access === "revelar" && !!password,
   };
+}
+
+// ─── R4-D2 · Renovação, particular e erros sem texto do banco ────────────────
+
+/**
+ * Renovação (REVISAO-CONVENIOS P1-3): a senha anterior NÃO é encerrada. Só
+ * passam para a nova as agendadas que a anterior já não cobre (fora da
+ * validade dela ou acima do autorizado) e que caem no período da nova.
+ * As que ainda cabiam na anterior continuam nela, cobertas.
+ */
+export function sessionsToMoveOnRenewal(
+  sessions: { sessionId: string; date: string; status: string; coverage: string }[],
+  validFrom: string,
+  validUntil: string,
+): string[] {
+  return sessions
+    .filter(
+      (s) =>
+        s.status === "agendada" &&
+        (s.coverage === "fora_da_validade" || s.coverage === "acima_do_autorizado") &&
+        s.date >= validFrom &&
+        s.date <= validUntil,
+    )
+    .map((s) => s.sessionId);
+}
+
+/**
+ * Vaga da própria sessão: se ela já está agendada nesta senha (hoje ou depois),
+ * ela já foi descontada nas agendadas e não pode contar contra si mesma.
+ */
+export function ownSlot(
+  session: {
+    status: string;
+    date: string;
+    authorizationId: string | null;
+    coverageStatus?: string | null;
+  },
+  authorizationId: string,
+  today: string,
+): number {
+  return session.authorizationId === authorizationId &&
+    session.status === "agendada" &&
+    session.coverageStatus !== "particular" &&
+    session.date >= today
+    ? -1
+    : 0;
+}
+
+export const PRIVATE_AGREEMENT_CHANNELS = [
+  "presencial_assinado",
+  "app_familia",
+  "mensagem_escrita",
+  "telefone",
+] as const;
+
+const PRIVATE_ERRORS: Record<string, string> = {
+  d2_plano_cobre: "O plano cobre esta sessão. Cobrar particular de sessão coberta não é permitido.",
+  d2_responsavel:
+    "Só o responsável financeiro cadastrado na ficha da criança pode aceitar o particular.",
+  d2_aceite_depois_da_sessao: "O aceite precisa ser anterior ao início da sessão.",
+  d2_aceite_futuro: "A data do aceite não pode estar no futuro.",
+  d2_sessao_nao_agendada: "Só sessões ainda agendadas podem virar particular.",
+  d2_motivo: "Escreva o motivo (de 3 a 300 caracteres).",
+  d2_papel: "Só a coordenação e a recepção registram o aceite do particular.",
+  d2_sessao: "Sessão não encontrada nesta clínica.",
+  d2_particular_sem_aceite: "Para marcar como particular, registre antes o aceite do responsável.",
+  d2_particular_com_senha: "Sessão particular não usa a autorização do plano.",
+};
+
+/**
+ * Tradução dos códigos do banco para a tela. Qualquer outra coisa vira a
+ * mensagem genérica: o texto do Postgres nunca chega cru ao usuário.
+ */
+export function insuranceErrorMessage(
+  error: { message?: string | null } | null | undefined,
+  fallback = "Não conseguimos concluir agora. Nada foi alterado. Tente de novo.",
+): string {
+  const code = (error?.message ?? "").trim();
+  return PRIVATE_ERRORS[code] ?? fallback;
 }

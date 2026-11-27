@@ -158,9 +158,24 @@ BEGIN
                                                 THEN 'b5000000-0000-4000-b000-000000000004'::uuid
                                                 ELSE 'b5000000-0000-4000-b000-000000000001'::uuid END
                           WHEN 'fono' THEN 'b5000000-0000-4000-b000-000000000003'::uuid END,
-         CASE WHEN s.specialty = 'psicologia' THEN 'particular' ELSE 'coberta' END, u_joice
+         CASE WHEN s.specialty = 'psicologia' THEN 'nao_verificada' ELSE 'coberta' END, u_joice
     FROM public.clinic_recurring_schedules s CROSS JOIN generate_series(-1, 1) w
    WHERE s.clinic_id = c;
+
+  -- R4-D2: particular só com aceite registrado ANTES da sessão, do responsável financeiro
+  -- (Carlos QA, pai da Sofia). Seed roda como dono do banco e grava o aceite direto.
+  INSERT INTO public.session_private_agreements (clinic_id, session_id, patient_id, guardian_id, agreed_at,
+      agreement_channel, reason, computed_coverage, recorded_by)
+  SELECT c, s.id, s.patient_id, g.id, ((v_mon - 14)::date + time '10:00') AT TIME ZONE 'America/Sao_Paulo',
+         'presencial_assinado', 'Plano não cobre psicologia (QA)', 'sem_autorizacao', u_joice
+    FROM public.clinic_sessions s
+    JOIN public.patient_guardians g ON g.patient_id = s.patient_id AND g.is_financial_guardian AND g.clinic_id = c
+   WHERE s.clinic_id = c AND s.specialty = 'psicologia';
+  UPDATE public.clinic_sessions s
+     SET coverage_status = 'particular', private_agreed_guardian_id = a.guardian_id, private_agreed_at = a.agreed_at,
+         coverage_decided_by = u_joice, coverage_decided_at = now()
+    FROM public.session_private_agreements a
+   WHERE a.session_id = s.id AND s.clinic_id = c AND s.specialty = 'psicologia';
 
   -- Semana passada: realizadas (com horário real), uma falta com motivo.
   UPDATE public.clinic_sessions SET status = 'realizada',

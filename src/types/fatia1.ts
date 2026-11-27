@@ -10,7 +10,7 @@
 // Versão do contrato: muda só com aviso no LEIA-ME (patches/R4/A/).
 import { z } from "zod";
 
-export const FATIA1_CONTRACT_VERSION = "2026-11-27.3" as const; // .3: S4 (finalidade vinculo_clinica_plano), recepção convida
+export const FATIA1_CONTRACT_VERSION = "2026-11-27.4" as const; // .4 (INT-2): .3 da INT-1 (S4, recepção convida) + .3 do D2 (particular com canal, motivo e responsável financeiro)
 
 // ─── Utilitários ─────────────────────────────────────────────────────────────
 const uuid = z.string().uuid();
@@ -287,7 +287,15 @@ export const scheduleInput = z
       .discriminatedUnion("status", [
         z.object({ status: z.literal("auto") }), // servidor pergunta a D e marca coberta/pendente
         z.object({ status: z.literal("sem_cobertura"), reason: z.string().trim().min(3).max(300) }),
-        z.object({ status: z.literal("particular"), agreedGuardianId: uuid }),
+        // R4-D2: só o responsável FINANCEIRO; canal e motivo obrigatórios;
+        // agreedAt = quando aceitou (padrão: agora), sempre antes da sessão.
+        z.object({
+          status: z.literal("particular"),
+          agreedGuardianId: uuid,
+          agreedAt: z.string().datetime({ offset: true }).optional(),
+          channel: z.enum(["presencial_assinado", "app_familia", "mensagem_escrita", "telefone"]),
+          reason: z.string().trim().min(3).max(300),
+        }),
       ])
       .default({ status: "auto" }),
   })

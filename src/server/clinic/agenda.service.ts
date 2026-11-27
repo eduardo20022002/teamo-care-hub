@@ -28,6 +28,7 @@ import {
 import { resolveCoverageForSession } from "@/server/clinic/coverage.server";
 import { isSessionInFuture } from "@/server/clinic/family.service";
 import { addDaysISO, todayISODate } from "@/lib/date";
+import { insuranceErrorMessage } from "@/lib/clinic-insurance.rules";
 import type {
   AbsenceReason,
   AttendanceInput,
@@ -555,22 +556,20 @@ export function scheduleSessions(
         .eq("id", input.coverage.agreedGuardianId)
         .eq("patient_id", input.patientId)
         .eq("clinic_id", input.clinicId)
+        .eq("is_financial_guardian", true) // R4-D2: só o responsável financeiro
         .is("archived_at", null)
         .maybeSingle();
       if (gErr) throw gErr;
       if (!g)
         return fail<Out>(
           "aceite_particular_obrigatorio",
-          "Escolha um responsável deste paciente para registrar o aceite do particular.",
+          "Escolha o responsável financeiro deste paciente para registrar o aceite do particular.",
         );
       for (const d of dates) {
-        coverageByDate.set(d, {
-          coverage_status: "particular",
-          private_agreed_guardian_id: input.coverage.agreedGuardianId,
-          private_agreed_at: nowIso,
-          coverage_decided_by: userId,
-          coverage_decided_at: nowIso,
-        });
+        // R4-D2: a sessão nasce "não verificada" e só vira particular pelo
+        // registro do aceite no banco (record_private_session_agreement), que
+        // recusa se o plano cobre e guarda quem aceitou, quando, canal e motivo.
+        coverageByDate.set(d, { coverage_status: "nao_verificada" });
       }
     }
 
@@ -653,6 +652,32 @@ export function scheduleSessions(
           .eq("clinic_id", input.clinicId);
       if (isPgUniqueViolation(insErr)) return raceConflict<Out>(input.clinicId, slots, []);
       throw insErr;
+    }
+
+    if (input.coverage.status === "particular") {
+      const ids = ((inserted ?? []) as { id: string }[]).map((r) => r.id);
+      const { error: agreeErr } = await db.rpc("record_private_session_agreement", {
+        p_clinic_id: input.clinicId,
+        p_session_ids: ids,
+        p_guardian_id: input.coverage.agreedGuardianId,
+        p_agreed_at: input.coverage.agreedAt ?? nowIso,
+        p_channel: input.coverage.channel,
+        p_reason: input.coverage.reason,
+        p_recorded_by: userId,
+      });
+      if (agreeErr) {
+        // Sem aceite válido, nada fica agendado (o banco não gravou o aceite).
+        if (ids.length)
+          await db.from("clinic_sessions").delete().in("id", ids).eq("clinic_id", input.clinicId);
+        const schedIds = [...scheduleByWeekday.values()];
+        if (schedIds.length)
+          await db
+            .from("clinic_recurring_schedules")
+            .delete()
+            .in("id", schedIds)
+            .eq("clinic_id", input.clinicId);
+        return fail<Out>("aceite_particular_obrigatorio", insuranceErrorMessage(agreeErr));
+      }
     }
 
     const recurringScheduleId = weekdays.length
@@ -1031,13 +1056,15 @@ export function createReplacement(
         location: input.location,
         specialty: original.specialty,
         replacement_of_session_id: original.id,
-        insurance_authorization_id: original.insurance_authorization_id,
-        coverage_status: original.coverage_status,
-        coverage_note: original.coverage_note,
+        // R4-D2: reposição de particular nasce "não verificada" e herda o aceite
+        // logo abaixo (o banco só aceita particular com aceite registrado).
+        insurance_authorization_id:
+          original.coverage_status === "particular" ? null : original.insurance_authorization_id,
+        coverage_status:
+          original.coverage_status === "particular" ? "nao_verificada" : original.coverage_status,
+        coverage_note: original.coverage_status === "particular" ? null : original.coverage_note,
         coverage_decided_by: original.coverage_decided_by,
         coverage_decided_at: original.coverage_decided_at,
-        private_agreed_guardian_id: original.private_agreed_guardian_id,
-        private_agreed_at: original.private_agreed_at,
         created_by: userId,
         status_changed_by: userId,
       })
@@ -1046,6 +1073,28 @@ export function createReplacement(
     if (error) {
       if (isPgUniqueViolation(error)) return raceConflict(input.clinicId, slots, []);
       throw error;
+    }
+    if (original.coverage_status === "particular" && original.private_agreed_guardian_id) {
+      const { data: prevAgreement } = await db
+        .from("session_private_agreements")
+        .select("agreement_channel, agreed_at")
+        .eq("session_id", original.id)
+        .eq("clinic_id", input.clinicId)
+        .order("recorded_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (prevAgreement) {
+        // Se o plano passou a cobrir, o banco recusa e a reposição fica "não verificada".
+        await db.rpc("record_private_session_agreement", {
+          p_clinic_id: input.clinicId,
+          p_session_ids: [created.id],
+          p_guardian_id: original.private_agreed_guardian_id,
+          p_agreed_at: prevAgreement.agreed_at,
+          p_channel: prevAgreement.agreement_channel,
+          p_reason: "Reposição de sessão particular",
+          p_recorded_by: userId,
+        });
+      }
     }
     return ok(await loadSessionView(input.clinicId, created.id));
   });

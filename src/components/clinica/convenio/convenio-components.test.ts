@@ -5,11 +5,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { AuthorizationBalance, InsuranceAlert } from "@/types/clinic-financial";
 
-vi.mock("@/lib/clinic-insurance.functions", () => ({ getInsuranceAlertsServer: vi.fn() }));
+vi.mock("@/lib/clinic-insurance.functions", () => ({
+  getInsuranceAlertsServer: vi.fn(),
+  renewAuthorizationServer: vi.fn(),
+}));
 vi.mock("@/lib/auth-headers", () => ({ authHeaders: async () => ({}) }));
 
 const { SaldoAutorizacao, situationLabel } = await import("./SaldoAutorizacao");
-const { AvisoCobertura, avisoCoberturaBloqueio } = await import("./AvisoCobertura");
+const { AvisoCobertura, avisoCoberturaBloqueio, localDateTimeToIso } =
+  await import("./AvisoCobertura");
+const { renovacaoErros } = await import("./RenovarAutorizacaoDialog");
 const { AlertasConvenioList } = await import("./AlertasConvenioBlock");
 
 const davi: AuthorizationBalance = {
@@ -32,7 +37,9 @@ const davi: AuthorizationBalance = {
   daysToExpiry: 10,
   situation: "esgotada",
   legacyDivergent: false,
-  passwordMasked: "****03",
+  passwordMasked: "****NA03",
+  hasPassword: true,
+  canRevealPassword: false,
 };
 
 describe("SaldoAutorizacao", () => {
@@ -49,7 +56,8 @@ describe("SaldoAutorizacao", () => {
     expect(html).toContain("Válida até 07/12/2026");
     expect(html).toContain("Sessões esgotadas");
     expect(html).toContain("Há mais sessões marcadas do que o plano liberou.");
-    expect(html).toContain("****03");
+    expect(html).toContain("****NA03");
+    expect(html).not.toContain("Mostrar");
     expect(html).toContain('aria-label="Renovar autorização de Fonoaudiologia"');
     expect(html).toContain("min-h-[44px]");
     expect(html).toContain('role="progressbar"');
@@ -117,6 +125,7 @@ describe("AvisoCobertura", () => {
             validUntil: "2027-02-01",
             sessionsRemaining: 12,
             sessionsAuthorized: 12,
+            remainingAfterScheduled: 12,
           },
         ],
       }),
@@ -129,12 +138,37 @@ describe("AvisoCobertura", () => {
       "Escreva o motivo para continuar.",
     );
     expect(avisoCoberturaBloqueio("outra_autorizacao", {})).toBe("Escolha a autorização.");
-    expect(avisoCoberturaBloqueio("particular", { agreedBy: "g", agreedAt: "2026-11-27" })).toBe(
-      "Confirme que o responsável concordou em pagar.",
+    const guardians = [{ id: "g-fin" }];
+    const ok = {
+      agreed: true,
+      guardians,
+      guardianId: "g-fin",
+      agreedAt: "2026-11-26T10:00:00-03:00",
+      channel: "telefone",
+      reason: "Plano não cobre",
+      now: new Date("2026-11-27T12:00:00-03:00"),
+    };
+    expect(avisoCoberturaBloqueio("particular", { ...ok, guardians: [] })).toContain(
+      "Cadastre o responsável financeiro",
+    );
+    expect(avisoCoberturaBloqueio("particular", { ...ok, agreed: false })).toBe(
+      "Confirme que o responsável financeiro concordou em pagar.",
+    );
+    expect(avisoCoberturaBloqueio("particular", { ...ok, guardianId: "outro" })).toBe(
+      "Escolha o responsável financeiro que concordou.",
     );
     expect(
-      avisoCoberturaBloqueio("particular", { agreed: true, agreedBy: "g", agreedAt: "2026-11-27" }),
-    ).toBeNull();
+      avisoCoberturaBloqueio("particular", { ...ok, agreedAt: "2026-11-28T10:00:00-03:00" }),
+    ).toBe("A data do aceite não pode estar no futuro.");
+    expect(avisoCoberturaBloqueio("particular", { ...ok, channel: "" })).toBe(
+      "Informe como o responsável concordou.",
+    );
+    expect(avisoCoberturaBloqueio("particular", { ...ok, reason: "" })).toBe(
+      "Escreva o motivo do particular.",
+    );
+    expect(avisoCoberturaBloqueio("particular", ok)).toBeNull();
+    expect(localDateTimeToIso("2026-11-26T10:00")).toBe("2026-11-26T10:00:00-03:00");
+    expect(localDateTimeToIso("26/11")).toBe("");
   });
 });
 
@@ -168,6 +202,64 @@ describe("AlertasConvenioList", () => {
   it("lista vazia explica em texto simples", () => {
     expect(renderToStaticMarkup(createElement(AlertasConvenioList, { alerts: [] }))).toContain(
       "Nenhum alerta do plano hoje.",
+    );
+  });
+});
+
+describe("D2 · senha no cartão (§3.2)", () => {
+  it("coordenação: mascarada com botão Mostrar de 44 px", () => {
+    const html = renderToStaticMarkup(
+      createElement(SaldoAutorizacao, {
+        balance: { ...davi, canRevealPassword: true },
+        today: "2026-11-27",
+        onRevealPassword: async () => "QASENHA03",
+      }),
+    );
+    expect(html).toContain("****NA03");
+    expect(html).toContain("Mostrar");
+    expect(html).toContain('aria-label="Mostrar a senha inteira por 30 segundos"');
+    expect(html).not.toContain("QASENHA03");
+  });
+  it("terapeuta e família: só 'senha cadastrada: sim'", () => {
+    const html = renderToStaticMarkup(
+      createElement(SaldoAutorizacao, {
+        balance: { ...davi, passwordMasked: null },
+        today: "2026-11-27",
+      }),
+    );
+    expect(html).toContain("Senha cadastrada: sim");
+    expect(html).not.toContain("****");
+    expect(html).not.toContain("Mostrar");
+  });
+});
+
+describe("D2 · aviso do particular", () => {
+  it("sem responsável financeiro cadastrado, não há campo livre", () => {
+    expect(avisoCoberturaBloqueio("particular", { agreed: true, guardians: [] })).toContain(
+      "Cadastre o responsável financeiro",
+    );
+  });
+});
+
+describe("D2 · formulário de renovação", () => {
+  const f = {
+    authorizationNumber: "AU-QA-2",
+    password: "QASENHA04",
+    sessionsAuthorized: "40",
+    validFrom: "2027-01-01",
+    validUntil: "2027-03-31",
+  };
+  it("completo: sem erros", () => {
+    expect(renovacaoErros(f)).toEqual([]);
+  });
+  it("exige senha, quantidade, início e validade", () => {
+    expect(renovacaoErros({ ...f, password: " " })).toContain("Informe a senha da guia.");
+    expect(renovacaoErros({ ...f, sessionsAuthorized: "0" })).toContain(
+      "A quantidade de sessões precisa ser maior que zero.",
+    );
+    expect(renovacaoErros({ ...f, validFrom: "" })).toContain("Informe a data de início.");
+    expect(renovacaoErros({ ...f, validUntil: "2026-12-01" })).toContain(
+      "A validade não pode ser antes da data de início.",
     );
   });
 });
