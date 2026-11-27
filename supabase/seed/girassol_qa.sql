@@ -12,8 +12,8 @@ DECLARE
   c  uuid := 'a0000000-0000-4000-b000-000000000001';
   u_renata uuid; u_marcos uuid; u_joice uuid; u_claudia uuid; u_lucas uuid; u_bianca uuid;
   u_henrique uuid; u_patricia uuid; u_ana uuid; u_carlos uuid; u_juliana uuid; u_lourdes uuid;
-  v_term_sha text := encode(extensions.digest('RASCUNHO QA - termo de vinculo com a clinica. Sem validade juridica. Uso exclusivo no TEAmo - Dev.', 'sha256'), 'hex');
   v_parent_sha text;
+  v_link_sha text;
   v_rec uuid := 'ba000000-0000-4000-b000-000000000001';
   v_mon date := date_trunc('week', current_date)::date;   -- segunda-feira desta semana
   i int;
@@ -229,8 +229,6 @@ BEGIN
   -- ── Famílias: crianças, consentimento, vínculos ──────────────────────────
   SELECT text_sha256 INTO v_parent_sha FROM public.consent_terms WHERE kind = 'consentimento_parental' AND retired_at IS NULL
    ORDER BY published_at DESC LIMIT 1;
-  INSERT INTO public.consent_terms (kind, version, text_sha256, published_at)
-  VALUES ('vinculo_clinica', 'rascunho-qa', v_term_sha, now()) ON CONFLICT DO NOTHING;
 
   INSERT INTO public.children (id, user_id, name, birth_date, relation, created_by_type) VALUES
     ('b3000000-0000-4000-b000-000000000001', u_ana,     'Davi QA',  current_date - interval '5 years 2 months', 'mae', 'parent'),
@@ -245,16 +243,22 @@ BEGIN
                    (u_lourdes, 'b3000000-0000-4000-b000-000000000003'::uuid)) x(u, ch);
   END IF;
 
-  -- Convites: Davi e Pedro aceitos pela RPC (mesmo caminho da ServerFn); Sofia pendente.
+  -- Convites: Davi e Pedro aceitos pela RPC do S4 (mesmo caminho da ServerFn); Sofia pendente.
   INSERT INTO public.patient_link_invites (clinic_id, patient_id, guardian_id, email_normalized, token_sha256, expires_at, created_by)
   SELECT c, g.patient_id, g.id, lower(g.email), encode(extensions.digest('qa-girassol-' || g.email, 'sha256'), 'hex'),
          now() + interval '7 days', u_joice
     FROM public.patient_guardians g
    WHERE g.clinic_id = c AND g.email IN ('girassol-ana@example.com','girassol-carlos@example.com','girassol-lourdes@example.com');
+  SELECT text_sha256 INTO v_link_sha FROM public.consent_terms WHERE kind = 'vinculo_clinica' AND version = '2026-11-27.v1';
+  IF v_link_sha IS NULL THEN
+    RAISE EXCEPTION 'Termo vinculo_clinica 2026-11-27.v1 ausente: aplique a migração S4 (20261127110000) antes do seed.';
+  END IF;
   PERFORM public.accept_patient_link_invite(encode(extensions.digest('qa-girassol-girassol-ana@example.com', 'sha256'), 'hex'),
-    u_ana, 'girassol-ana@example.com', 'b3000000-0000-4000-b000-000000000001', 'vinculo_clinica', 'rascunho-qa', v_term_sha, NULL, 'seed-qa');
+    u_ana, 'girassol-ana@example.com', 'b3000000-0000-4000-b000-000000000001', '2026-11-27.v1', v_link_sha,
+    '[{"purpose":"vinculo_clinica","granted":true},{"purpose":"vinculo_clinica_plano","granted":true}]'::jsonb, true, 'seed-qa', 'seed-qa');
   PERFORM public.accept_patient_link_invite(encode(extensions.digest('qa-girassol-girassol-lourdes@example.com', 'sha256'), 'hex'),
-    u_lourdes, 'girassol-lourdes@example.com', 'b3000000-0000-4000-b000-000000000003', 'vinculo_clinica', 'rascunho-qa', v_term_sha, NULL, 'seed-qa');
+    u_lourdes, 'girassol-lourdes@example.com', 'b3000000-0000-4000-b000-000000000003', '2026-11-27.v1', v_link_sha,
+    '[{"purpose":"vinculo_clinica","granted":true}]'::jsonb, true, 'seed-qa', 'seed-qa');
 
   -- Família do Davi confirmou a próxima sessão ABA.
   UPDATE public.clinic_sessions SET family_confirmation = 'confirmada', family_confirmed_at = now()

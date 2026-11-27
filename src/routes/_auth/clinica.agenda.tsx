@@ -18,6 +18,7 @@ import {
 import { listGroupsServer } from "@/lib/clinic-groups.functions";
 import { getMyClinicServer } from "@/lib/clinic.functions";
 import type { ClinicSession, SessionStatus, AbsenceType } from "@/types/clinic-agenda";
+import { ABSENCE_REASONS, LABELS, type AbsenceReason } from "@/types/fatia1";
 import {
   SESSION_TYPE_LABELS,
   SESSION_STATUS_LABELS,
@@ -143,8 +144,8 @@ export default function ClinicAgendaPage() {
   }, [sessions, weekDays]);
 
   const statusMutation = useMutation({
-    mutationFn: async ({ sessionId, status, notes }: { sessionId: string; status: SessionStatus; notes?: string }) =>
-      updateStatus({ data: { sessionId, status, notes }, headers: await authHeaders() }),
+    mutationFn: async ({ sessionId, status, notes, extra }: { sessionId: string; status: SessionStatus; notes?: string; extra?: StatusExtra }) =>
+      updateStatus({ data: { sessionId, status, notes, ...extra }, headers: await authHeaders() }),
     onSuccess: (res) => {
       if (!res.ok) { toast.error(res.error || "Erro ao atualizar status."); return; }
       toast.success("Status atualizado.");
@@ -409,8 +410,8 @@ export default function ClinicAgendaPage() {
         <SessionPanel
           session={selectedSession}
           onClose={() => setSelectedSession(null)}
-          onStatusChange={(status) =>
-            statusMutation.mutate({ sessionId: selectedSession.id, status })
+          onStatusChange={(status, extra) =>
+            statusMutation.mutate({ sessionId: selectedSession.id, status, extra })
           }
           isUpdating={statusMutation.isPending}
         />
@@ -520,6 +521,19 @@ function AgendaMobileList({
 
 // ─── SessionPanel ─────────────────────────────────────────────────────────────
 
+type StatusExtra = { absenceReason?: AbsenceReason | null; absenceReasonText?: string | null; changeReason?: string | null };
+
+const CORRECTION_REASONS = ["Marcado errado", "Família chegou atrasada", "Outro"] as const;
+
+/** A sessão já começou? (horário de São Paulo; doc 65 P-02) */
+function sessionStarted(session: ClinicSession): boolean {
+  const now = new Date();
+  const today = todayISODate(now);
+  if (session.session_date !== today) return session.session_date < today;
+  const hhmm = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
+  return session.start_time.slice(0, 5) <= hhmm;
+}
+
 function SessionPanel({
   session,
   onClose,
@@ -528,12 +542,23 @@ function SessionPanel({
 }: {
   session: ClinicSession;
   onClose: () => void;
-  onStatusChange: (s: SessionStatus) => void;
+  onStatusChange: (s: SessionStatus, extra?: StatusExtra) => void;
   isUpdating: boolean;
 }) {
+  const [mode, setMode] = useState<"acoes" | "falta">("acoes");
+  const [faltaTipo, setFaltaTipo] = useState<"falta_justificada" | "falta_nao_justificada">("falta_justificada");
+  const [motivo, setMotivo] = useState<AbsenceReason | "">("");
+  const [motivoTexto, setMotivoTexto] = useState("");
+  const [correcao, setCorrecao] = useState<(typeof CORRECTION_REASONS)[number] | "">("");
+  const started = sessionStarted(session);
+  const marked = session.status !== "agendada";
+  // Correção de uma marcação já feita exige motivo (fica no histórico).
+  const changeReason = marked ? (correcao || null) : null;
+  const needsCorrection = marked && !correcao;
+  const selectCls = "w-full min-h-[44px] px-3 text-sm rounded-lg border border-gray-200 bg-white";
   return (
     <div
-      className="fixed inset-x-4 top-20 sm:inset-x-auto sm:right-6 w-auto sm:w-80 bg-white rounded-xl shadow-xl z-40 flex flex-col"
+      className="fixed inset-x-4 top-20 sm:inset-x-auto sm:right-6 w-auto sm:w-80 bg-white rounded-xl shadow-xl z-40 flex flex-col max-h-[80vh] overflow-y-auto"
       style={{ border: "0.5px solid #E5E7EB" }}
     >
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
@@ -560,34 +585,100 @@ function SessionPanel({
         {session.notes && <Row label="Notas" value={session.notes} />}
       </div>
 
-      <div className="px-4 py-3 border-t border-gray-100 flex flex-col gap-2">
-        <button
-          type="button"
-          disabled={isUpdating || session.status === "realizada"}
-          onClick={() => onStatusChange("realizada")}
-          className="w-full px-3 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 rounded-lg transition-colors"
-        >
-          Confirmar presença
-        </button>
-        <button
-          type="button"
-          disabled={isUpdating || session.status === "falta_justificada"}
-          onClick={() => onStatusChange("falta_justificada")}
-          className="w-full px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
-          style={{ border: "0.5px solid #E5E7EB" }}
-        >
-          Falta justificada
-        </button>
-        <button
-          type="button"
-          disabled={isUpdating || session.status === "cancelada_clinica"}
-          onClick={() => onStatusChange("cancelada_clinica")}
-          className="w-full px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-          style={{ border: "0.5px solid #FECACA" }}
-        >
-          Cancelar
-        </button>
-      </div>
+      {marked && (
+        <div className="px-4 pt-3 border-t border-gray-100 flex flex-col gap-1">
+          <label htmlFor="motivo-correcao" className="text-xs font-medium text-gray-700">
+            Para mudar a marcação, diga o motivo
+          </label>
+          <select id="motivo-correcao" className={selectCls} value={correcao}
+            onChange={(e) => setCorrecao(e.target.value as (typeof CORRECTION_REASONS)[number] | "")}>
+            <option value="">Escolha o motivo</option>
+            {CORRECTION_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </div>
+      )}
+
+      {mode === "falta" ? (
+        <div className="px-4 py-3 border-t border-gray-100 flex flex-col gap-2">
+          <fieldset className="flex flex-col gap-1">
+            <legend className="text-xs font-medium text-gray-700 mb-1">Tipo de falta</legend>
+            {([["falta_justificada", "A família avisou"], ["falta_nao_justificada", "Sem aviso"]] as const).map(([v, l]) => (
+              <label key={v} className="flex items-center gap-2 min-h-[44px] text-sm">
+                <input type="radio" name="falta-tipo" value={v} checked={faltaTipo === v}
+                  onChange={() => setFaltaTipo(v)} />
+                {l}
+              </label>
+            ))}
+          </fieldset>
+          <label htmlFor="motivo-falta" className="text-xs font-medium text-gray-700">Motivo</label>
+          <select id="motivo-falta" className={selectCls} value={motivo}
+            onChange={(e) => setMotivo(e.target.value as AbsenceReason | "")}>
+            <option value="">Escolha o motivo</option>
+            {ABSENCE_REASONS.filter((r) => !["terapeuta_ausente", "clinica_cancelou", "feriado"].includes(r)).map((r) => (
+              <option key={r} value={r}>{LABELS.absenceReason[r]}</option>
+            ))}
+          </select>
+          <label htmlFor="motivo-falta-texto" className="text-xs font-medium text-gray-700">Detalhe (opcional)</label>
+          <input id="motivo-falta-texto" className={selectCls} maxLength={300} value={motivoTexto}
+            onChange={(e) => setMotivoTexto(e.target.value)} />
+          {faltaTipo === "falta_nao_justificada" && !started && (
+            <p className="text-xs text-amber-700">Falta sem aviso só pode ser marcada depois do horário da sessão.</p>
+          )}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setMode("acoes")}
+              className="flex-1 min-h-[44px] px-3 text-sm rounded-lg border border-gray-200">Voltar</button>
+            <button type="button"
+              disabled={isUpdating || !motivo || needsCorrection || (faltaTipo === "falta_nao_justificada" && !started)}
+              onClick={() => onStatusChange(faltaTipo, { absenceReason: motivo || null, absenceReasonText: motivoTexto || null, changeReason })}
+              className="flex-1 min-h-[44px] px-3 text-sm font-medium text-white bg-indigo-600 disabled:opacity-40 rounded-lg">
+              Registrar falta
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="px-4 py-3 border-t border-gray-100 flex flex-col gap-2">
+          <button
+            type="button"
+            disabled={isUpdating || session.status === "realizada" || !started || needsCorrection}
+            onClick={() => onStatusChange("realizada", { changeReason })}
+            className="w-full min-h-[44px] px-3 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 rounded-lg transition-colors"
+          >
+            Confirmar presença
+          </button>
+          {!started && (
+            <p className="text-xs text-gray-500">A presença pode ser marcada a partir do horário da sessão.</p>
+          )}
+          <button
+            type="button"
+            disabled={isUpdating || needsCorrection}
+            onClick={() => setMode("falta")}
+            className="w-full min-h-[44px] px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 rounded-lg transition-colors"
+            style={{ border: "0.5px solid #E5E7EB" }}
+          >
+            Registrar falta
+          </button>
+          {marked && (
+            <button
+              type="button"
+              disabled={isUpdating || needsCorrection}
+              onClick={() => onStatusChange("agendada", { changeReason })}
+              className="w-full min-h-[44px] px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 rounded-lg transition-colors"
+              style={{ border: "0.5px solid #E5E7EB" }}
+            >
+              Desfazer marcação
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={isUpdating || session.status === "cancelada_clinica" || needsCorrection}
+            onClick={() => onStatusChange("cancelada_clinica", { absenceReason: "clinica_cancelou", changeReason })}
+            className="w-full min-h-[44px] px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 rounded-lg transition-colors"
+            style={{ border: "0.5px solid #FECACA" }}
+          >
+            Cancelar sessão
+          </button>
+        </div>
+      )}
     </div>
   );
 }

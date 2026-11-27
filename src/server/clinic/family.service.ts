@@ -123,17 +123,36 @@ async function activeLinksForUser(userId: string, onlyChildId?: string): Promise
   if (!scope.length) return [];
   const { data, error } = await db
     .from("patient_child_links")
-    .select("child_id, clinic_id, patient_id")
+    .select("id, child_id, clinic_id, patient_id")
     .in("child_id", scope)
     .eq("status", "ativo");
   if (error) throw error;
-  return ((data ?? []) as { child_id: string; clinic_id: string; patient_id: string }[]).map(
-    (l) => ({
-      childId: l.child_id,
-      clinicId: l.clinic_id,
-      patientId: l.patient_id,
-    }),
-  );
+  const rows = (data ?? []) as {
+    id: string;
+    child_id: string;
+    clinic_id: string;
+    patient_id: string;
+  }[];
+  const allowed = await Promise.all(rows.map((l) => linkPurposeActive(l.id)));
+  return rows
+    .filter((_, i) => allowed[i])
+    .map((l) => ({ childId: l.child_id, clinicId: l.clinic_id, patientId: l.patient_id }));
+}
+
+/**
+ * S4: a família só lê a clínica com o vínculo ativo E a finalidade
+ * 'vinculo_clinica' consentida agora (clinic_link_purpose_active).
+ */
+export async function linkPurposeActive(
+  linkId: string,
+  purpose = "vinculo_clinica",
+): Promise<boolean> {
+  const { data, error } = await db.rpc("clinic_link_purpose_active", {
+    p_link_id: linkId,
+    p_purpose: purpose,
+  });
+  if (error) throw error;
+  return data === true;
 }
 
 async function toFamilySessions(
@@ -258,13 +277,17 @@ export function confirmFamilySessions(
     const links: ActiveLink[] = [];
     for (const r of rows) {
       if (!r.patient_id) return fail("nao_encontrado", "Sessão não encontrada.");
-      const { data: l } = await db
+      // S4: pode haver um vínculo por responsável legal; vale o da criança visível ao usuário.
+      const { data: ls } = await db
         .from("patient_child_links")
-        .select("child_id, clinic_id, patient_id")
+        .select("id, child_id, clinic_id, patient_id")
         .eq("clinic_id", r.clinic_id)
         .eq("patient_id", r.patient_id)
-        .eq("status", "ativo")
-        .maybeSingle();
+        .eq("status", "ativo");
+      const cand = ((ls ?? []) as { id: string; child_id: string; clinic_id: string; patient_id: string }[]).find((x) =>
+        visibleChildren.has(x.child_id),
+      );
+      const l = cand && (await linkPurposeActive(cand.id)) ? cand : null;
       // Sem vínculo ativo ou criança fora do alcance: não vazar que a sessão existe.
       if (!l || !visibleChildren.has(l.child_id as string))
         return fail("nao_encontrado", "Sessão não encontrada.");

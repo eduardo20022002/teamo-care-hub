@@ -33,9 +33,14 @@ import {
   type Result,
 } from "@/types/fatia1";
 import type { z } from "zod";
+import {
+  CLINIC_LINK_CONSENT_FULL_TEXT,
+  CLINIC_LINK_CONSENT_VERSION,
+} from "@/lib/clinic-link-consent-terms";
+import { validateClinicLinkConsent } from "@/lib/clinic-link-consent.server";
 
-/** Quem cria/cancela convite. Decisão pendente do Atlas: pode incluir "receptionist". */
-export const INVITE_ROLES: readonly ClinicRole[] = ["coordinator"];
+/** Quem cria/cancela convite (decisão do Atlas, 27/11: coordenação e recepção). */
+export const INVITE_ROLES: readonly ClinicRole[] = ["coordinator", "receptionist"];
 /** Quem desfaz a conexão pela clínica (a RPC também exige coordinator). */
 export const REVOKE_ROLES: readonly ClinicRole[] = ["coordinator"];
 
@@ -45,12 +50,12 @@ export const LINK_TERM_KIND = "vinculo_clinica";
 const PURPOSE_LABELS: Record<LinkConsentPurpose, string> = {
   vinculo_clinica:
     "Conectar a conta da família à clínica para ver agenda, confirmar presença e receber recados",
-  ver_convenio_familia:
+  vinculo_clinica_plano:
     "Ver as informações do plano de saúde (autorizações e saldo de sessões) no app",
 };
 const PURPOSE_REQUIRED: Record<LinkConsentPurpose, boolean> = {
   vinculo_clinica: true,
-  ver_convenio_familia: false,
+  vinculo_clinica_plano: false,
 };
 
 // ─── Utilitários ─────────────────────────────────────────────────────────────
@@ -142,6 +147,7 @@ async function currentLinkTerm(): Promise<{ kind: string; version: string; sha25
     .from("consent_terms")
     .select("kind, version, text_sha256, published_at")
     .eq("kind", LINK_TERM_KIND)
+    .eq("version", CLINIC_LINK_CONSENT_VERSION) // versão do S4; o servidor confere o hash do texto
     .is("retired_at", null)
     .order("published_at", { ascending: false })
     .limit(1);
@@ -171,32 +177,44 @@ export function createLinkInvite(
 
     const { data: g } = await db
       .from("patient_guardians")
-      .select("id, email, archived_at")
+      .select("id, email, archived_at, is_legal_guardian, user_id")
       .eq("id", input.guardianId)
       .eq("patient_id", input.patientId)
       .eq("clinic_id", input.clinicId)
       .maybeSingle();
     if (!g || g.archived_at) return fail("nao_encontrado", "Responsável não encontrado.");
+    // S4: o convite só vai para responsável legal cadastrado (a RPC confere de novo).
+    if (!g.is_legal_guardian)
+      return fail(
+        "dados_invalidos",
+        "Só um responsável legal pode receber o convite. Ajuste o cadastro do responsável.",
+      );
     const email = typeof g.email === "string" ? normalizeEmail(g.email) : "";
     if (!email)
       return fail("dados_invalidos", "Cadastre o e-mail do responsável antes de convidar.");
 
-    const { data: active } = await db
-      .from("patient_child_links")
-      .select("id")
-      .eq("patient_id", input.patientId)
-      .eq("status", "ativo")
-      .limit(1);
-    if ((active ?? []).length > 0)
-      return fail("crianca_ja_conectada", "A família deste paciente já está conectada.");
+    // S4: um vínculo por responsável legal. Bloqueia só se ESTE responsável já está conectado.
+    if (g.user_id) {
+      const { data: active } = await db
+        .from("patient_child_links")
+        .select("id")
+        .eq("patient_id", input.patientId)
+        .eq("accepted_by_user_id", g.user_id)
+        .eq("status", "ativo")
+        .limit(1);
+      if ((active ?? []).length > 0)
+        return fail("crianca_ja_conectada", "Este responsável já está conectado.");
+    }
 
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
-    // Um convite aberto por paciente (patient_link_invites_open_uq): cancela o anterior.
+    // Um convite aberto por (paciente, responsável) (patient_link_invites_open_guardian_uq):
+    // cancela o anterior do MESMO responsável; o do outro responsável legal continua.
     const { data: cancelled, error: cErr } = await db
       .from("patient_link_invites")
       .update({ revoked_at: nowIso })
       .eq("patient_id", input.patientId)
+      .eq("guardian_id", input.guardianId)
       .eq("clinic_id", input.clinicId)
       .is("used_at", null)
       .is("revoked_at", null)
@@ -274,42 +292,44 @@ export function revokeLinkByClinic(
     if (input.reason === "outro" && !input.reasonText)
       return fail("motivo_obrigatorio", "Conte o motivo.");
 
-    const { data: link } = await db
+    // S4: um vínculo por responsável legal; a clínica desfaz todos os ativos do paciente.
+    const { data: links } = await db
       .from("patient_child_links")
       .select("id, child_id")
       .eq("patient_id", input.patientId)
       .eq("clinic_id", input.clinicId)
-      .eq("status", "ativo")
-      .maybeSingle();
-    if (!link) return fail("vinculo_inativo", "A família deste paciente não está conectada.");
+      .eq("status", "ativo");
+    const active = (links ?? []) as { id: string; child_id: string }[];
+    if (!active.length)
+      return fail("vinculo_inativo", "A família deste paciente não está conectada.");
 
-    const { error } = await db.rpc("revoke_patient_link", {
-      p_link_id: link.id,
-      p_actor_user_id: userId,
-      p_reason: input.reasonText || input.reason,
-      p_term_sha256: null,
-    });
-    if (error) {
-      const m = rpcMessage(error);
-      if (m.includes("LINK_NOT_ACTIVE"))
-        return fail("vinculo_inativo", "A conexão já foi desfeita.");
-      if (m.includes("LINK_REVOKE_FORBIDDEN"))
-        return fail("sem_acesso", "Seu papel na clínica não permite esta ação.");
-      throw error;
+    for (const link of active) {
+      const { error } = await db.rpc("revoke_patient_link", {
+        p_link_id: link.id,
+        p_actor_user_id: userId,
+        p_reason: input.reasonText || input.reason,
+        p_term_sha256: null,
+      });
+      if (error) {
+        const m = rpcMessage(error);
+        if (m.includes("LINK_NOT_ACTIVE")) continue;
+        if (m.includes("LINK_REVOKE_FORBIDDEN"))
+          return fail("sem_acesso", "Seu papel na clínica não permite esta ação.");
+        throw error;
+      }
+      const { error: uErr } = await db
+        .from("patient_child_links")
+        .update({ revoke_reason_code: input.reason })
+        .eq("id", link.id);
+      if (uErr)
+        console.error("[clinic] falha ao gravar motivo da revogação", uErr.code ?? "sem_codigo");
+      await logClinicEvent(userId, "clinic_link_revoked_by_clinic", {
+        clinic_id: input.clinicId,
+        patient_id: input.patientId,
+        link_id: link.id,
+        reason_code: input.reason,
+      });
     }
-    const { error: uErr } = await db
-      .from("patient_child_links")
-      .update({ revoke_reason_code: input.reason })
-      .eq("id", link.id);
-    if (uErr)
-      console.error("[clinic] falha ao gravar motivo da revogação", uErr.code ?? "sem_codigo");
-
-    await logClinicEvent(userId, "clinic_link_revoked_by_clinic", {
-      clinic_id: input.clinicId,
-      patient_id: input.patientId,
-      link_id: link.id as string,
-      reason_code: input.reason,
-    });
     return ok(undefined);
   });
 }
@@ -366,12 +386,9 @@ export function getLinkInvitePreview(
         kind: term.kind,
         version: term.version,
         sha256: term.sha256,
-        title: "Conexão com a clínica (rascunho de teste)",
-        bodyMarkdown:
-          "**Atenção: este texto é um rascunho de teste, sem validade jurídica.** O termo definitivo ainda será aprovado.\n\n" +
-          `Ao aceitar, a conta da família fica conectada a **${name}**. A clínica passa a mostrar no app a agenda da criança, ` +
-          "pedidos de confirmação de presença e recados das sessões. Notas internas, valores e dados de outras crianças nunca aparecem.\n\n" +
-          "Você pode desfazer a conexão quando quiser, no app.",
+        title: "Termo para conectar sua conta à clínica",
+        // Texto do S4 (provisório até revisão jurídica, doc 29); a clínica aparece na tela.
+        bodyMarkdown: CLINIC_LINK_CONSENT_FULL_TEXT,
         purposes: (Object.keys(PURPOSE_LABELS) as LinkConsentPurpose[]).map((id) => ({
           id,
           label: PURPOSE_LABELS[id],
@@ -387,13 +404,16 @@ export function acceptLinkInvite(
   userId: string,
   userEmail: string | null,
   input: z.infer<typeof acceptLinkInviteInput>,
-  ipHash: string | null,
   userAgent: string | null,
 ): Promise<Result<FamilyClinicLink>> {
   return run(async () => {
-    const linkGranted = input.purposes.some((p) => p.id === "vinculo_clinica" && p.granted);
-    if (!linkGranted)
-      return fail("dados_invalidos", "Para conectar, é preciso aceitar a conexão com a clínica.");
+    // Validação do S4: versão do termo, declaração e finalidades (só as marcadas viram registro).
+    const consent = validateClinicLinkConsent({
+      termVersion: input.termVersion,
+      guardianDeclaration: input.guardianDeclaration,
+      purposes: Object.fromEntries(input.purposes.map((p) => [p.id, p.granted])),
+    });
+    if (!consent.ok) return fail("dados_invalidos", consent.error);
     if (!userEmail)
       return fail("convite_outro_email", "Entre com a conta do e-mail que recebeu o convite.");
 
@@ -436,10 +456,11 @@ export function acceptLinkInvite(
       p_user_id: userId,
       p_user_email: userEmail,
       p_child_id: childId,
-      p_term_kind: LINK_TERM_KIND,
-      p_term_version: input.termVersion,
-      p_term_sha256: input.termSha256,
-      p_ip_hash: ipHash,
+      p_term_version: consent.termVersion,
+      p_term_sha256: consent.termSha256,
+      p_purposes: consent.purposes,
+      p_guardian_declaration: true,
+      p_verification_method: "convite_email_exato",
       p_user_agent: userAgent ? userAgent.slice(0, 300) : null,
     });
     if (error) {
@@ -458,6 +479,13 @@ export function acceptLinkInvite(
         );
       if (m.includes("LINK_NOT_CHILD_OWNER"))
         return fail("nao_e_dono_da_crianca", "Só quem cadastrou a criança pode conectá-la.");
+      if (m.includes("LINK_GUARDIAN_NOT_LEGAL"))
+        return fail(
+          "sem_acesso",
+          "Só o responsável legal cadastrado pela clínica pode aceitar este convite.",
+        );
+      if (m.includes("LINK_CHILD_ALREADY_LINKED"))
+        return fail("crianca_ja_conectada", "Esta criança já está conectada a esta clínica.");
       if (m.includes("CONSENT_TERM_INVALID"))
         return fail(
           "dados_invalidos",
@@ -480,8 +508,8 @@ export function acceptLinkInvite(
       link_id: linkId as string,
       child_id: childId,
       child_created: !!createdChildId,
-      purpose_ver_convenio_familia: input.purposes.some(
-        (p) => p.id === "ver_convenio_familia" && p.granted,
+      purpose_vinculo_clinica_plano: consent.purposes.some(
+        (p) => p.purpose === "vinculo_clinica_plano",
       ),
     });
     return ok({

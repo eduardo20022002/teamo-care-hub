@@ -10,7 +10,7 @@
 // Versão do contrato: muda só com aviso no LEIA-ME (patches/R4/A/).
 import { z } from "zod";
 
-export const FATIA1_CONTRACT_VERSION = "2026-11-27.2" as const; // .2: + muitas_tentativas; arquivos reais das ServerFns
+export const FATIA1_CONTRACT_VERSION = "2026-11-27.3" as const; // .3: S4 (finalidade vinculo_clinica_plano), recepção convida
 
 // ─── Utilitários ─────────────────────────────────────────────────────────────
 const uuid = z.string().uuid();
@@ -21,8 +21,7 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida");
 
 /** Envelope de resposta de TODAS as ServerFns novas. */
 export type Result<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: ErrorCode; message: string; conflict?: SlotConflict };
+  { ok: true; data: T } | { ok: false; error: ErrorCode; message: string; conflict?: SlotConflict };
 
 /** Códigos estáveis: a tela decide o texto; `message` já vem em PT-BR simples. */
 export const ERROR_CODES = [
@@ -82,7 +81,7 @@ export const CAN = {
   manageCareTeam: ["coordinator"],
   manageAgenda: ["coordinator", "receptionist"],
   markOwnAttendance: ["therapist", "at", "supervisor"],
-  inviteFamily: ["coordinator"], // PRD 50 (permissões); S52 T5 pede também recepção: decisão do Atlas
+  inviteFamily: ["coordinator", "receptionist"], // decisão do Atlas (27/11)
   revokeFamilyLink: ["coordinator"],
   writeFamilyNote: ["coordinator", "therapist", "at", "supervisor"],
   unpublishFamilyNote: ["coordinator"],
@@ -445,7 +444,7 @@ export const revokeLinkByClinicInput = z.object({
  * a versão e as finalidades marcadas; o servidor grava no livro de
  * consentimento e guarda a referência em patient_child_links.consent_record_id.
  */
-export const LINK_CONSENT_PURPOSES = ["vinculo_clinica", "ver_convenio_familia"] as const;
+export const LINK_CONSENT_PURPOSES = ["vinculo_clinica", "vinculo_clinica_plano"] as const; // = CLINIC_LINK_PURPOSES do S4
 export type LinkConsentPurpose = (typeof LINK_CONSENT_PURPOSES)[number];
 
 /** C: tela do convite (antes de aceitar). Não exige login para ver; aceitar exige. */

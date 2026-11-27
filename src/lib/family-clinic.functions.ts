@@ -8,7 +8,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { hashIpForEvidence, resolveAuditUserId } from "@/lib/audit-evidence.server";
+import { resolveAuditUserId } from "@/lib/audit-evidence.server";
 import { getClientIp, rateLimit } from "@/server/rate-limit";
 import { fail } from "@/server/clinic/access.server";
 import {
@@ -58,9 +58,9 @@ export const acceptLinkInviteServer = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = context as AuthCtx;
     const request = getRequest();
-    const ipHash = await hashIpForEvidence(request ? getClientIp(request) : null);
+    // A17/S4: o aceite não grava IP.
     const userAgent = request?.headers.get("user-agent") ?? null;
-    return acceptLinkInvite(ctx.userId, await verifiedEmail(ctx), data, ipHash, userAgent);
+    return acceptLinkInvite(ctx.userId, await verifiedEmail(ctx), data, userAgent);
   });
 
 // ─── Vínculos ────────────────────────────────────────────────────────────────

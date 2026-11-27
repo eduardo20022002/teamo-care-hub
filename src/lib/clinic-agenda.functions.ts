@@ -27,6 +27,8 @@ import {
 } from "@/lib/subscription.server";
 import { CLINIC_LIMITS } from "@/lib/plan-limits";
 import { addDaysISO, todayISODate } from "@/lib/date";
+import { markAttendance } from "@/server/clinic/agenda.service";
+import { ABSENCE_REASONS } from "@/types/fatia1";
 
 
 // ─── listClinicRoomsServer ───────────────────────────────────────────────────
@@ -316,29 +318,42 @@ export const updateSessionStatusServer = createServerFn({ method: "POST" })
       sessionId: z.string().uuid(),
       status:    z.enum(["agendada","realizada","falta_justificada","falta_nao_justificada","cancelada_clinica"]),
       notes:     z.string().max(2000).optional().nullable(),
+      absenceReason:     z.enum(ABSENCE_REASONS).optional().nullable(),
+      absenceReasonText: z.string().trim().max(300).optional().nullable(),
+      changeReason:      z.string().trim().max(200).optional().nullable(),
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; error: string }> => {
+    // Doc 65 (P-01, P-02): a tela antiga passa pelas mesmas regras da fatia 1
+    // (markAttendance): falta exige tipo e motivo, presença só depois do horário,
+    // correção exige motivo e fica no histórico; o saldo volta pelo gatilho/view.
     const { userId } = context as { userId: string };
     const { data: sessionRow } = await (supabaseAdmin as any)
       .from("clinic_sessions")
       .select("clinic_id")
       .eq("id", data.sessionId)
-      .single();
+      .maybeSingle();
     if (!sessionRow) return { ok: false, error: "Sessão não encontrada." };
-    const statusAccess = await getClinicMembership((sessionRow as { clinic_id: string }).clinic_id, userId);
-    if (!statusAccess) return { ok: false, error: "Acesso negado." };
-
-    const { error } = await supabaseAdmin
-      .from("clinic_sessions")
-      .update({ status: data.status, notes: data.notes ?? null })
-      .eq("id", data.sessionId);
-
-    if (error) return { ok: false, error: error.message };
-
-    // TODO Fase 5: quando status === 'realizada' e insurance_authorization_id IS NOT NULL
-    // → decrementar cota em insurance_authorizations via trigger ou chamada aqui.
-
+    const clinicId = (sessionRow as { clinic_id: string }).clinic_id;
+    const res = await markAttendance(userId, {
+      clinicId,
+      sessionId: data.sessionId,
+      status: data.status,
+      absenceReason:
+        data.status === "cancelada_clinica"
+          ? (data.absenceReason ?? "clinica_cancelou")
+          : (data.absenceReason ?? null),
+      absenceReasonText: data.absenceReasonText ?? null,
+      changeReason: data.changeReason ?? null,
+    });
+    if (!res.ok) return { ok: false, error: res.message };
+    if (data.notes !== undefined) {
+      await (supabaseAdmin as any)
+        .from("clinic_sessions")
+        .update({ notes: data.notes ?? null })
+        .eq("id", data.sessionId)
+        .eq("clinic_id", clinicId);
+    }
     return { ok: true };
   });
 

@@ -9,7 +9,6 @@ import { db } from "@/server/clinic/access.server";
 import {
   acceptLinkInvite,
   ackRevokedNotice,
-  cancelLinkInvite,
   createLinkInvite,
   getLinkInvitePreview,
   listFamilyClinicLinks,
@@ -245,12 +244,26 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
     expectOk(await getLinkInvitePreview(token, null));
   });
 
-  it("recepção não cria convite (INVITE_ROLES só coordinator)", async () => {
-    expectErr(
+  it("recepção também convida (decisão do Atlas); o convite novo substitui o anterior", async () => {
+    const byReception = expectOk(
       await createLinkInvite(ids.joice, { clinicId: CLINIC, patientId, guardianId }),
-      "sem_acesso",
     );
-    expectErr(await cancelLinkInvite(ids.joice, { clinicId: CLINIC, patientId }), "sem_acesso");
+    expectErr(await getLinkInvitePreview(token, null), "convite_invalido");
+    token = tokenOf(byReception.url);
+    expectOk(await getLinkInvitePreview(token, null));
+  });
+
+  it("convite só para responsável legal (S4)", async () => {
+    await db.from("patient_guardians").update({ is_legal_guardian: false }).eq("id", guardianId);
+    try {
+      expectErr(
+        await createLinkInvite(ids.renata, { clinicId: CLINIC, patientId, guardianId }),
+        "dados_invalidos",
+      );
+    } finally {
+      await db.from("patient_guardians").update({ is_legal_guardian: true }).eq("id", guardianId);
+    }
+    expectOk(await getLinkInvitePreview(token, null)); // o convite aberto continua valendo
   });
 
   it("coordenação de outra clínica não cria convite", async () => {
@@ -284,7 +297,7 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
     expect(anon.term.kind).toBe("vinculo_clinica");
     expect(anon.term.purposes.map((p) => [p.id, p.required])).toEqual([
       ["vinculo_clinica", true],
-      ["ver_convenio_familia", false],
+      ["vinculo_clinica_plano", false],
     ]);
     expect(JSON.stringify(anon)).not.toContain(EMAILS.juliana);
 
@@ -301,7 +314,7 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
     termSha256: term.sha256,
     purposes: [
       { id: "vinculo_clinica" as const, granted: grantLink },
-      { id: "ver_convenio_familia" as const, granted: false },
+      { id: "vinculo_clinica_plano" as const, granted: false },
     ],
     guardianDeclaration: true as const,
   });
@@ -314,14 +327,14 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
       .limit(1);
     const carlosChild = (kids ?? [])[0]?.id ?? julianaChild;
     expectErr(
-      await acceptLinkInvite(ids.carlos, EMAILS.carlos, acceptInput(carlosChild), null, "vitest"),
+      await acceptLinkInvite(ids.carlos, EMAILS.carlos, acceptInput(carlosChild), "vitest"),
       "convite_outro_email",
     );
   });
 
   it("aceite com criança de outra pessoa -> nao_e_dono_da_crianca", async () => {
     expectErr(
-      await acceptLinkInvite(ids.juliana, EMAILS.juliana, acceptInput(ANA_CHILD), null, "vitest"),
+      await acceptLinkInvite(ids.juliana, EMAILS.juliana, acceptInput(ANA_CHILD), "vitest"),
       "nao_e_dono_da_crianca",
     );
   });
@@ -332,7 +345,6 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
         ids.juliana,
         EMAILS.juliana,
         acceptInput(julianaChild, false),
-        null,
         "vitest",
       ),
       "dados_invalidos",
@@ -345,7 +357,6 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
         ids.juliana,
         EMAILS.juliana,
         acceptInput(julianaChild),
-        "abcdef0123456789",
         "vitest",
       ),
     );
@@ -362,13 +373,7 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
     expect(row.consent_record_id).toBeTruthy();
 
     expectErr(
-      await acceptLinkInvite(
-        ids.juliana,
-        EMAILS.juliana,
-        acceptInput(julianaChild),
-        null,
-        "vitest",
-      ),
+      await acceptLinkInvite(ids.juliana, EMAILS.juliana, acceptInput(julianaChild), "vitest"),
       "convite_invalido",
     );
   });
@@ -591,13 +596,7 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
     );
     token = tokenOf(inv.url);
     const link = expectOk(
-      await acceptLinkInvite(
-        ids.juliana,
-        EMAILS.juliana,
-        acceptInput(julianaChild),
-        null,
-        "vitest",
-      ),
+      await acceptLinkInvite(ids.juliana, EMAILS.juliana, acceptInput(julianaChild), "vitest"),
     );
     linkId = link.linkId;
 

@@ -37,7 +37,7 @@ type Who = keyof typeof EMAILS;
 
 /** Segunda-feira sorteada entre 2027-03 e 2027-10 (sobra espaço para 2 semanas). */
 function randomMonday2027(): string {
-  const base = "2027-03-01";
+  const base = "2025-03-01"; // passado: presença só vale depois do horário (doc 65 P-02)
   const offset = Math.floor(Math.random() * 200); // até meados de setembro
   let d = addDaysISO(base, offset);
   const [y, m, day] = d.split("-").map(Number);
@@ -365,7 +365,7 @@ describe.skipIf(!ENABLED)("agenda fatia 1 · TEAmo - Dev", () => {
       status: "falta_justificada",
       absenceReason: null,
     });
-    expect(r).toMatchObject({ ok: false, error: "dados_invalidos" });
+    expect(r).toMatchObject({ ok: false, error: "motivo_obrigatorio" });
   });
 
   it("corrigir presença sem changeReason dá motivo_obrigatorio; com motivo grava falta e prazo", async () => {
@@ -498,4 +498,177 @@ describe.skipIf(!ENABLED)("agenda fatia 1 · TEAmo - Dev", () => {
     const r = await svc.scheduleSessions(U.marcos, sched({ startsOn: TUE, startTime: "18:00" }));
     expect(r).toMatchObject({ ok: false, error: "sem_acesso" });
   });
+
+  // ── Doc 65 (sintéticos, rodada 2) ────────────────────────────────────────
+  it("P-02: presença em sessão futura é recusada (falta avisada antecipada é aceita)", async () => {
+    const fut = "2027-11-24";
+    const r = await svc.scheduleSessions(
+      U.joice,
+      sched({
+        startsOn: fut,
+        startTime: "07:15",
+        roomId: ROOM(3),
+        therapistUserId: U.henrique,
+        patientId: PATIENT.pedro,
+        specialty: "to",
+      }),
+    );
+    expect(r.ok).toBe(true);
+    const { data: row } = await db
+      .from("clinic_sessions")
+      .select("id")
+      .eq("clinic_id", CLINIC)
+      .eq("session_date", fut)
+      .eq("start_time", "07:15:00")
+      .eq("therapist_user_id", U.henrique)
+      .single();
+    try {
+      const m = await svc.markAttendance(
+        U.joice,
+        attendanceInput.parse({ clinicId: CLINIC, sessionId: row.id, status: "realizada" }),
+      );
+      expect(m).toMatchObject({ ok: false, error: "dados_invalidos" });
+      const semAviso = await svc.markAttendance(
+        U.joice,
+        attendanceInput.parse({
+          clinicId: CLINIC,
+          sessionId: row.id,
+          status: "falta_nao_justificada",
+          absenceReason: "sem_aviso",
+        }),
+      );
+      expect(semAviso).toMatchObject({ ok: false, error: "dados_invalidos" });
+      const avisada = await svc.markAttendance(
+        U.joice,
+        attendanceInput.parse({
+          clinicId: CLINIC,
+          sessionId: row.id,
+          status: "falta_justificada",
+          absenceReason: "doenca",
+          notifiedBy: "familia",
+        }),
+      );
+      expect(avisada).toMatchObject({ ok: true, data: { status: "falta_justificada" } });
+    } finally {
+      await db.from("clinic_sessions").delete().eq("id", row.id);
+    }
+  }, 60_000);
+
+  it("P-01: falta sem tipo e motivo dá mensagem clara (sem erro do banco)", async () => {
+    const m = await svc.markAttendance(U.joice, {
+      clinicId: CLINIC,
+      sessionId: s.arthurMon2,
+      status: "falta_justificada",
+    } as never);
+    expect(m.ok).toBe(false);
+    if (!m.ok) {
+      expect(m.error).toBe("motivo_obrigatorio");
+      expect(m.message).not.toMatch(/constraint|violates|relation|clinic_sessions/i);
+    }
+  });
+
+  it("saldo volta quando a sessão vira falta ou a presença é desfeita", async () => {
+    const { data: auth, error: aErr } = await db
+      .from("insurance_authorizations")
+      .insert({
+        clinic_id: CLINIC,
+        patient_profile_id: PATIENT.arthur,
+        insurance_plan: "Cooperativa Gama QA",
+        authorization_number: `QA-INT-${Date.now()}`,
+        specialty: "aba",
+        valid_from: addDaysISO(MON, -30),
+        valid_until: addDaysISO(MON, 60),
+        sessions_authorized: 10,
+        status: "ativa",
+        created_by: U.renata,
+      })
+      .select("id")
+      .single();
+    expect(aErr).toBeNull();
+    const r = await svc.scheduleSessions(
+      U.joice,
+      sched({ startsOn: WED, startTime: "17:00", roomId: ROOM(2) }),
+    );
+    expect(r.ok).toBe(true);
+    const sess = await findSession(U.lucas, WED, "17:00");
+    const done = async () => {
+      const { data } = await db
+        .from("insurance_authorization_balance")
+        .select("sessions_done")
+        .eq("authorization_id", auth.id)
+        .single();
+      return Number(data.sessions_done);
+    };
+    try {
+      const link = await db
+        .from("clinic_sessions")
+        .update({ insurance_authorization_id: auth.id })
+        .eq("id", sess.id);
+      expect(link.error).toBeNull();
+      expect(
+        (
+          await svc.markAttendance(
+            U.joice,
+            attendanceInput.parse({ clinicId: CLINIC, sessionId: sess.id, status: "realizada" }),
+          )
+        ).ok,
+      ).toBe(true);
+      expect(await done()).toBe(1);
+      // Desfazer exige motivo e devolve o saldo.
+      expect(
+        await svc.markAttendance(
+          U.joice,
+          attendanceInput.parse({ clinicId: CLINIC, sessionId: sess.id, status: "agendada" }),
+        ),
+      ).toMatchObject({ ok: false, error: "motivo_obrigatorio" });
+      expect(
+        (
+          await svc.markAttendance(
+            U.joice,
+            attendanceInput.parse({
+              clinicId: CLINIC,
+              sessionId: sess.id,
+              status: "agendada",
+              changeReason: "Marcado errado",
+            }),
+          )
+        ).ok,
+      ).toBe(true);
+      expect(await done()).toBe(0);
+      // Realizada -> falta também devolve.
+      expect(
+        (
+          await svc.markAttendance(
+            U.joice,
+            attendanceInput.parse({ clinicId: CLINIC, sessionId: sess.id, status: "realizada" }),
+          )
+        ).ok,
+      ).toBe(true);
+      expect(await done()).toBe(1);
+      expect(
+        (
+          await svc.markAttendance(
+            U.joice,
+            attendanceInput.parse({
+              clinicId: CLINIC,
+              sessionId: sess.id,
+              status: "falta_justificada",
+              absenceReason: "doenca",
+              changeReason: "Marcado errado",
+            }),
+          )
+        ).ok,
+      ).toBe(true);
+      expect(await done()).toBe(0);
+      const { data: leg } = await db
+        .from("insurance_authorizations")
+        .select("sessions_used")
+        .eq("id", auth.id)
+        .single();
+      expect(leg.sessions_used).toBe(0);
+    } finally {
+      await db.from("clinic_sessions").delete().eq("id", sess.id);
+      await db.from("insurance_authorizations").delete().eq("id", auth.id);
+    }
+  }, 60_000);
 });

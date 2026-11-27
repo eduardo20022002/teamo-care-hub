@@ -416,8 +416,10 @@ function AuthRow({
   auth,
   onRenew,
   onCompleteRenewal,
+  readOnly = false,
 }: {
   auth: InsuranceAuthorization;
+  readOnly?: boolean;
   onRenew: (authId: string) => void;
   onCompleteRenewal: (authId: string) => void;
 }) {
@@ -461,7 +463,9 @@ function AuthRow({
         <StatusBadge status={auth.status} />
       </td>
       <td className="px-4 py-3">
-        {auth.status === "renovacao_em_andamento" ? (
+        {readOnly ? (
+          <span className="text-xs text-gray-500">Consulta</span>
+        ) : auth.status === "renovacao_em_andamento" ? (
           <button
             onClick={() => onCompleteRenewal(auth.id)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
@@ -530,6 +534,9 @@ function ClinicFinanceiroPage() {
   const allAuths: InsuranceAuthorization[] = authsQuery.data?.ok
     ? authsQuery.data.authorizations
     : [];
+  // Doc 65 P-03: recepção consulta (sem cadastrar/renovar); erro nunca vira lista vazia.
+  const readOnly = authsQuery.data?.ok ? !!authsQuery.data.readOnly : true;
+  const loadError = authsQuery.data && !authsQuery.data.ok ? authsQuery.data.error : authsQuery.isError ? "Não conseguimos carregar as autorizações. Tente de novo." : null;
 
   const filtered = useMemo(
     () => filter === "todas" ? allAuths : allAuths.filter((a) => a.status === filter),
@@ -589,6 +596,9 @@ function ClinicFinanceiroPage() {
               )}
             </p>
           </div>
+          {readOnly ? (
+            <span className="text-xs font-medium text-gray-600 px-3 py-1.5 rounded-full bg-gray-100">Somente consulta</span>
+          ) : (
           <button
             onClick={() => (!isClinicPremium && allAuths.length >= limits.autorizacoes) ? openUpgrade("clinica-autorizacoes") : setShowNewModal(true)}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
@@ -596,6 +606,7 @@ function ClinicFinanceiroPage() {
             <Plus size={15} />
             Nova autorização
           </button>
+          )}
         </div>
 
         {/* Tabs de filtro */}
@@ -629,6 +640,13 @@ function ClinicFinanceiroPage() {
             <div className="p-12 flex items-center justify-center">
               <LoadingSpinner label="Carregando autorizações..." />
             </div>
+          ) : loadError ? (
+            <div role="alert" className="p-12 flex flex-col items-center gap-3 text-center">
+              <p className="text-base font-semibold text-gray-900">Não foi possível mostrar as autorizações</p>
+              <p className="text-sm text-gray-600 max-w-sm">{loadError}</p>
+              <button type="button" onClick={() => void authsQuery.refetch()}
+                className="min-h-[44px] px-4 rounded-lg border border-gray-200 text-sm font-medium">Tentar de novo</button>
+            </div>
           ) : filtered.length === 0 ? (
             <div className="p-12 flex flex-col items-center gap-4 text-center">
               <div className="w-14 h-14 rounded-full bg-amber-50 flex items-center justify-center">
@@ -639,9 +657,12 @@ function ClinicFinanceiroPage() {
                   {filter === "todas" ? "Nenhuma autorização cadastrada" : `Nenhuma autorização ${AUTHORIZATION_STATUS_LABELS[filter as AuthorizationStatus]?.toLowerCase()}`}
                 </p>
                 <p className="text-sm text-gray-500 mt-1 max-w-sm">
-                  Cadastre a autorização do convênio quando a família trouxer o número aprovado pelo plano de saúde.
+                  {readOnly
+                    ? "Quando a coordenação cadastrar a autorização do convênio, ela aparece aqui."
+                    : "Cadastre a autorização do convênio quando a família trouxer o número aprovado pelo plano de saúde."}
                 </p>
               </div>
+              {!readOnly && (
               <button
                 onClick={() => (!isClinicPremium && allAuths.length >= limits.autorizacoes) ? openUpgrade("clinica-autorizacoes") : setShowNewModal(true)}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
@@ -649,6 +670,7 @@ function ClinicFinanceiroPage() {
                 <Plus size={15} />
                 Nova autorização
               </button>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -672,6 +694,7 @@ function ClinicFinanceiroPage() {
                     <AuthRow
                       key={auth.id}
                       auth={auth}
+                      readOnly={readOnly}
                       onRenew={(id) => startRenewalMutation.mutate(id)}
                       onCompleteRenewal={(id) => setRenewingId(id)}
                     />

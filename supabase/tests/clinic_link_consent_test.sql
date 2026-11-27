@@ -139,7 +139,7 @@ SELECT lives_ok($$SELECT revoke_patient_link((SELECT v FROM s4 WHERE k='link_mae
   'mãe desfaz a própria conexão');
 SELECT is((SELECT array_agg(granted ORDER BY seq) FROM consent_records WHERE patient_link_id = (SELECT v FROM s4 WHERE k='link_mae')::uuid),
   ARRAY[true, false], 'livro guarda aceite e revogação, com a clínica identificada');
-SELECT is((SELECT count(*)::int FROM patient_child_links WHERE status = 'ativo'), 1, 'vínculo do pai continua ativo');
+SELECT is((SELECT count(*)::int FROM patient_child_links WHERE status = 'ativo' AND patient_id = '5d000000-0000-4000-a000-0000000000a1'), 1, 'vínculo do pai continua ativo');
 RESET ROLE;
 
 -- ── 5. Exclusão da conta: a prova fica 5 anos, depois sai ───────────────────

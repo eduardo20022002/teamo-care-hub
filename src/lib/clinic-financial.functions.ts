@@ -7,6 +7,15 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getClinicMembership } from "@/lib/clinic-auth.server";
+
+/** Quem consulta autorizações (sem valores; senha sempre mascarada). */
+const AUTH_READ_ROLES = ["coordinator", "receptionist", "billing"];
+
+/** Senha da guia nunca vai inteira para a tela ("****03"). */
+function maskAuthPassword<T extends Record<string, unknown>>(row: T): T {
+  const pw = row.password;
+  return { ...row, password: typeof pw === "string" && pw ? `****${pw.slice(-2)}` : null };
+}
 import { patientProfileBelongsToClinic } from "@/lib/clinic-tenant-guards.server";
 
 import type {
@@ -92,13 +101,15 @@ export const listInsuranceAuthorizationsServer = createServerFn({ method: "GET" 
       status:   z.string().optional(),
     }).parse(d)
   )
-  .handler(async ({ data, context }): Promise<{ ok: true; authorizations: InsuranceAuthorization[] } | { ok: false; error: string }> => {
+  .handler(async ({ data, context }): Promise<{ ok: true; authorizations: InsuranceAuthorization[]; readOnly?: boolean } | { ok: false; error: string }> => {
     const userId = context.userId;
 
     const member = await getClinicMembership(data.clinicId, userId);
 
-    if (member?.role !== "coordinator") {
-      return { ok: false, error: "Acesso financeiro restrito a coordenadores" };
+    // Doc 65 P-03: recepção (e faturamento) consultam autorizações em modo leitura;
+    // criar, renovar e editar continuam com a coordenação.
+    if (!member || !AUTH_READ_ROLES.includes(member.role)) {
+      return { ok: false, error: "Seu papel na clínica não permite ver as autorizações." };
     }
 
     let q = supabaseAdmin
@@ -119,11 +130,11 @@ export const listInsuranceAuthorizationsServer = createServerFn({ method: "GET" 
     if (error) return { ok: false, error: error.message };
 
     const authorizations = (rows ?? []).map((r: Record<string, unknown>) => ({
-      ...(r as unknown as InsuranceAuthorization),
+      ...(maskAuthPassword(r) as unknown as InsuranceAuthorization),
       patient_name: (r.patient_profiles as { child_full_name: string } | null)?.child_full_name ?? "",
     }));
 
-    return { ok: true, authorizations };
+    return { ok: true, authorizations, readOnly: member.role !== "coordinator" };
   });
 
 // ─── getAuthorizationDetailServer ────────────────────────────────────────────
@@ -136,13 +147,15 @@ export const getAuthorizationDetailServer = createServerFn({ method: "GET" })
       patientProfileId: z.string().uuid(),
     }).parse(d)
   )
-  .handler(async ({ data, context }): Promise<{ ok: true; authorizations: InsuranceAuthorization[] } | { ok: false; error: string }> => {
+  .handler(async ({ data, context }): Promise<{ ok: true; authorizations: InsuranceAuthorization[]; readOnly?: boolean } | { ok: false; error: string }> => {
     const userId = context.userId;
 
     const member = await getClinicMembership(data.clinicId, userId);
 
-    if (member?.role !== "coordinator") {
-      return { ok: false, error: "Acesso financeiro restrito a coordenadores" };
+    // Doc 65 P-03: recepção (e faturamento) consultam autorizações em modo leitura;
+    // criar, renovar e editar continuam com a coordenação.
+    if (!member || !AUTH_READ_ROLES.includes(member.role)) {
+      return { ok: false, error: "Seu papel na clínica não permite ver as autorizações." };
     }
 
     const { data: rows, error } = await supabaseAdmin
@@ -155,7 +168,11 @@ export const getAuthorizationDetailServer = createServerFn({ method: "GET" })
 
     if (error) return { ok: false, error: error.message };
 
-    return { ok: true, authorizations: (rows ?? []) as InsuranceAuthorization[] };
+    return {
+      ok: true,
+      authorizations: (rows ?? []).map((r) => maskAuthPassword(r as Record<string, unknown>)) as unknown as InsuranceAuthorization[],
+      readOnly: member.role !== "coordinator",
+    };
   });
 
 // ─── startAuthorizationRenewalServer ─────────────────────────────────────────
@@ -353,8 +370,10 @@ export const getAuthorizationAlertsServer = createServerFn({ method: "GET" })
 
     const member = await getClinicMembership(data.clinicId, userId);
 
-    if (member?.role !== "coordinator") {
-      return { ok: false, error: "Acesso financeiro restrito a coordenadores" };
+    // Doc 65 P-03: recepção (e faturamento) consultam autorizações em modo leitura;
+    // criar, renovar e editar continuam com a coordenação.
+    if (!member || !AUTH_READ_ROLES.includes(member.role)) {
+      return { ok: false, error: "Seu papel na clínica não permite ver as autorizações." };
     }
 
     // R4-D (F1-07): este GET NÃO grava mais nada. Antes, cada carga da tela

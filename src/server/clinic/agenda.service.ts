@@ -26,6 +26,7 @@ import {
   run,
 } from "@/server/clinic/access.server";
 import { resolveCoverageForSession } from "@/server/clinic/coverage.server";
+import { isSessionInFuture } from "@/server/clinic/family.service";
 import { addDaysISO, todayISODate } from "@/lib/date";
 import type {
   AbsenceReason,
@@ -857,7 +858,21 @@ export function markAttendance(
     const isFalta =
       input.status === "falta_justificada" || input.status === "falta_nao_justificada";
     if (isFalta && !input.absenceReason)
-      return fail("dados_invalidos", "Informe o motivo da falta.");
+      return fail(
+        "motivo_obrigatorio",
+        "Escolha o tipo de falta (avisou ou não avisou) e o motivo.",
+      );
+    // Doc 65 P-02: presença (e falta sem aviso) só depois do horário da sessão.
+    // Falta avisada pode ser registrada antes (a família avisou com antecedência).
+    if (
+      (input.status === "realizada" || input.status === "falta_nao_justificada") &&
+      isSessionInFuture(session.session_date, session.start_time)
+    ) {
+      return fail(
+        "dados_invalidos",
+        "Esta sessão ainda não aconteceu. Marque a presença no dia, depois do horário de início.",
+      );
+    }
     if (CANCELLED.includes(input.status) && !STAFF_ROLES.includes(role)) {
       return fail("sem_acesso", "Cancelamento é feito pela coordenação ou pela recepção.");
     }
