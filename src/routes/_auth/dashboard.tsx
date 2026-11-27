@@ -47,6 +47,8 @@ import type { Child } from "@/types/database";
 import { listMyCareAccessServer } from "@/lib/care-sharing.functions";
 import { supabase as supabaseClient } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
+import { ClinicCard } from "@/components/dashboard/ClinicCard";
+import { PENDING_FAMILY_INVITE_KEY } from "@/lib/familia-clinica/regras";
 
 export const Route = createFileRoute("/_auth/dashboard")({
   head: () => ({
@@ -576,6 +578,17 @@ function DashboardPage() {
     navigate({ to: "/busca", search: q ? { q } : {} });
   };
 
+  // Convite da clínica aberto antes do login (T6, UX52-T6-03): volta ao consentimento.
+  useEffect(() => {
+    if (!user) return;
+    try {
+      const pendente = sessionStorage.getItem(PENDING_FAMILY_INVITE_KEY);
+      if (pendente) navigate({ to: "/convite-familia/$token", params: { token: pendente } });
+    } catch {
+      /* armazenamento indisponível */
+    }
+  }, [user, navigate]);
+
   // ─── Perfil do usuário (determina terapeuta vs responsável) ──────────────────
   const profileQuery = useQuery({
     queryKey: ["profile", user?.id],
@@ -943,6 +956,9 @@ function DashboardPage() {
             )}
           </div>
         </section>
+
+        {/* SUA CLÍNICA (fatia 1, T10) — só com vínculo ativo; some sem gateway */}
+        <ClinicCard />
 
         {/* ÚLTIMAS ATUALIZAÇÕES — só quando há novidades não vistas */}
         {unreadCount > 0 && (

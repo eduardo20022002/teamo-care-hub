@@ -43,6 +43,7 @@ import {
   revokeParentProfessionalAccessServer,
   resendParentProfessionalInviteServer,
 } from "@/lib/parent-professional.functions";
+import { ClinicasQueAcompanham } from "@/components/familia-clinica/ClinicasQueAcompanham";
 
 const BRAND_GRADIENT = "linear-gradient(135deg, #4F46E5 0%, #7C3AED 50%, #EC4899 100%)";
 const BRAND_SHADOW = "0 8px 18px -8px rgba(79,70,229,0.45), 0 3px 8px -3px rgba(236,72,153,0.25)";
@@ -604,6 +605,9 @@ function SharesPage() {
           </button>
         )}
       </header>
+
+      {/* Quem acompanha: clínicas conectadas (fatia 1, T12) — só com gateway ligado */}
+      <ClinicasQueAcompanham />
 
       {/* Tab switcher */}
       <div className="mb-5 flex gap-1 rounded-xl bg-[#F3F4F8] p-1">

@@ -10,6 +10,7 @@ import { EventFormSheet } from "@/components/agenda/EventFormSheet";
 import { MonthGrid, MonthLegend, TherapistMonthLegend, type SessionDayStatus } from "@/components/agenda/MonthGrid";
 import { WeekGrid } from "@/components/agenda/WeekGrid";
 import { TherapistEventFormSheet } from "@/components/agenda/TherapistEventFormSheet";
+import { ClinicSessionsSection } from "@/components/agenda/ClinicSessionsSection";
 import { useAuth } from "@/hooks/useAuth";
 import { listChildren } from "@/services/children.service";
 import { listProfessionals } from "@/services/professionals.service";
@@ -146,6 +147,8 @@ function AgendaPage() {
   const [viewInitialized, setViewInitialized] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  // Fatia 1 (T11): filtro "Só da clínica" esconde a agenda pessoal.
+  const [soDaClinica, setSoDaClinica] = useState(false);
   const [filters, setFilters] = useState<AgendaFilters>({ patientIds: [], shifts: [], hasReminder: null });
 
   useEffect(() => {
@@ -445,7 +448,10 @@ function AgendaPage() {
       <div className="mx-auto max-w-2xl">
         {headerSection}
 
-        {hasEvents ? (
+        {/* Sessões da clínica (fatia 1, T11) — só com vínculo ativo */}
+        <ClinicSessionsSection soDaClinica={soDaClinica} onSoDaClinicaChange={setSoDaClinica} />
+
+        {soDaClinica ? null : hasEvents ? (
           <AgendaTodayView
             events={filteredEvents}
             view={view}
