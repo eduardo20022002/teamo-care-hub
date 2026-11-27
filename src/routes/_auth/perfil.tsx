@@ -46,6 +46,7 @@ import {
   type ProfilePatch,
 } from "@/services/profile.service";
 import { deleteAccountServer } from "@/lib/account.functions";
+import { todayISODate } from "@/lib/date";
 import { signOut } from "@/services/auth.service";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -428,7 +429,7 @@ function PerfilPage() {
                 type="date"
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
-                max={new Date().toISOString().split("T")[0]}
+                max={todayISODate()}
               />
             </div>
           ) : (

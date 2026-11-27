@@ -3,6 +3,7 @@ import { ExternalLink, FileText, Image as ImageIcon, Loader2 } from "lucide-reac
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { CATEGORIES } from "@/components/documents/AddChildDocumentDialog";
 import { formatDateBR, formatFileSize } from "@/lib/formatters";
+import { isoDateInTimeZone } from "@/lib/date";
 import { getAttachmentSignedUrl } from "@/services/attachments.service";
 import type { UnifiedDocument } from "@/services/documents.service";
 
@@ -102,7 +103,7 @@ export function ShareDocumentPreviewSheet({ doc, open, onClose }: Props) {
           {/* Metadata */}
           <p className="text-center text-xs text-muted-foreground mb-1">{doc.child_name}</p>
           <p className="text-center text-xs text-muted-foreground mb-4">
-            {formatFileSize(doc.size_bytes)} · {formatDateBR(doc.created_at.slice(0, 10))}
+            {formatFileSize(doc.size_bytes)} · {formatDateBR(isoDateInTimeZone(doc.created_at))}
           </p>
 
           {doc.source === "record" && doc.record_date && (

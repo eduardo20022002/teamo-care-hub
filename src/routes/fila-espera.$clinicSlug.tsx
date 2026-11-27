@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Loader2, Heart, AlertCircle, Plus, X, Minus } from "lucide-react";
 import { getPublicClinicBySlugServer, submitQueueEntryServer } from "@/lib/queue.functions";
+import { todayISODate } from "@/lib/date";
 import {
   QUEUE_DIAS,
   PARENTESCO_OPCOES,
@@ -372,7 +373,7 @@ function FilaEsperaFormPage() {
                 type="date"
                 value={form.child_birthdate}
                 onChange={(e) => set({ child_birthdate: e.target.value })}
-                max={new Date().toISOString().split("T")[0]}
+                max={todayISODate()}
               />
               {idadeExtenso(form.child_birthdate) && (
                 <p className="text-xs text-gray-500 mt-1.5">{idadeExtenso(form.child_birthdate)}</p>

@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, CreditCard, RefreshCw, ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { authHeaders } from "@/lib/auth-headers";
+import { parseISODateLocal } from "@/lib/date";
 import {
   getAuthorizationDetailServer,
   startAuthorizationRenewalServer,
@@ -119,8 +120,8 @@ function AuthorizationCard({
       </div>
 
       <p className="text-xs text-gray-400">
-        Validade: {new Date(auth.valid_from).toLocaleDateString("pt-BR")} →{" "}
-        {new Date(auth.valid_until).toLocaleDateString("pt-BR")}
+        Validade: {parseISODateLocal(auth.valid_from).toLocaleDateString("pt-BR")} →{" "}
+        {parseISODateLocal(auth.valid_until).toLocaleDateString("pt-BR")}
       </p>
 
       {(auth.status === "ativa" || auth.status === "vencendo" || auth.status === "vencida") && (

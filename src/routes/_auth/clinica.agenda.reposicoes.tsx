@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { authHeaders } from "@/lib/auth-headers";
+import { isoDateInTimeZone } from "@/lib/date";
 import {
   listClinicReplacementsServer,
   proposeReplacementSlotServer,
@@ -440,7 +441,7 @@ export default function ClinicReposicoesPage() {
                   >
                     <span className="font-medium text-gray-900 truncate">{r.patient_name}</span>
                     <span className="text-gray-500 truncate">{r.therapist_name || r.therapist_user_id.slice(0, 8)}</span>
-                    <span className="text-gray-500 text-xs">{formatDate(r.created_at.slice(0, 10))}</span>
+                    <span className="text-gray-500 text-xs">{formatDate(isoDateInTimeZone(r.created_at))}</span>
                     <span className="text-xs">
                       <span
                         className="px-2 py-0.5 rounded-full text-xs font-medium"
@@ -489,7 +490,7 @@ export default function ClinicReposicoesPage() {
                   >
                     <span className="truncate">{r.patient_name}</span>
                     <span className="truncate">{r.therapist_name || r.therapist_user_id.slice(0, 8)}</span>
-                    <span className="text-xs">{formatDate(r.created_at.slice(0, 10))}</span>
+                    <span className="text-xs">{formatDate(isoDateInTimeZone(r.created_at))}</span>
                     <span className="text-xs">{REPLACEMENT_EVENT_TYPE_LABELS[r.event_type]}</span>
                     <span>—</span>
                     <span

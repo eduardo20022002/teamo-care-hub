@@ -15,6 +15,7 @@ import {
 } from "@/services/agenda/observations.service";
 import { AGENDA_BRAND, ALERT_TONE } from "@/lib/agenda/tokens";
 import { getInitial } from "@/lib/formatters";
+import { parseISODateLocal } from "@/lib/date";
 import type { AgendaObservation, AgendaEventWithRelations } from "@/types/agenda";
 
 export const Route = createFileRoute("/_auth/profissionais_/$professionalId")({
@@ -372,7 +373,7 @@ function HistoricoTab({
             className="mb-1.5 text-[11.5px] font-bold uppercase tracking-[0.04em]"
             style={{ color: "#9CA3AF" }}
           >
-            {new Date(r.record_date).toLocaleDateString("pt-BR")}
+            {parseISODateLocal(r.record_date).toLocaleDateString("pt-BR")}
             {r.child?.name ? ` · ${r.child.name}` : ""}
           </div>
           <div

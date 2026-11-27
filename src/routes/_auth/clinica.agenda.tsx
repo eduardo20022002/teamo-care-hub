@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { authHeaders } from "@/lib/auth-headers";
+import { todayISODate, toLocalISODate } from "@/lib/date";
 import { useClinicPlan } from "@/services/subscription.service";
 import { useUpgrade } from "@/components/premium/PremiumGate";
 import {
@@ -59,8 +60,9 @@ function getMonday(date: Date): Date {
   return d;
 }
 
+// Datas de calendário local (getMonday/setDate): usar componentes locais, não UTC.
 function toISO(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return toLocalISODate(date);
 }
 
 function formatDate(dateStr: string): string {
@@ -156,7 +158,7 @@ export default function ClinicAgendaPage() {
     return `Semana de ${formatDate(toISO(weekStart))} a ${formatDate(toISO(end))}`;
   })();
 
-  const today = toISO(new Date());
+  const today = todayISODate();
 
   return (
     <div className="px-6 py-6 max-w-[1400px] mx-auto flex flex-col gap-4">
@@ -607,7 +609,7 @@ function AbsenceModal({
 }) {
   const [therapistId, setTherapistId] = useState("");
   const [therapistName, setTherapistName] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayISODate());
   const [absenceType, setAbsenceType] = useState<AbsenceType>("doenca");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);

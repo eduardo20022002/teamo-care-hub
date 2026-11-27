@@ -18,6 +18,7 @@ import {
 } from "@/lib/clinic-groups.functions";
 import type { ClinicGroupMember, GroupCandidate, CompatibilityAlert } from "@/types/clinic-groups";
 import { GROUP_STATUS_LABELS, GROUP_STATUS_COLORS, DAY_NAMES_SHORT } from "@/types/clinic-groups";
+import { parseISODateLocal } from "@/lib/date";
 
 export const Route = createFileRoute("/_auth/clinica/grupos/$groupId")({
   head: () => ({ meta: [{ title: "Detalhe do Grupo — Clínica TEAmo" }] }),
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/_auth/clinica/grupos/$groupId")({
 
 function ageText(birthdate: string): string {
   if (!birthdate) return "—";
-  const birth = new Date(birthdate);
+  const birth = parseISODateLocal(birthdate);
   const now = new Date();
   let age = now.getFullYear() - birth.getFullYear();
   const m = now.getMonth() - birth.getMonth();

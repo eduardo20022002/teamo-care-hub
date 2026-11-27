@@ -13,6 +13,7 @@ import { listGroupsServer } from "@/lib/clinic-groups.functions";
 import { listQueueEntriesServer } from "@/lib/queue.functions";
 import { listClinicSessionsServer } from "@/lib/clinic-agenda.functions";
 import { authHeaders } from "@/lib/auth-headers";
+import { todayISODate } from "@/lib/date";
 import { useServerFn } from "@tanstack/react-start";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { formatAge } from "@/lib/formatters";
@@ -190,7 +191,7 @@ function ClinicDashboard() {
     staleTime: 60_000,
   });
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayISODate();
   const queueQuery = useQuery({
     queryKey: ["dashboardQueue", clinicId],
     queryFn: async () => listQueue({ data: { clinicId }, headers: await authHeaders() }),

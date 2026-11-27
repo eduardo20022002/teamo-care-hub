@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { todayISODate } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -59,7 +60,7 @@ interface Props {
 
 type FieldErrors = Partial<Record<keyof AttendanceRecordInput, string>>;
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => todayISODate();
 
 export function AttendanceFormDialog({
   open,

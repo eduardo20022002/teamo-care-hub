@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { addDaysISO, todayISODate } from "@/lib/date";
 import type { Child } from "@/types/database";
 import type { SearchKind } from "@/services/search.service";
 
@@ -40,12 +41,11 @@ function toPeriodPreset(dateFrom: string, dateTo: string): PeriodPreset {
 
 function presetToDates(preset: PeriodPreset): { dateFrom: string; dateTo: string } {
   if (preset === "all") return { dateFrom: "", dateTo: "" };
-  const now = new Date();
+  const today = todayISODate();
   const days = preset === "7d" ? 7 : 30;
-  const from = new Date(now.getTime() - days * 86400000);
   return {
-    dateFrom: from.toISOString().split("T")[0],
-    dateTo: now.toISOString().split("T")[0],
+    dateFrom: addDaysISO(today, -days),
+    dateTo: today,
   };
 }
 

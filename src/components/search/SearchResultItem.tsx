@@ -1,6 +1,7 @@
 import { ChevronRight, ClipboardList, FileText, User } from "lucide-react";
 import type { SearchHit } from "@/services/search.service";
 import { formatDateBR } from "@/lib/formatters";
+import { isoDateInTimeZone } from "@/lib/date";
 
 const ICONS = {
   record: ClipboardList,
@@ -32,7 +33,7 @@ export function SearchResultItem({ hit, onClick }: Props) {
       </div>
       {hit.date && (
         <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-          {formatDateBR(hit.date.slice(0, 10))}
+          {formatDateBR(isoDateInTimeZone(hit.date))}
         </span>
       )}
       <ChevronRight

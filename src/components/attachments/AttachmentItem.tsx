@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { FileText, Film, Image as ImageIcon, Loader2, Music, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDateBR, formatFileSize } from "@/lib/formatters";
+import { isoDateInTimeZone } from "@/lib/date";
 import { getAttachmentSignedUrl } from "@/services/attachments.service";
 
 export interface AttachmentItemData {
@@ -85,7 +86,7 @@ export function AttachmentItem({ attachment, onDelete, deleting }: Props) {
           </p>
           <p className="truncate text-xs text-muted-foreground">
             {formatFileSize(attachment.size_bytes)} ·{" "}
-            {formatDateBR(attachment.created_at.slice(0, 10))}
+            {formatDateBR(isoDateInTimeZone(attachment.created_at))}
           </p>
         </button>
 

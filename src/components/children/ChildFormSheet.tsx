@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Loader2, X, Calendar, ArrowLeft } from "lucide-react";
 import { childSchema, type ChildInput, CARE_RELATIONS, CARE_RELATION_LABELS } from "@/lib/validation";
+import { todayISODate } from "@/lib/date";
 
 const BRAND_GRADIENT =
   "linear-gradient(135deg, #4F46E5 0%, #7C3AED 50%, #EC4899 100%)";
@@ -214,7 +215,7 @@ export function ChildFormSheet({ open, onOpenChange, onSubmit, submitting }: Pro
                   type="date"
                   value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
-                  max={new Date().toISOString().slice(0, 10)}
+                  max={todayISODate()}
                   disabled={submitting}
                   className={`h-12 w-full rounded-xl border bg-[#F6F7FB] px-3.5 pr-10 text-[15px] outline-none transition-all disabled:opacity-60 ${
                     step1Errors.birth_date

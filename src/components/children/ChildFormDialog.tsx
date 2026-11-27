@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { childSchema, type ChildInput } from "@/lib/validation";
+import { todayISODate } from "@/lib/date";
 
 interface Props {
   open: boolean;
@@ -77,7 +78,7 @@ export function ChildFormDialog({ open, onOpenChange, onSubmit, submitting }: Pr
               type="date"
               value={birthDate}
               onChange={(e) => setBirthDate(e.target.value)}
-              max={new Date().toISOString().slice(0, 10)}
+              max={todayISODate()}
             />
             {errors.birth_date && (
               <p className="text-xs text-destructive">{errors.birth_date}</p>

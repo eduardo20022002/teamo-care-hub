@@ -13,6 +13,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { CategoryBadge } from "@/components/attendance/CategoryBadge";
 import { formatDateBR, formatFileSize } from "@/lib/formatters";
+import { isoDateInTimeZone } from "@/lib/date";
 import { WatermarkOverlay } from "@/components/sharing/public/WatermarkOverlay";
 import {
   requestShareOtp,
@@ -348,7 +349,7 @@ function SharedDocItem({
             {doc.file_name}
           </span>
           <span className="block text-[11px] text-muted-foreground">
-            {formatFileSize(doc.size_bytes)} · {formatDateBR(doc.created_at.slice(0, 10))}
+            {formatFileSize(doc.size_bytes)} · {formatDateBR(isoDateInTimeZone(doc.created_at))}
           </span>
         </span>
         {opening && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
