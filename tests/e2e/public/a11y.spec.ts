@@ -12,7 +12,6 @@ import { expect, PUBLIC_ROUTES, test } from "../fixtures/public";
  *    basta remover o item daqui para virar regressão permanente.
  */
 const KNOWN: Record<string, Record<string, IssueId>> = {
-  "/": { "target-size": "P6" }, // redireciona para /login
   "/login": { "target-size": "P6" }, // olho da senha 16x16
   "/cadastro": { "color-contrast": "A11Y_CONTRASTE_CADASTRO", "target-size": "P6" },
 };

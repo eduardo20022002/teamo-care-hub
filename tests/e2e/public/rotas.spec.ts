@@ -1,4 +1,3 @@
-import { annotateIssue } from "../support/known-issues";
 import { expect, PUBLIC_ROUTES, test } from "../fixtures/public";
 
 /**
@@ -24,24 +23,13 @@ for (const route of PUBLIC_ROUTES) {
   });
 }
 
-test("raiz '/' leva a pessoa deslogada ao /login", async ({ page }) => {
+test("raiz '/' leva a pessoa deslogada à apresentação pública (/interesse)", async ({ page }) => {
+  // P10 resolvido pela M6 (fix/m6-navegacao): quem não tem sessão vê a landing.
   await page.goto("/");
-  await expect(page).toHaveURL(/\/login$/);
-});
-
-test("raiz '/' deveria mostrar uma página de apresentação (landing)", async ({
-  page,
-}, testInfo) => {
-  // Problema 10: hoje '/' só redireciona para /login (src/routes/index.tsx).
-  // Depende de decisão de produto; se a decisão for manter o redirecionamento, remover este teste.
-  test.fail(true, "P10: sem landing em '/' (decisão de produto pendente)");
-  annotateIssue(testInfo, "P10", "src/routes/index.tsx");
-  await page.goto("/");
-  const redirected = await page.waitForURL(/\/login$/, { timeout: 5_000 }).then(
-    () => true,
-    () => false,
-  );
-  expect(redirected, "'/' redirecionou para /login em vez de mostrar uma landing").toBe(false);
+  await expect(page).toHaveURL(/\/interesse$/);
+  await expect(
+    page.getByRole("heading", { name: /Cuidar de quem você ama/ }).first(),
+  ).toBeVisible();
 });
 
 test("rota inexistente responde 404 e não quebra", async ({ page }) => {
