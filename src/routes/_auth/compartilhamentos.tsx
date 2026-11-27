@@ -562,11 +562,11 @@ function SharesPage() {
 
   return (
     <AppShell>
-      {/* Back link */}
+      {/* Back link — área de toque invisível de 44px (after:) sem mudar o visual */}
       <div className="mb-5">
         <Link
           to="/dashboard"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="relative inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground after:absolute after:-inset-x-2 after:-inset-y-3"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
           Voltar ao início
