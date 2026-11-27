@@ -6,6 +6,8 @@
 import { addDaysISO } from "@/lib/date";
 import {
   DIAS_SEMANA,
+  ESPECIALIDADE_ROTULO,
+  type Especialidade,
   DIAS_SEMANA_PLURAL,
   STATUS_CANCELADOS,
   type LocalSessao,
@@ -22,6 +24,8 @@ export type SessaoExistente = {
   patient_id?: string | null;
   patient_name: string;
   status: StatusSessao | string;
+  /** Especialidade da sessão existente (coluna nova da parte A), para o texto de conflito da criança. */
+  especialidade?: string | null;
 };
 
 export type Sala = { id: string; name: string; active?: boolean };
@@ -85,13 +89,16 @@ export const SEMANAS_MIN = 1;
 export const SEMANAS_MAX = 26;
 
 /** Datas das sessões do pedido, no fuso de São Paulo (datas civis). */
-export function gerarDatas(p: Pick<PedidoAgendamento, "diaDaSemana" | "aPartirDe" | "repetir" | "semanas" | "ateData">): string[] {
+export function gerarDatas(
+  p: Pick<PedidoAgendamento, "diaDaSemana" | "aPartirDe" | "repetir" | "semanas" | "ateData">,
+): string[] {
   const atraso = (p.diaDaSemana - diaDaSemanaISO(p.aPartirDe) + 7) % 7;
   const primeira = addDaysISO(p.aPartirDe, atraso);
   if (p.repetir === "uma") return [primeira];
   const datas: string[] = [];
   if (p.ateData) {
-    for (let d = primeira; d <= p.ateData && datas.length < SEMANAS_MAX; d = addDaysISO(d, 7)) datas.push(d);
+    for (let d = primeira; d <= p.ateData && datas.length < SEMANAS_MAX; d = addDaysISO(d, 7))
+      datas.push(d);
     return datas;
   }
   const n = Math.min(SEMANAS_MAX, Math.max(SEMANAS_MIN, Math.floor(p.semanas || 0)));
@@ -113,19 +120,19 @@ function ativa(s: SessaoExistente): boolean {
   return !STATUS_CANCELADOS.includes(s.status as StatusSessao);
 }
 
-function mesmaCrianca(p: Pick<PedidoAgendamento, "patientId" | "patientName">, s: SessaoExistente): boolean {
+function mesmaCrianca(
+  p: Pick<PedidoAgendamento, "patientId" | "patientName">,
+  s: SessaoExistente,
+): boolean {
   if (p.patientId && s.patient_id) return p.patientId === s.patient_id;
   // Sessões antigas não têm patient_id: compara pelo nome, sem acento e sem maiúscula.
-  return normalizar(p.patientName) !== "" && normalizar(p.patientName) === normalizar(s.patient_name);
+  return (
+    normalizar(p.patientName) !== "" && normalizar(p.patientName) === normalizar(s.patient_name)
+  );
 }
 
 export function normalizar(texto: string): string {
-  return texto
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
+  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 export function encontrarConflitos(
@@ -139,8 +146,10 @@ export function encontrarConflitos(
     for (const s of existentes) {
       if (s.session_date !== data || !ativa(s)) continue;
       if (!sobrepoe(inicio, p.duracao, paraMinutos(s.start_time), s.duration_minutes)) continue;
-      if (s.therapist_user_id === p.therapistId) conflitos.push({ data, tipo: "profissional", sessaoId: s.id });
-      if (p.local === "clinica" && p.roomId && s.room_id === p.roomId) conflitos.push({ data, tipo: "sala", sessaoId: s.id });
+      if (s.therapist_user_id === p.therapistId)
+        conflitos.push({ data, tipo: "profissional", sessaoId: s.id });
+      if (p.local === "clinica" && p.roomId && s.room_id === p.roomId)
+        conflitos.push({ data, tipo: "sala", sessaoId: s.id });
       if (mesmaCrianca(p, s)) conflitos.push({ data, tipo: "crianca", sessaoId: s.id });
     }
   }
@@ -161,9 +170,12 @@ export function proximoHorarioLivre(
   existentes: SessaoExistente[],
   fimDoDia = "20:00",
 ): string | null {
-  const ocupadas = existentes.filter((s) => s.session_date === data && ativa(s) && s.therapist_user_id === therapistId);
+  const ocupadas = existentes.filter(
+    (s) => s.session_date === data && ativa(s) && s.therapist_user_id === therapistId,
+  );
   for (let t = paraMinutos(aPartirDe) + 30; t + duracao <= paraMinutos(fimDoDia); t += 30) {
-    if (!ocupadas.some((s) => sobrepoe(t, duracao, paraMinutos(s.start_time), s.duration_minutes))) return deMinutos(t);
+    if (!ocupadas.some((s) => sobrepoe(t, duracao, paraMinutos(s.start_time), s.duration_minutes)))
+      return deMinutos(t);
   }
   return null;
 }
@@ -222,7 +234,9 @@ export function mensagensDeConflito(
     msgs.push({
       texto:
         `${p.therapistName} já tem sessão na ${quando}.` +
-        (livre ? ` Próximo horário livre de ${p.therapistName} na ${dia}: ${horaCurta(livre)}.` : ""),
+        (livre
+          ? ` Próximo horário livre de ${p.therapistName} na ${dia}: ${horaCurta(livre)}.`
+          : ""),
       sugestaoHorario: livre ?? undefined,
     });
   }
@@ -231,12 +245,20 @@ export function mensagensDeConflito(
     msgs.push({
       texto:
         `A ${p.roomName ?? "sala"} está ocupada na ${quando}.` +
-        (livres.length ? ` Livres nesse horário: ${livres.map((s) => s.name).join(", ")}.` : " Nenhuma outra sala livre nesse horário."),
+        (livres.length
+          ? ` Livres nesse horário: ${livres.map((s) => s.name).join(", ")}.`
+          : " Nenhuma outra sala livre nesse horário."),
     });
   }
-  if (dodia.some((c) => c.tipo === "crianca")) {
+  const daCrianca = dodia.find((c) => c.tipo === "crianca");
+  if (daCrianca) {
+    // Mesma criança: pode citar a especialidade da outra sessão (doc 52: "já tem TO às 9h").
+    const outra = existentes.find((s) => s.id === daCrianca.sessaoId);
+    const esp = outra?.especialidade
+      ? (ESPECIALIDADE_ROTULO[outra.especialidade as Especialidade] ?? null)
+      : null;
     msgs.push({
-      texto: `${p.patientName} já tem sessão às ${horaCurta(p.horario)} na ${diaEData(primeira)}. Escolha outro horário.`,
+      texto: `${p.patientName} já tem ${esp ?? "sessão"} às ${horaCurta(outra?.start_time ?? p.horario)} na ${diaEData(primeira)}. Escolha outro horário.`,
     });
   }
   return msgs;
@@ -286,7 +308,13 @@ export type AutorizacaoResumo = {
 export type ResultadoCobertura =
   | { tipo: "nao_se_aplica" }
   | { tipo: "coberta"; autorizacao: AutorizacaoResumo }
-  | { tipo: "parcial"; autorizacao: AutorizacaoResumo; cobertas: string[]; descobertas: string[]; depoisDoVencimento: number }
+  | {
+      tipo: "parcial";
+      autorizacao: AutorizacaoResumo;
+      cobertas: string[];
+      descobertas: string[];
+      depoisDoVencimento: number;
+    }
   | { tipo: "sem_autorizacao"; descobertas: string[] };
 
 /**
@@ -298,7 +326,8 @@ export function avaliarCobertura(
   datas: string[],
   autorizacao: AutorizacaoResumo | null,
 ): ResultadoCobertura {
-  const usaPlano = formaPagamento === "convenio" || formaPagamento === "liminar" || formaPagamento === "misto";
+  const usaPlano =
+    formaPagamento === "convenio" || formaPagamento === "liminar" || formaPagamento === "misto";
   if (!usaPlano || datas.length === 0) return { tipo: "nao_se_aplica" };
   if (!autorizacao) return { tipo: "sem_autorizacao", descobertas: [...datas] };
   const dentroDaValidade = datas.filter((d) => d <= autorizacao.validaAte);
@@ -316,7 +345,11 @@ export function avaliarCobertura(
 
 export type SaidaSemCobertura = "aguardando" | "so_cobertas" | "particular";
 
-export function textoSemCobertura(r: ResultadoCobertura, total: number, especialidade?: string): {
+export function textoSemCobertura(
+  r: ResultadoCobertura,
+  total: number,
+  especialidade?: string,
+): {
   titulo: string;
   texto: string;
   permiteSoCobertas: boolean;
@@ -347,15 +380,23 @@ export function planoDeCriacao(
   pular: string[],
   cobertura: ResultadoCobertura,
   saida: SaidaSemCobertura,
-): { data: string; cobertura: "coberta" | "pendente_autorizacao" | "particular" | "nao_verificada" }[] {
+): {
+  data: string;
+  cobertura: "coberta" | "pendente_autorizacao" | "particular" | "nao_verificada";
+}[] {
   const livres = datas.filter((d) => !pular.includes(d));
-  if (cobertura.tipo === "nao_se_aplica") return livres.map((data) => ({ data, cobertura: "nao_verificada" }));
+  if (cobertura.tipo === "nao_se_aplica")
+    return livres.map((data) => ({ data, cobertura: "nao_verificada" }));
   if (cobertura.tipo === "coberta") return livres.map((data) => ({ data, cobertura: "coberta" }));
   const descobertas = new Set(cobertura.descobertas);
   return livres
     .filter((d) => !(saida === "so_cobertas" && descobertas.has(d)))
     .map((data) => ({
       data,
-      cobertura: !descobertas.has(data) ? "coberta" : saida === "particular" ? "particular" : "pendente_autorizacao",
+      cobertura: !descobertas.has(data)
+        ? "coberta"
+        : saida === "particular"
+          ? "particular"
+          : "pendente_autorizacao",
     }));
 }

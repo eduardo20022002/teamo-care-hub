@@ -1,432 +1,467 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  useChildMatches,
+  useNavigate,
+} from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, ChevronRight, Plus, X, CheckCircle, AlertCircle, XCircle, UserMinus, Users2, Clock, MapPin } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, UserMinus, X } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/useAuth";
+import { z } from "zod";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { authHeaders } from "@/lib/auth-headers";
-import { todayISODate, toLocalISODate } from "@/lib/date";
+import { addDaysISO } from "@/lib/date";
 import { useClinicPlan } from "@/services/subscription.service";
 import { useUpgrade } from "@/components/premium/PremiumGate";
 import {
-  listClinicSessionsServer,
-  updateSessionStatusServer,
   registerTherapistAbsenceServer,
+  updateSessionStatusServer,
 } from "@/lib/clinic-agenda.functions";
-import { listGroupsServer } from "@/lib/clinic-groups.functions";
-import { getMyClinicServer } from "@/lib/clinic.functions";
-import type { ClinicSession, SessionStatus, AbsenceType } from "@/types/clinic-agenda";
-import { ABSENCE_REASONS, LABELS, type AbsenceReason } from "@/types/fatia1";
+import type { AbsenceType } from "@/types/clinic-agenda";
+import { ABSENCE_TYPE_LABELS } from "@/types/clinic-agenda";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
-  SESSION_TYPE_LABELS,
-  SESSION_STATUS_LABELS,
-  DAY_NAMES,
-  DAY_NAMES_FULL,
-  ABSENCE_TYPE_LABELS,
-} from "@/types/clinic-agenda";
-import type { ClinicGroup } from "@/types/clinic-groups";
-import { GROUP_STATUS_COLORS, DAY_NAMES_SHORT } from "@/types/clinic-groups";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { useClinicaAtual } from "@/components/clinica/fatia1/useClinicaAtual";
+import {
+  useMembros,
+  useSalas,
+  useSessoesIntervalo,
+  type Membro,
+  type SessaoClinica,
+} from "@/components/clinica/fatia1/dadosDaClinica";
+import {
+  EtiquetaSessao,
+  etiquetasDaSessao,
+  localDaSessao,
+} from "@/components/clinica/fatia1/LinhaSessao";
+import { PresencaAcoes, useAlterarStatus } from "@/components/clinica/fatia1/PresencaAcoes";
+import { ErroDeCarga } from "@/components/clinica/fatia1/SemPermissao";
+import { NovoAgendamento } from "@/components/clinica/fatia1/NovoAgendamento";
+import { agoraHHMM, hojeISO } from "@/components/clinica/fatia1/hoje";
+import { mostraBotoesDePresenca } from "@/components/clinica/fatia1/presenca";
+import { pode } from "@/components/clinica/fatia1/papeis";
+import { dataCurta, diaDaSemanaISO, diaEData } from "@/components/clinica/fatia1/agendamento";
+import {
+  DIAS_SEMANA_TITULO,
+  ESPECIALIDADE_ROTULO,
+  STATUS_CLINICA,
+  TIPO_SESSAO_ROTULO,
+  type Especialidade,
+  type StatusSessao,
+  type TipoSessao,
+} from "@/components/clinica/fatia1/glossario";
+import {
+  colunasDaAgenda,
+  diasDaSemana,
+  faixaDeHorario,
+  FILTRO_ROTULO,
+  FILTROS_AGENDA,
+  filtrarSessoesDaAgenda,
+  segundaDaSemana,
+  type FiltroAgenda,
+} from "@/components/clinica/fatia1/agendaVisao";
+import { PAPEIS_QUE_ATENDEM } from "@/components/clinica/fatia1/novoAgendamentoRegras";
+
+const buscaDaAgenda = z.object({
+  filtro: z.enum(FILTROS_AGENDA).optional().catch(undefined),
+  /** Abre "Novo agendamento" já com a criança escolhida (vem do cadastro ou da ficha, T3/T4). */
+  paciente: z.string().uuid().optional().catch(undefined),
+});
 
 export const Route = createFileRoute("/_auth/clinica/agenda")({
   head: () => ({ meta: [{ title: "Agenda — Clínica TEAmo" }] }),
-  component: ClinicAgendaPage,
+  validateSearch: (s: Record<string, unknown>) => buscaDaAgenda.parse(s),
+  component: ClinicAgendaRoute,
 });
 
-type ViewMode = "profissional" | "sala" | "grupo";
+type VerPor = "profissional" | "sala";
 
-const SESSION_TYPE_COLORS: Record<string, { bg: string; border: string; text: string }> = {
-  terapeutica:     { bg: "#EEF2FF", border: "#4F46E5", text: "#3730A3" },
-  avaliacao:       { bg: "#EDE9FE", border: "#7C3AED", text: "#5B21B6" },
-  devolutiva:      { bg: "#FEF3C7", border: "#D97706", text: "#92400E" },
-  reposicao:       { bg: "#EEF2FF", border: "#4F46E5", text: "#3730A3" },
-  orientacao_pais: { bg: "#DCFCE7", border: "#16A34A", text: "#14532D" },
-};
+const BORDA_CAMPO = "#8A9199";
+const BOTAO_CONTORNO =
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-white px-4 text-base font-medium text-gray-900 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2";
 
-const STATUS_ICONS: Record<SessionStatus, React.ReactNode> = {
-  agendada:              <CheckCircle size={12} className="text-indigo-500" />,
-  realizada:             <CheckCircle size={12} className="text-green-500" />,
-  falta_justificada:     <AlertCircle size={12} className="text-yellow-500" />,
-  falta_nao_justificada: <AlertCircle size={12} className="text-red-400" />,
-  cancelada_clinica:     <XCircle size={12} className="text-gray-400" />,
-};
-
-function getMonday(date: Date): Date {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  d.setDate(d.getDate() + diff);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-// Datas de calendário local (getMonday/setDate): usar componentes locais, não UTC.
-function toISO(date: Date): string {
-  return toLocalISODate(date);
-}
-
-function formatDate(dateStr: string): string {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
-}
-
-function addDays(date: Date, n: number): Date {
-  const d = new Date(date);
-  d.setDate(d.getDate() + n);
-  return d;
+/** /clinica/agenda/reposicoes é rota filha: quando ativa, mostra só ela. */
+function ClinicAgendaRoute() {
+  const filhas = useChildMatches();
+  if (filhas.length > 0) return <Outlet />;
+  return <ClinicAgendaPage />;
 }
 
 export default function ClinicAgendaPage() {
-  const { user } = useAuth();
+  const { clinicId, papel, userId, carregando: carregandoClinica } = useClinicaAtual();
+  const { filtro, paciente } = Route.useSearch();
+  const navigate = useNavigate({ from: "/clinica/agenda" });
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const { openUpgrade } = useUpgrade();
   const isMobile = useIsMobile();
-
-  const [viewMode, setViewMode] = useState<ViewMode>("profissional");
-  const [weekStart, setWeekStart] = useState<Date>(getMonday(new Date()));
-  const [selectedSession, setSelectedSession] = useState<ClinicSession | null>(null);
-  const [absenceModalOpen, setAbsenceModalOpen] = useState(false);
-
-  const getClinic  = useServerFn(getMyClinicServer);
-  const listSessions = useServerFn(listClinicSessionsServer);
-  const updateStatus = useServerFn(updateSessionStatusServer);
-  const registerAbsence = useServerFn(registerTherapistAbsenceServer);
-  const listGroups = useServerFn(listGroupsServer);
-
-  const clinicQuery = useQuery({
-    queryKey: ["myClinic"],
-    queryFn: async () => getClinic({ headers: await authHeaders() }),
-    enabled: !!user,
-    staleTime: 30_000,
-  });
-
-  const clinicId = clinicQuery.data?.clinic?.id ?? "";
   const { isClinicPremium } = useClinicPlan(clinicId || undefined);
 
-  const sessionsQuery = useQuery({
-    queryKey: ["clinicSessions", clinicId, toISO(weekStart)],
-    queryFn: async () =>
-      listSessions({
-        data: { clinicId, weekStart: toISO(weekStart) },
-        headers: await authHeaders(),
-      }),
-    enabled: !!clinicId,
-    staleTime: 30_000,
+  const hoje = hojeISO();
+  const agora = agoraHHMM();
+  const [segunda, setSegunda] = useState(() => segundaDaSemana(hoje));
+  const [verPor, setVerPor] = useState<VerPor>("profissional");
+  const [diaEscolhido, setDiaEscolhido] = useState<string | null>(null);
+  const [sessaoAberta, setSessaoAberta] = useState<SessaoClinica | null>(null);
+  const [ausenciaAberta, setAusenciaAberta] = useState(false);
+  const [novoAberto, setNovoAberto] = useState(() => !!paciente);
+
+  const veTudo = pode.verAgendaToda(papel);
+  const podeAgendar = pode.agendar(papel);
+
+  // Terapeuta e AT veem só a própria agenda (T7): o filtro vai para o servidor.
+  const sessoesQ = useSessoesIntervalo(clinicId, segunda, 7, {
+    therapistId: veTudo ? null : userId,
+    habilitado: !!papel && (veTudo || !!userId),
   });
+  const membrosQ = useMembros(clinicId);
+  const salasQ = useSalas(clinicId);
 
-  const groupsQuery = useQuery({
-    queryKey: ["clinicGroupsAgenda", clinicId],
-    queryFn: async () => listGroups({ data: { clinicId, status: "ativo" }, headers: await authHeaders() }),
-    enabled: !!clinicId && viewMode === "grupo",
-    staleTime: 30_000,
-  });
+  const nomeDoProfissional = (id: string): string | null =>
+    membrosQ.data?.find((m) => m.userId === id)?.nome ?? null;
+  const nomeDaSala = (id: string | null): string | null =>
+    id ? (salasQ.data?.find((s) => s.id === id)?.name ?? null) : null;
 
-  const sessions: ClinicSession[] = sessionsQuery.data?.ok ? sessionsQuery.data.sessions : [];
-  const groups: ClinicGroup[] = groupsQuery.data?.ok ? groupsQuery.data.groups : [];
+  const todas = useMemo(() => sessoesQ.data ?? [], [sessoesQ.data]);
+  const visiveis = useMemo(
+    () =>
+      filtrarSessoesDaAgenda(
+        veTudo ? todas : todas.filter((s) => s.therapist_user_id === userId),
+        filtro,
+        hoje,
+        agora,
+      ),
+    [todas, filtro, hoje, agora, veTudo, userId],
+  );
+  const temDomingo = visiveis.some((s) => diaDaSemanaISO(s.session_date) === 0);
+  const dias = diasDaSemana(segunda, temDomingo);
+  const porDia = useMemo(() => {
+    const m = new Map<string, SessaoClinica[]>();
+    for (const d of dias) m.set(d, []);
+    for (const s of visiveis) m.get(s.session_date)?.push(s);
+    for (const lista of m.values()) lista.sort((a, b) => a.start_time.localeCompare(b.start_time));
+    return m;
+  }, [visiveis, dias]);
 
-  const weekDays = useMemo(
-    () => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)),
-    [weekStart],
+  const diaAtivo =
+    diaEscolhido && dias.includes(diaEscolhido)
+      ? diaEscolhido
+      : dias.includes(hoje)
+        ? hoje
+        : dias[0];
+
+  useEffect(() => {
+    // Ao mudar de semana, volta para o dia padrão (hoje ou segunda).
+    setDiaEscolhido(null);
+  }, [segunda]);
+
+  // Mantém o painel com os dados mais novos depois de marcar presença.
+  useEffect(() => {
+    if (!sessaoAberta) return;
+    const nova = todas.find((s) => s.id === sessaoAberta.id);
+    if (nova && nova !== sessaoAberta) setSessaoAberta(nova);
+  }, [todas, sessaoAberta]);
+
+  const fimDaSemana = dias[dias.length - 1];
+  const rotuloSemana = `Semana de ${dataCurta(segunda)} a ${dataCurta(fimDaSemana)}`;
+
+  const tirarFiltro = () => void navigate({ search: {} });
+  const usarFiltro = (f: FiltroAgenda | undefined) =>
+    void navigate({ search: f ? { filtro: f } : {} });
+
+  const profissionaisDaClinica = (membrosQ.data ?? []).filter((m) =>
+    (PAPEIS_QUE_ATENDEM as readonly string[]).includes(m.papel),
   );
 
-  const sessionsByDay = useMemo(() => {
-    const map = new Map<string, ClinicSession[]>();
-    for (const d of weekDays) {
-      map.set(toISO(d), []);
-    }
-    for (const s of sessions) {
-      const arr = map.get(s.session_date);
-      if (arr) arr.push(s);
-    }
-    return map;
-  }, [sessions, weekDays]);
+  const bloco = (s: SessaoClinica, compacto = false) => (
+    <BlocoSessao
+      key={s.id}
+      sessao={s}
+      hoje={hoje}
+      profissional={nomeDoProfissional(s.therapist_user_id)}
+      local={localDaSessao(s, nomeDaSala)}
+      compacto={compacto}
+      onAbrir={() => setSessaoAberta(s)}
+    />
+  );
 
-  const statusMutation = useMutation({
-    mutationFn: async ({ sessionId, status, notes, extra }: { sessionId: string; status: SessionStatus; notes?: string; extra?: StatusExtra }) =>
-      updateStatus({ data: { sessionId, status, notes, ...extra }, headers: await authHeaders() }),
-    onSuccess: (res) => {
-      if (!res.ok) { toast.error(res.error || "Erro ao atualizar status."); return; }
-      toast.success("Status atualizado.");
-      void queryClient.invalidateQueries({ queryKey: ["clinicSessions"] });
-      setSelectedSession(null);
-    },
-  });
-
-  const weekLabel = (() => {
-    const end = addDays(weekStart, 5);
-    return `Semana de ${formatDate(toISO(weekStart))} a ${formatDate(toISO(end))}`;
-  })();
-
-  const today = todayISODate();
+  const carregando = carregandoClinica || sessoesQ.isLoading;
 
   return (
-    <div className="px-6 py-6 max-w-[1400px] mx-auto flex flex-col gap-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 px-4 py-6 sm:px-6">
+      {/* Cabeçalho */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Agenda</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Grade semanal de sessões</p>
+          <h1 className="text-2xl font-bold text-gray-900">Agenda</h1>
+          {!veTudo && papel && (
+            <p className="text-base text-gray-700">Mostrando só as suas sessões.</p>
+          )}
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => isClinicPremium ? setAbsenceModalOpen(true) : openUpgrade("clinica-sessoes")}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
-            style={{ border: "0.5px solid #E5E7EB" }}
-          >
-            <UserMinus size={15} />
-            Registrar ausência
-          </button>
-          <Link
-            to="/clinica/agenda/reposicoes"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 transition-colors"
-            style={{ border: "0.5px solid #E5E7EB" }}
-          >
-            Reposições
-          </Link>
-          <button
-            type="button"
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 transition-colors"
-          >
-            <Plus size={15} />
-            Novo agendamento
-          </button>
-        </div>
+        {podeAgendar && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                isClinicPremium ? setAusenciaAberta(true) : openUpgrade("clinica-sessoes")
+              }
+              className={BOTAO_CONTORNO}
+              style={{ border: `1px solid ${BORDA_CAMPO}` }}
+            >
+              <UserMinus size={18} aria-hidden="true" />
+              Registrar ausência
+            </button>
+            <Link
+              to="/clinica/agenda/reposicoes"
+              className={BOTAO_CONTORNO}
+              style={{ border: `1px solid ${BORDA_CAMPO}` }}
+            >
+              Reposições
+            </Link>
+            <button
+              type="button"
+              onClick={() => setNovoAberto(true)}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-base font-semibold text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
+            >
+              <Plus size={18} aria-hidden="true" />
+              Novo agendamento
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Controls row */}
-      <div className="bg-white rounded-xl px-4 py-3 flex items-center gap-4" style={{ border: "0.5px solid #E5E7EB" }}>
-        {/* Week navigation */}
+      {/* Controles */}
+      <div
+        className="flex flex-col gap-3 rounded-xl bg-white px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:px-4"
+        style={{ border: "0.5px solid #E5E7EB" }}
+      >
         <div className="flex items-center gap-2">
           <button
             aria-label="Semana anterior"
+            title="Semana anterior"
             type="button"
-            onClick={() => setWeekStart((w) => addDays(w, -7))}
-            className="relative tap-area p-1.5 rounded hover:bg-gray-100 transition-colors"
+            onClick={() => setSegunda((w) => addDaysISO(w, -7))}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
           >
-            <ChevronLeft size={16} />
+            <ChevronLeft size={20} aria-hidden="true" />
           </button>
-          <span className="text-sm font-medium text-gray-700 whitespace-nowrap">{weekLabel}</span>
+          <span
+            className="min-w-0 flex-1 text-center text-base font-medium text-gray-900 sm:flex-none"
+            aria-live="polite"
+          >
+            {rotuloSemana}
+          </span>
           <button
             aria-label="Próxima semana"
+            title="Próxima semana"
             type="button"
-            onClick={() => setWeekStart((w) => addDays(w, 7))}
-            className="relative tap-area p-1.5 rounded hover:bg-gray-100 transition-colors"
+            onClick={() => setSegunda((w) => addDaysISO(w, 7))}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
           >
-            <ChevronRight size={16} />
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSegunda(segundaDaSemana(hoje));
+              setDiaEscolhido(hoje);
+            }}
+            className={BOTAO_CONTORNO}
+            style={{ border: `1px solid ${BORDA_CAMPO}` }}
+          >
+            Hoje
           </button>
         </div>
 
-        <div className="h-4 w-px bg-gray-200" />
+        {veTudo && !isMobile && (
+          <div className="flex items-center gap-2" role="group" aria-labelledby="ver-por-rotulo">
+            <span id="ver-por-rotulo" className="text-base font-medium text-gray-900">
+              Ver por:
+            </span>
+            {(["profissional", "sala"] as VerPor[]).map((modo) => (
+              <button
+                key={modo}
+                type="button"
+                aria-pressed={verPor === modo}
+                onClick={() => setVerPor(modo)}
+                className={[
+                  "inline-flex min-h-11 items-center rounded-lg px-4 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
+                  verPor === modo
+                    ? "bg-indigo-600 text-white"
+                    : "bg-white text-gray-900 hover:bg-gray-50",
+                ].join(" ")}
+                style={verPor === modo ? undefined : { border: `1px solid ${BORDA_CAMPO}` }}
+              >
+                {modo === "profissional" ? "Profissional" : "Sala"}
+              </button>
+            ))}
+          </div>
+        )}
 
-        {/* View mode toggle */}
-        <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-lg">
-          {(["profissional", "sala", "grupo"] as ViewMode[]).map((mode) => (
+        {veTudo && (
+          <button
+            type="button"
+            aria-pressed={filtro === "aguardando_plano"}
+            onClick={() =>
+              usarFiltro(filtro === "aguardando_plano" ? undefined : "aguardando_plano")
+            }
+            className={[
+              "inline-flex min-h-11 items-center rounded-lg px-4 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
+              filtro === "aguardando_plano"
+                ? "bg-amber-50 text-[#B45309]"
+                : "bg-white text-gray-900 hover:bg-gray-50",
+            ].join(" ")}
+            style={{
+              border: `1px solid ${filtro === "aguardando_plano" ? "#B45309" : BORDA_CAMPO}`,
+            }}
+          >
+            Só aguardando liberação do plano
+          </button>
+        )}
+      </div>
+
+      {filtro && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-indigo-50 pl-4 pr-1 text-base font-medium text-indigo-800"
+            style={{ border: "1px solid #C7D2FE" }}
+          >
+            Filtro: {FILTRO_ROTULO[filtro]}
             <button
-              key={mode}
               type="button"
-              onClick={() => setViewMode(mode)}
-              className={[
-                "px-3 py-1 text-xs font-medium rounded-md transition-colors",
-                viewMode === mode
-                  ? "bg-white text-gray-900 shadow-sm"
-                  : "text-gray-500 hover:text-gray-700",
-              ].join(" ")}
+              onClick={tirarFiltro}
+              aria-label={`Tirar o filtro ${FILTRO_ROTULO[filtro]}`}
+              title={`Tirar o filtro ${FILTRO_ROTULO[filtro]}`}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
             >
-              {mode === "profissional" ? "Por profissional" : mode === "sala" ? "Por sala" : "Por grupo"}
+              <X size={18} aria-hidden="true" />
             </button>
+          </span>
+        </div>
+      )}
+
+      {/* Conteúdo */}
+      {sessoesQ.isError ? (
+        <ErroDeCarga oque="a agenda" onTentar={() => void sessoesQ.refetch()} />
+      ) : carregando ? (
+        <div aria-busy="true" className="flex flex-col gap-2">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-20 w-full rounded-lg" />
           ))}
         </div>
-      </div>
-
-      {/* Grid — Por grupo */}
-      {viewMode === "grupo" && (
-        <div className="flex flex-col gap-4">
-          {groupsQuery.isLoading ? (
-            <div className="text-center py-12 text-sm text-gray-400">Carregando grupos...</div>
-          ) : groups.length === 0 ? (
-            <div
-              className="bg-white rounded-xl p-10 flex flex-col items-center gap-3 text-center"
-              style={{ border: "0.5px solid #E5E7EB" }}
+      ) : visiveis.length === 0 ? (
+        <div
+          className="flex flex-col items-center gap-3 rounded-xl bg-white px-6 py-10 text-center"
+          style={{ border: "0.5px solid #E5E7EB" }}
+        >
+          <p className="text-base text-gray-900">
+            {filtro
+              ? "Nenhuma sessão com este filtro nesta semana."
+              : "Nenhuma sessão nesta semana."}
+          </p>
+          {filtro ? (
+            <button
+              type="button"
+              onClick={tirarFiltro}
+              className={BOTAO_CONTORNO}
+              style={{ border: `1px solid ${BORDA_CAMPO}` }}
             >
-              <Users2 size={24} className="text-gray-300" />
-              <p className="text-sm text-gray-500">Nenhum grupo ativo encontrado.</p>
-              <Link to="/clinica/grupos" className="text-indigo-600 text-sm font-medium hover:underline">
-                Gerenciar grupos →
-              </Link>
-            </div>
+              Tirar o filtro
+            </button>
           ) : (
-            groups.map((group) => {
-              const statusColor = GROUP_STATUS_COLORS[group.status];
-              const scheduleText = `${DAY_NAMES_SHORT[group.day_of_week]} · ${group.start_time.slice(0, 5)}h`;
-              const activeCount = group.member_count ?? 0;
-              const memberColors = ["bg-indigo-100 text-indigo-700","bg-pink-100 text-pink-700","bg-green-100 text-green-700","bg-amber-100 text-amber-700"];
-              return (
-                <div key={group.id} className="bg-white rounded-xl p-5" style={{ border: "0.5px solid #E5E7EB" }}>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-3">
-                      <h3 className="text-sm font-semibold text-gray-900">{group.name}</h3>
-                      <span
-                        className="text-xs font-medium px-2 py-0.5 rounded-full"
-                        style={{ background: statusColor.bg, color: statusColor.color, border: `1px solid ${statusColor.border}` }}
-                      >
-                        {activeCount}/{group.capacity_max}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3 text-xs text-gray-400">
-                      <span className="flex items-center gap-1"><Clock size={11} /> {scheduleText}</span>
-                      <span className="flex items-center gap-1"><MapPin size={11} /> {group.room_name}</span>
-                      <Link
-                        to="/clinica/grupos/$groupId"
-                        params={{ groupId: group.id }}
-                        className="text-indigo-600 hover:underline"
-                      >
-                        Ver grupo →
-                      </Link>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-400">{group.therapist_name}</span>
-                    <div className="flex -space-x-1.5 ml-2">
-                      {Array.from({ length: activeCount }).map((_, i) => (
-                        <div
-                          key={i}
-                          className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-semibold ${memberColors[i % memberColors.length]} ring-2 ring-white`}
-                        >
-                          {String.fromCharCode(65 + i)}
-                        </div>
-                      ))}
-                    </div>
-                    {activeCount === 0 && (
-                      <span className="text-xs text-gray-400 italic">Sem membros ativos</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })
+            podeAgendar && (
+              <button
+                type="button"
+                onClick={() => setNovoAberto(true)}
+                className="inline-flex min-h-11 items-center rounded-lg bg-indigo-600 px-4 text-base font-semibold text-white hover:bg-indigo-700"
+              >
+                Novo agendamento
+              </button>
+            )
           )}
         </div>
-      )}
-
-      {/* Grid — Por profissional / sala */}
-      {viewMode !== "grupo" && (
+      ) : isMobile || !veTudo ? (
         isMobile ? (
-          <AgendaMobileList
-            weekDays={weekDays}
-            sessionsByDay={sessionsByDay}
-            isLoading={sessionsQuery.isLoading}
-            today={today}
-            onSelect={setSelectedSession}
+          <ListaPorDia
+            dias={dias}
+            diaAtivo={diaAtivo}
+            hoje={hoje}
+            porDia={porDia}
+            onDia={setDiaEscolhido}
+            bloco={bloco}
           />
         ) : (
-      <div className="bg-white rounded-xl overflow-hidden" style={{ border: "0.5px solid #E5E7EB" }}>
-        {/* Day headers */}
-        <div className="grid grid-cols-6 border-b border-gray-100">
-          {weekDays.map((d, i) => {
-            const iso = toISO(d);
-            const isToday = iso === today;
-            return (
-              <div key={iso} className={["px-3 py-2 text-center", i > 0 ? "border-l border-gray-100" : ""].join(" ")}>
-                <div className={["text-xs font-medium", isToday ? "text-indigo-600" : "text-gray-500"].join(" ")}>
-                  {DAY_NAMES[d.getDay()]}
-                </div>
-                <div
-                  className={[
-                    "text-lg font-bold mt-0.5 w-8 h-8 rounded-full flex items-center justify-center mx-auto",
-                    isToday ? "bg-indigo-600 text-white" : "text-gray-900",
-                  ].join(" ")}
-                >
-                  {d.getDate()}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Sessions area */}
-        <div className="grid grid-cols-6 min-h-[400px]">
-          {weekDays.map((d, i) => {
-            const iso = toISO(d);
-            const daySessions = sessionsByDay.get(iso) ?? [];
-            return (
-              <div
-                key={iso}
-                className={["p-2 flex flex-col gap-1.5 min-h-[320px]", i > 0 ? "border-l border-gray-100" : ""].join(" ")}
-              >
-                {sessionsQuery.isLoading ? (
-                  <div className="text-xs text-gray-300 text-center mt-4">Carregando…</div>
-                ) : daySessions.length === 0 ? (
-                  <div className="text-xs text-gray-300 text-center mt-6">Sem sessões</div>
-                ) : (
-                  daySessions.map((s) => {
-                    const colors = SESSION_TYPE_COLORS[s.session_type] ?? SESSION_TYPE_COLORS.terapeutica;
-                    const isReplacement = s.session_type === "reposicao";
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => setSelectedSession(s)}
-                        className="w-full text-left px-2 py-1.5 rounded-lg text-xs transition-all hover:shadow-sm"
-                        style={{
-                          background: colors.bg,
-                          border: isReplacement
-                            ? `1.5px dashed ${colors.border}`
-                            : `0.5px solid ${colors.border}`,
-                        }}
-                      >
-                        <div className="flex items-center gap-1">
-                          {STATUS_ICONS[s.status]}
-                          <span className="font-semibold truncate" style={{ color: colors.text }}>
-                            {s.patient_name}
-                          </span>
-                          {isReplacement && (
-                            <span
-                              className="ml-auto text-[10px] font-bold px-1 rounded"
-                              style={{ background: colors.border, color: "white" }}
-                            >
-                              R
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-gray-500 mt-0.5 truncate">
-                          {s.start_time.slice(0, 5)} · {s.duration_minutes}min
-                        </div>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
+          <GradeSemana dias={dias} hoje={hoje} porDia={porDia} bloco={bloco} />
         )
-      )}
-
-      {/* Session detail panel */}
-      {selectedSession && (
-        <SessionPanel
-          session={selectedSession}
-          onClose={() => setSelectedSession(null)}
-          onStatusChange={(status, extra) =>
-            statusMutation.mutate({ sessionId: selectedSession.id, status, extra })
-          }
-          isUpdating={statusMutation.isPending}
+      ) : (
+        <GradePorColuna
+          dias={dias}
+          diaAtivo={diaAtivo}
+          hoje={hoje}
+          porDia={porDia}
+          onDia={setDiaEscolhido}
+          verPor={verPor}
+          profissionais={profissionaisDaClinica}
+          salas={salasQ.data ?? []}
+          bloco={bloco}
         />
       )}
 
-      {/* Absence modal */}
-      {absenceModalOpen && (
+      {sessaoAberta && (
+        <PainelSessao
+          sessao={sessaoAberta}
+          hoje={hoje}
+          ehDaPessoa={sessaoAberta.therapist_user_id === userId}
+          papel={papel}
+          profissional={nomeDoProfissional(sessaoAberta.therapist_user_id)}
+          local={localDaSessao(sessaoAberta, nomeDaSala)}
+          lado={isMobile ? "bottom" : "right"}
+          onFechar={() => setSessaoAberta(null)}
+          onAlterada={() => void queryClient.invalidateQueries({ queryKey: ["clinicSessions"] })}
+        />
+      )}
+
+      {podeAgendar && (
+        <NovoAgendamento
+          clinicId={clinicId}
+          papel={papel}
+          open={novoAberto}
+          onOpenChange={(aberto) => {
+            setNovoAberto(aberto);
+            if (!aberto && paciente) void navigate({ search: filtro ? { filtro } : {} });
+          }}
+          patientIdInicial={paciente}
+        />
+      )}
+
+      {ausenciaAberta && (
         <AbsenceModal
           clinicId={clinicId}
-          onClose={() => setAbsenceModalOpen(false)}
-          registerAbsence={registerAbsence}
+          profissionais={profissionaisDaClinica}
+          carregandoProfissionais={membrosQ.isLoading}
+          onClose={() => setAusenciaAberta(false)}
           onSuccess={() => {
             void queryClient.invalidateQueries({ queryKey: ["clinicSessions"] });
             toast.success("Ausência registrada. Sessões canceladas e reposições criadas.");
-            setAbsenceModalOpen(false);
+            setAusenciaAberta(false);
             void navigate({ to: "/clinica/agenda/reposicoes" });
           }}
         />
@@ -435,424 +470,706 @@ export default function ClinicAgendaPage() {
   );
 }
 
-// ─── AgendaMobileList ─────────────────────────────────────────────────────────
+// ─── Bloco da sessão (hora, criança, especialidade, profissional, local, etiquetas) ─
 
-function AgendaMobileList({
-  weekDays,
-  sessionsByDay,
-  isLoading,
-  today,
-  onSelect,
+function BlocoSessao({
+  sessao,
+  hoje,
+  profissional,
+  local,
+  compacto,
+  onAbrir,
 }: {
-  weekDays: Date[];
-  sessionsByDay: Map<string, ClinicSession[]>;
-  isLoading: boolean;
-  today: string;
-  onSelect: (s: ClinicSession) => void;
+  sessao: SessaoClinica;
+  hoje: string;
+  profissional: string | null;
+  local: string;
+  compacto: boolean;
+  onAbrir: () => void;
+}) {
+  const esp = sessao.specialty
+    ? (ESPECIALIDADE_ROTULO[sessao.specialty as Especialidade] ?? null)
+    : null;
+  const etiquetas = etiquetasDaSessao(sessao, hoje);
+  const cancelada =
+    sessao.status === "cancelada_clinica" || (sessao.status as string) === "cancelada_terapeuta";
+  const reposicao = sessao.session_type === "reposicao";
+  const faixa = faixaDeHorario(sessao.start_time, sessao.duration_minutes);
+  return (
+    <button
+      type="button"
+      onClick={onAbrir}
+      aria-label={`${sessao.patient_name}, ${faixa}. Abrir a sessão`}
+      className="flex w-full min-w-0 flex-col gap-1 rounded-lg px-3 py-2.5 text-left hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+      style={{
+        background: cancelada ? "#F8F9FA" : "#EEF2FF",
+        border: reposicao
+          ? "1.5px dashed #4F46E5"
+          : `1px solid ${cancelada ? "#CED4DA" : "#A5B4FC"}`,
+      }}
+    >
+      <span className="text-sm font-semibold tabular-nums text-gray-900">{faixa}</span>
+      <span
+        className={`break-words text-base font-semibold ${cancelada ? "text-gray-700 line-through" : "text-gray-900"}`}
+      >
+        {sessao.patient_name}
+      </span>
+      <span className="break-words text-sm text-gray-700">
+        {[esp, compacto ? null : profissional, local].filter(Boolean).join(" · ")}
+      </span>
+      {compacto && profissional && (
+        <span className="break-words text-sm text-gray-700">{profissional}</span>
+      )}
+      {etiquetas.length > 0 && (
+        <span className="mt-0.5 flex flex-wrap gap-1">
+          {etiquetas.map((e) => (
+            <EtiquetaSessao key={e.texto} e={e} />
+          ))}
+        </span>
+      )}
+    </button>
+  );
+}
+
+// ─── Seletor de dias ────────────────────────────────────────────────────────
+
+function SeletorDeDias({
+  dias,
+  diaAtivo,
+  hoje,
+  porDia,
+  onDia,
+}: {
+  dias: string[];
+  diaAtivo: string;
+  hoje: string;
+  porDia: Map<string, SessaoClinica[]>;
+  onDia: (d: string) => void;
 }) {
   return (
-    <div className="flex flex-col gap-4">
-      {weekDays.map((d) => {
-        const iso = toISO(d);
-        const daySessions = sessionsByDay.get(iso) ?? [];
-        const isToday = iso === today;
+    <div
+      className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"
+      role="group"
+      aria-label="Dia da semana"
+    >
+      {dias.map((d) => {
+        const ativo = d === diaAtivo;
+        const n = porDia.get(d)?.length ?? 0;
         return (
-          <div key={iso} className="flex flex-col gap-2">
-            <div className="flex items-center gap-2 px-1">
-              <span className={["text-sm font-bold", isToday ? "text-indigo-600" : "text-gray-900"].join(" ")}>
-                {DAY_NAMES_FULL[d.getDay()]} · {d.getDate()}
-              </span>
-              {isToday && (
-                <span className="text-[10px] font-bold text-white bg-indigo-600 px-1.5 py-0.5 rounded-full">
-                  HOJE
-                </span>
-              )}
-            </div>
-            {isLoading ? (
-              <div className="text-xs text-gray-300 px-1">Carregando…</div>
-            ) : daySessions.length === 0 ? (
-              <div className="text-xs text-gray-300 px-1">Sem sessões</div>
-            ) : (
-              <div className="flex flex-col gap-1.5">
-                {daySessions.map((s) => {
-                  const colors = SESSION_TYPE_COLORS[s.session_type] ?? SESSION_TYPE_COLORS.terapeutica;
-                  const isReplacement = s.session_type === "reposicao";
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => onSelect(s)}
-                      className="w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between gap-2"
-                      style={{
-                        background: colors.bg,
-                        border: isReplacement
-                          ? `1.5px dashed ${colors.border}`
-                          : `0.5px solid ${colors.border}`,
-                      }}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {STATUS_ICONS[s.status]}
-                        <span className="font-semibold text-sm truncate" style={{ color: colors.text }}>
-                          {s.patient_name}
-                        </span>
-                        {isReplacement && (
-                          <span
-                            className="text-[10px] font-bold px-1 rounded shrink-0"
-                            style={{ background: colors.border, color: "white" }}
-                          >
-                            R
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-xs text-gray-500 shrink-0">
-                        {s.start_time.slice(0, 5)} · {s.duration_minutes}min
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <button
+            key={d}
+            type="button"
+            aria-pressed={ativo}
+            aria-label={`${DIAS_SEMANA_TITULO[diaDaSemanaISO(d)]}, ${dataCurta(d)}${d === hoje ? ", hoje" : ""}: ${n} ${n === 1 ? "sessão" : "sessões"}`}
+            onClick={() => onDia(d)}
+            className={[
+              "inline-flex min-h-11 flex-col items-center justify-center rounded-lg px-3 py-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
+              ativo ? "bg-indigo-600 text-white" : "bg-white text-gray-900 hover:bg-gray-50",
+            ].join(" ")}
+            style={
+              ativo ? undefined : { border: `1px solid ${d === hoje ? "#4F46E5" : BORDA_CAMPO}` }
+            }
+          >
+            <span>
+              {DIAS_SEMANA_TITULO[diaDaSemanaISO(d)].slice(0, 3)} {dataCurta(d)}
+            </span>
+            <span>{n === 1 ? "1 sessão" : `${n} sessões`}</span>
+          </button>
         );
       })}
     </div>
   );
 }
 
-// ─── SessionPanel ─────────────────────────────────────────────────────────────
+// ─── Celular: lista por dia (sem grade, sem rolagem horizontal) ─────────────
 
-type StatusExtra = { absenceReason?: AbsenceReason | null; absenceReasonText?: string | null; changeReason?: string | null };
-
-const CORRECTION_REASONS = ["Marcado errado", "Família chegou atrasada", "Outro"] as const;
-
-/** A sessão já começou? (horário de São Paulo; doc 65 P-02) */
-function sessionStarted(session: ClinicSession): boolean {
-  const now = new Date();
-  const today = todayISODate(now);
-  if (session.session_date !== today) return session.session_date < today;
-  const hhmm = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
-  return session.start_time.slice(0, 5) <= hhmm;
+function ListaPorDia({
+  dias,
+  diaAtivo,
+  hoje,
+  porDia,
+  onDia,
+  bloco,
+}: {
+  dias: string[];
+  diaAtivo: string;
+  hoje: string;
+  porDia: Map<string, SessaoClinica[]>;
+  onDia: (d: string) => void;
+  bloco: (s: SessaoClinica) => React.ReactNode;
+}) {
+  const lista = porDia.get(diaAtivo) ?? [];
+  return (
+    <div className="flex flex-col gap-3">
+      <SeletorDeDias dias={dias} diaAtivo={diaAtivo} hoje={hoje} porDia={porDia} onDia={onDia} />
+      <h2 className="text-lg font-bold text-gray-900">
+        {DIAS_SEMANA_TITULO[diaDaSemanaISO(diaAtivo)]}, {dataCurta(diaAtivo)}
+        {diaAtivo === hoje ? " (hoje)" : ""}
+      </h2>
+      {lista.length === 0 ? (
+        <p className="text-base text-gray-700">Nenhuma sessão neste dia.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {lista.map((s) => (
+            <li key={s.id}>{bloco(s)}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
-function SessionPanel({
-  session,
-  onClose,
-  onStatusChange,
-  isUpdating,
+// ─── Desktop, agenda de uma pessoa: semana em colunas por dia ───────────────
+
+function GradeSemana({
+  dias,
+  hoje,
+  porDia,
+  bloco,
 }: {
-  session: ClinicSession;
-  onClose: () => void;
-  onStatusChange: (s: SessionStatus, extra?: StatusExtra) => void;
-  isUpdating: boolean;
+  dias: string[];
+  hoje: string;
+  porDia: Map<string, SessaoClinica[]>;
+  bloco: (s: SessaoClinica) => React.ReactNode;
 }) {
-  const [mode, setMode] = useState<"acoes" | "falta">("acoes");
-  const [faltaTipo, setFaltaTipo] = useState<"falta_justificada" | "falta_nao_justificada">("falta_justificada");
-  const [motivo, setMotivo] = useState<AbsenceReason | "">("");
-  const [motivoTexto, setMotivoTexto] = useState("");
-  const [correcao, setCorrecao] = useState<(typeof CORRECTION_REASONS)[number] | "">("");
-  const started = sessionStarted(session);
-  const marked = session.status !== "agendada";
-  // Correção de uma marcação já feita exige motivo (fica no histórico).
-  const changeReason = marked ? (correcao || null) : null;
-  const needsCorrection = marked && !correcao;
-  const selectCls = "w-full min-h-[44px] px-3 text-sm rounded-lg border border-gray-200 bg-white";
   return (
-    <div
-      className="fixed inset-x-4 top-20 sm:inset-x-auto sm:right-6 w-auto sm:w-80 bg-white rounded-xl shadow-xl z-40 flex flex-col max-h-[80vh] overflow-y-auto"
-      style={{ border: "0.5px solid #E5E7EB" }}
-    >
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-        <div>
-          <p className="text-sm font-bold text-gray-900">{session.patient_name}</p>
-          <p className="text-xs text-gray-500">
-            {SESSION_TYPE_LABELS[session.session_type]} · {DAY_NAMES_FULL[new Date(session.session_date + "T00:00:00").getDay()]}
-          </p>
-        </div>
-        <button
-          aria-label="Fechar"
-          type="button"
-          onClick={onClose}
-          className="relative tap-area p-1 hover:bg-gray-100 rounded"
+    <div className="overflow-x-auto rounded-xl bg-white" style={{ border: "0.5px solid #E5E7EB" }}>
+      <div
+        className="grid min-w-[900px]"
+        style={{ gridTemplateColumns: `repeat(${dias.length}, minmax(0, 1fr))` }}
+      >
+        {dias.map((d, i) => (
+          <section
+            key={d}
+            aria-label={`${DIAS_SEMANA_TITULO[diaDaSemanaISO(d)]}, ${dataCurta(d)}`}
+            className={i > 0 ? "border-l border-gray-200" : ""}
+          >
+            <h2
+              className={`border-b border-gray-200 px-3 py-2 text-center text-base font-semibold ${d === hoje ? "text-indigo-700" : "text-gray-900"}`}
+            >
+              {DIAS_SEMANA_TITULO[diaDaSemanaISO(d)]} {dataCurta(d)}
+              {d === hoje ? " (hoje)" : ""}
+            </h2>
+            <ul className="flex min-h-[320px] flex-col gap-2 p-2">
+              {(porDia.get(d) ?? []).length === 0 ? (
+                <li className="mt-4 text-center text-sm text-gray-700">Sem sessões</li>
+              ) : (
+                (porDia.get(d) ?? []).map((s) => <li key={s.id}>{bloco(s)}</li>)
+              )}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Desktop, agenda toda: um dia, colunas por profissional ou por sala ─────
+
+function GradePorColuna({
+  dias,
+  diaAtivo,
+  hoje,
+  porDia,
+  onDia,
+  verPor,
+  profissionais,
+  salas,
+  bloco,
+}: {
+  dias: string[];
+  diaAtivo: string;
+  hoje: string;
+  porDia: Map<string, SessaoClinica[]>;
+  onDia: (d: string) => void;
+  verPor: VerPor;
+  profissionais: Membro[];
+  salas: { id: string; name: string; active?: boolean }[];
+  bloco: (s: SessaoClinica, compacto?: boolean) => React.ReactNode;
+}) {
+  const colunas = colunasDaAgenda(porDia.get(diaAtivo) ?? [], verPor, { profissionais, salas });
+  return (
+    <div className="flex flex-col gap-3">
+      <SeletorDeDias dias={dias} diaAtivo={diaAtivo} hoje={hoje} porDia={porDia} onDia={onDia} />
+      <h2 className="text-lg font-bold text-gray-900">
+        {DIAS_SEMANA_TITULO[diaDaSemanaISO(diaAtivo)]}, {dataCurta(diaAtivo)}
+        {diaAtivo === hoje ? " (hoje)" : ""}, por{" "}
+        {verPor === "profissional" ? "profissional" : "sala"}
+      </h2>
+      {colunas.length === 0 ? (
+        <p className="text-base text-gray-700">
+          {verPor === "sala" ? "Nenhuma sala cadastrada." : "Nenhum profissional na equipe."}
+        </p>
+      ) : (
+        <div
+          className="overflow-x-auto rounded-xl bg-white"
+          style={{ border: "0.5px solid #E5E7EB" }}
         >
-          <X size={16} />
-        </button>
-      </div>
-
-      <div className="px-4 py-3 flex flex-col gap-2 text-sm">
-        <Row label="Sala"      value={session.room_id} />
-        <Row label="Duração"   value={`${session.duration_minutes} minutos`} />
-        <Row label="Status"    value={SESSION_STATUS_LABELS[session.status]} />
-        {session.notes && <Row label="Notas" value={session.notes} />}
-      </div>
-
-      {marked && (
-        <div className="px-4 pt-3 border-t border-gray-100 flex flex-col gap-1">
-          <label htmlFor="motivo-correcao" className="text-xs font-medium text-gray-700">
-            Para mudar a marcação, diga o motivo
-          </label>
-          <select id="motivo-correcao" className={selectCls} value={correcao}
-            onChange={(e) => setCorrecao(e.target.value as (typeof CORRECTION_REASONS)[number] | "")}>
-            <option value="">Escolha o motivo</option>
-            {CORRECTION_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
-          </select>
-        </div>
-      )}
-
-      {mode === "falta" ? (
-        <div className="px-4 py-3 border-t border-gray-100 flex flex-col gap-2">
-          <fieldset className="flex flex-col gap-1">
-            <legend className="text-xs font-medium text-gray-700 mb-1">Tipo de falta</legend>
-            {([["falta_justificada", "A família avisou"], ["falta_nao_justificada", "Sem aviso"]] as const).map(([v, l]) => (
-              <label key={v} className="flex items-center gap-2 min-h-[44px] text-sm">
-                <input type="radio" name="falta-tipo" value={v} checked={faltaTipo === v}
-                  onChange={() => setFaltaTipo(v)} />
-                {l}
-              </label>
+          <div
+            className="grid"
+            style={{ gridTemplateColumns: `repeat(${colunas.length}, minmax(13rem, 1fr))` }}
+          >
+            {colunas.map((c, i) => (
+              <section
+                key={c.id}
+                aria-label={c.titulo}
+                className={i > 0 ? "border-l border-gray-200" : ""}
+              >
+                <h3 className="break-words border-b border-gray-200 px-3 py-2 text-base font-semibold text-gray-900">
+                  {c.titulo}
+                </h3>
+                <ul className="flex min-h-[240px] flex-col gap-2 p-2">
+                  {c.sessoes.length === 0 ? (
+                    <li className="mt-4 text-center text-sm text-gray-700">Livre o dia todo</li>
+                  ) : (
+                    c.sessoes.map((s) => <li key={s.id}>{bloco(s, verPor === "sala")}</li>)
+                  )}
+                </ul>
+              </section>
             ))}
-          </fieldset>
-          <label htmlFor="motivo-falta" className="text-xs font-medium text-gray-700">Motivo</label>
-          <select id="motivo-falta" className={selectCls} value={motivo}
-            onChange={(e) => setMotivo(e.target.value as AbsenceReason | "")}>
-            <option value="">Escolha o motivo</option>
-            {ABSENCE_REASONS.filter((r) => !["terapeuta_ausente", "clinica_cancelou", "feriado"].includes(r)).map((r) => (
-              <option key={r} value={r}>{LABELS.absenceReason[r]}</option>
-            ))}
-          </select>
-          <label htmlFor="motivo-falta-texto" className="text-xs font-medium text-gray-700">Detalhe (opcional)</label>
-          <input id="motivo-falta-texto" className={selectCls} maxLength={300} value={motivoTexto}
-            onChange={(e) => setMotivoTexto(e.target.value)} />
-          {faltaTipo === "falta_nao_justificada" && !started && (
-            <p className="text-xs text-amber-700">Falta sem aviso só pode ser marcada depois do horário da sessão.</p>
-          )}
-          <div className="flex gap-2">
-            <button type="button" onClick={() => setMode("acoes")}
-              className="flex-1 min-h-[44px] px-3 text-sm rounded-lg border border-gray-200">Voltar</button>
-            <button type="button"
-              disabled={isUpdating || !motivo || needsCorrection || (faltaTipo === "falta_nao_justificada" && !started)}
-              onClick={() => onStatusChange(faltaTipo, { absenceReason: motivo || null, absenceReasonText: motivoTexto || null, changeReason })}
-              className="flex-1 min-h-[44px] px-3 text-sm font-medium text-white bg-indigo-600 disabled:opacity-40 rounded-lg">
-              Registrar falta
-            </button>
           </div>
         </div>
-      ) : (
-        <div className="px-4 py-3 border-t border-gray-100 flex flex-col gap-2">
-          <button
-            type="button"
-            disabled={isUpdating || session.status === "realizada" || !started || needsCorrection}
-            onClick={() => onStatusChange("realizada", { changeReason })}
-            className="w-full min-h-[44px] px-3 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 rounded-lg transition-colors"
-          >
-            Confirmar presença
-          </button>
-          {!started && (
-            <p className="text-xs text-gray-500">A presença pode ser marcada a partir do horário da sessão.</p>
-          )}
-          <button
-            type="button"
-            disabled={isUpdating || needsCorrection}
-            onClick={() => setMode("falta")}
-            className="w-full min-h-[44px] px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 rounded-lg transition-colors"
-            style={{ border: "0.5px solid #E5E7EB" }}
-          >
-            Registrar falta
-          </button>
-          {marked && (
-            <button
-              type="button"
-              disabled={isUpdating || needsCorrection}
-              onClick={() => onStatusChange("agendada", { changeReason })}
-              className="w-full min-h-[44px] px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40 rounded-lg transition-colors"
-              style={{ border: "0.5px solid #E5E7EB" }}
-            >
-              Desfazer marcação
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={isUpdating || session.status === "cancelada_clinica" || needsCorrection}
-            onClick={() => onStatusChange("cancelada_clinica", { absenceReason: "clinica_cancelou", changeReason })}
-            className="w-full min-h-[44px] px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 rounded-lg transition-colors"
-            style={{ border: "0.5px solid #FECACA" }}
-          >
-            Cancelar sessão
-          </button>
-        </div>
       )}
     </div>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+// ─── Painel da sessão (Sheet) ───────────────────────────────────────────────
+
+const MOTIVOS_CANCELAMENTO = [
+  { id: "profissional_ausente", rotulo: "Profissional ausente" },
+  { id: "feriado", rotulo: "Feriado" },
+  { id: "pedido_familia", rotulo: "Pedido da família" },
+  { id: "outro", rotulo: "Outro" },
+] as const;
+
+function PainelSessao({
+  sessao,
+  hoje,
+  ehDaPessoa,
+  papel,
+  profissional,
+  local,
+  lado,
+  onFechar,
+  onAlterada,
+}: {
+  sessao: SessaoClinica;
+  hoje: string;
+  ehDaPessoa: boolean;
+  papel: ReturnType<typeof useClinicaAtual>["papel"];
+  profissional: string | null;
+  local: string;
+  lado: "right" | "bottom";
+  onFechar: () => void;
+  onAlterada: () => void;
+}) {
+  const alterarStatus = useAlterarStatus();
+  const esp = sessao.specialty
+    ? (ESPECIALIDADE_ROTULO[sessao.specialty as Especialidade] ?? null)
+    : null;
+  const etiquetas = etiquetasDaSessao(sessao, hoje);
+  const podePresenca =
+    pode.marcarPresenca(papel, ehDaPessoa) && mostraBotoesDePresenca(sessao, hoje);
+  const podeCancelar =
+    pode.agendar(papel) && sessao.status === "agendada" && sessao.session_date >= hoje;
+  const [cancelando, setCancelando] = useState(false);
+
   return (
-    <div className="flex items-start gap-2">
-      <span className="text-gray-400 shrink-0 w-20">{label}</span>
-      <span className="text-gray-800">{value}</span>
+    <Sheet open onOpenChange={(v) => !v && onFechar()}>
+      <SheetContent
+        side={lado}
+        className={
+          lado === "bottom" ? "max-h-[90dvh] overflow-y-auto" : "w-full overflow-y-auto sm:max-w-md"
+        }
+      >
+        <SheetHeader className="pr-10 text-left">
+          <SheetTitle className="text-xl font-bold text-gray-900">{sessao.patient_name}</SheetTitle>
+          <SheetDescription className="text-base text-gray-700">
+            {diaEData(sessao.session_date)},{" "}
+            {faixaDeHorario(sessao.start_time, sessao.duration_minutes)}
+          </SheetDescription>
+        </SheetHeader>
+
+        <dl className="mt-4 flex flex-col gap-2 text-base">
+          <Linha
+            rotulo="Tipo"
+            valor={TIPO_SESSAO_ROTULO[sessao.session_type as TipoSessao] ?? "Sessão"}
+          />
+          {esp && <Linha rotulo="Especialidade" valor={esp} />}
+          <Linha rotulo="Profissional" valor={profissional ?? "Profissional fora da equipe"} />
+          <Linha rotulo="Onde" valor={local} />
+          <Linha rotulo="Duração" valor={`${sessao.duration_minutes} minutos`} />
+          <Linha
+            rotulo="Situação"
+            valor={STATUS_CLINICA[sessao.status as StatusSessao] ?? "Agendada"}
+          />
+          {sessao.notes && <Linha rotulo="Observação" valor={sessao.notes} />}
+        </dl>
+
+        {etiquetas.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {etiquetas.map((e) => (
+              <EtiquetaSessao key={e.texto} e={e} />
+            ))}
+          </div>
+        )}
+
+        {(podePresenca || podeCancelar) && (
+          <div className="mt-5 flex flex-col gap-3 border-t border-gray-200 pt-4">
+            {podePresenca && (
+              <PresencaAcoes
+                sessao={sessao}
+                alterarStatus={alterarStatus}
+                onAlterada={onAlterada}
+              />
+            )}
+            {podeCancelar && (
+              <button
+                type="button"
+                onClick={() => setCancelando(true)}
+                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-white px-4 text-base font-semibold hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                style={{ border: "1px solid #B91C1C", color: "#B91C1C" }}
+              >
+                Cancelar esta
+              </button>
+            )}
+          </div>
+        )}
+
+        {cancelando && (
+          <CancelarSessao
+            sessao={sessao}
+            onFechar={() => setCancelando(false)}
+            onCancelada={() => {
+              setCancelando(false);
+              onAlterada();
+              onFechar();
+            }}
+          />
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <dt className="w-28 shrink-0 text-gray-700">{rotulo}</dt>
+      <dd className="min-w-0 break-words text-gray-900">{valor}</dd>
     </div>
   );
 }
 
-// ─── AbsenceModal ─────────────────────────────────────────────────────────────
+function CancelarSessao({
+  sessao,
+  onFechar,
+  onCancelada,
+}: {
+  sessao: SessaoClinica;
+  onFechar: () => void;
+  onCancelada: () => void;
+}) {
+  const atualizar = useServerFn(updateSessionStatusServer);
+  const [motivo, setMotivo] = useState<string>("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  const confirmar = async () => {
+    if (salvando) return;
+    if (!motivo) {
+      setErro("Escolha o motivo.");
+      document.getElementById("cancelar-motivo-0")?.focus();
+      return;
+    }
+    setSalvando(true);
+    setErro(null);
+    try {
+      // cancelReasonCode: descartado pelo validador atual; o contrato da parte A grava.
+      const entrada: Record<string, unknown> = {
+        sessionId: sessao.id,
+        status: "cancelada_clinica",
+        cancelReasonCode: motivo,
+      };
+      const res = await atualizar({
+        data: entrada as unknown as Parameters<typeof atualizar>[0] extends { data: infer D }
+          ? D
+          : never,
+        headers: await authHeaders(),
+      });
+      if (!res.ok) {
+        setErro("Não conseguimos cancelar. Tente de novo.");
+        return;
+      }
+      toast.success("Sessão cancelada.");
+      onCancelada();
+    } catch {
+      setErro("Não conseguimos cancelar. Tente de novo.");
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  return (
+    <AlertDialog open onOpenChange={(v) => !v && onFechar()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="text-lg text-gray-900">
+            Cancelar a sessão de {sessao.patient_name} na {diaEData(sessao.session_date)}? Ela sai
+            da agenda.
+          </AlertDialogTitle>
+          <AlertDialogDescription className="text-base text-gray-700">
+            Escolha o motivo do cancelamento.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <fieldset>
+          <legend className="sr-only">Motivo</legend>
+          <RadioGroup
+            value={motivo}
+            onValueChange={(v) => {
+              setMotivo(v);
+              setErro(null);
+            }}
+            aria-describedby={erro ? "cancelar-erro" : undefined}
+            className="flex flex-col gap-2"
+          >
+            {MOTIVOS_CANCELAMENTO.map((m, i) => (
+              <label
+                key={m.id}
+                htmlFor={`cancelar-motivo-${i}`}
+                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-base text-gray-900"
+                style={{ border: `1px solid ${motivo === m.id ? "#4F46E5" : BORDA_CAMPO}` }}
+              >
+                <RadioGroupItem id={`cancelar-motivo-${i}`} value={m.id} className="h-5 w-5" />
+                {m.rotulo}
+              </label>
+            ))}
+          </RadioGroup>
+        </fieldset>
+        {erro && (
+          <p
+            id="cancelar-erro"
+            role="alert"
+            className="text-base font-medium"
+            style={{ color: "#B91C1C" }}
+          >
+            {erro}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel className="min-h-11 text-base">Voltar</AlertDialogCancel>
+          <button
+            type="button"
+            onClick={() => void confirmar()}
+            aria-disabled={salvando || undefined}
+            className="inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-base font-semibold text-white"
+            style={{ background: "#B91C1C" }}
+          >
+            {salvando ? "Cancelando..." : "Cancelar sessão"}
+          </button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+// ─── Registrar ausência ─────────────────────────────────────────────────────
 
 function AbsenceModal({
   clinicId,
+  profissionais,
+  carregandoProfissionais,
   onClose,
-  registerAbsence,
   onSuccess,
 }: {
   clinicId: string;
+  profissionais: Membro[];
+  carregandoProfissionais: boolean;
   onClose: () => void;
-  registerAbsence: ReturnType<typeof useServerFn<typeof registerTherapistAbsenceServer>>;
   onSuccess: () => void;
 }) {
+  const registerAbsence = useServerFn(registerTherapistAbsenceServer);
   const [therapistId, setTherapistId] = useState("");
-  const [therapistName, setTherapistName] = useState("");
-  const [date, setDate] = useState(todayISODate());
+  const [date, setDate] = useState(hojeISO());
   const [absenceType, setAbsenceType] = useState<AbsenceType>("doenca");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
+  const [erroCampo, setErroCampo] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const nome = profissionais.find((p) => p.userId === therapistId)?.nome ?? "";
+  const campo =
+    "h-11 w-full rounded-lg bg-white px-3 text-base text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!therapistId.trim()) { toast.error("Informe o ID do terapeuta."); return; }
+    if (loading) return;
+    setErro(null);
+    if (!therapistId) {
+      setErroCampo("Escolha na lista quem vai faltar.");
+      document.getElementById("ausencia-profissional")?.focus();
+      return;
+    }
     setLoading(true);
     try {
       const res = await registerAbsence({
         data: {
           clinicId,
-          therapistUserId: therapistId.trim(),
+          therapistUserId: therapistId,
           absenceType,
           startsOn: date,
-          endsOn:   date,
-          notes:    notes || null,
+          endsOn: date,
+          notes: notes || null,
         },
         headers: await authHeaders(),
       });
       if (!res.ok) {
-        if (res.error?.includes("PREMIUM_REQUIRED")) {
-          toast.error("Registrar ausências requer o plano Premium da clínica.");
-        } else {
-          toast.error(res.error || "Erro ao registrar ausência.");
-        }
+        setErro(
+          res.error?.includes("PREMIUM_REQUIRED")
+            ? "Registrar ausências faz parte do plano Premium da clínica."
+            : "Não conseguimos salvar. Nada se perdeu do que você escreveu. Tente de novo.",
+        );
         return;
       }
       onSuccess();
+    } catch {
+      setErro("Não conseguimos salvar. Nada se perdeu do que você escreveu. Tente de novo.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div
-        className="bg-white rounded-xl w-full max-w-lg shadow-2xl"
-        style={{ border: "0.5px solid #E5E7EB" }}
-      >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <h2 className="text-base font-bold text-gray-900">
-            Registrar ausência{therapistName ? ` — ${therapistName}` : ""}
-          </h2>
-          <button
-            aria-label="Fechar"
-            type="button"
-            onClick={onClose}
-            className="relative tap-area p-1 hover:bg-gray-100 rounded"
-          >
-            <X size={16} />
-          </button>
-        </div>
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+        <DialogTitle className="pr-8 text-lg font-bold text-gray-900">
+          Registrar ausência{nome ? ` de ${nome}` : ""}
+        </DialogTitle>
+        <DialogDescription className="text-base text-gray-700">
+          As sessões agendadas dessa pessoa na data escolhida são canceladas e as reposições são
+          criadas.
+        </DialogDescription>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="px-5 py-4 flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700" htmlFor="therapistId">
-              ID do terapeuta
+        <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-base font-medium text-gray-900" htmlFor="ausencia-profissional">
+              Profissional
             </label>
-            <input
-              id="therapistId"
-              type="text"
+            <select
+              id="ausencia-profissional"
               value={therapistId}
-              onChange={(e) => setTherapistId(e.target.value)}
-              placeholder="UUID do membro da clínica"
-              className="w-full px-3 py-2 rounded-lg text-sm border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-300"
-              required
-            />
+              onChange={(e) => {
+                setTherapistId(e.target.value);
+                setErroCampo(null);
+              }}
+              className={campo}
+              style={{ border: `1px solid ${erroCampo ? "#B91C1C" : BORDA_CAMPO}` }}
+              aria-invalid={erroCampo ? true : undefined}
+              aria-describedby={erroCampo ? "ausencia-profissional-erro" : undefined}
+            >
+              <option value="">
+                {carregandoProfissionais ? "Carregando a equipe..." : "Escolher"}
+              </option>
+              {profissionais.map((p) => (
+                <option key={p.userId} value={p.userId}>
+                  {p.nome}
+                </option>
+              ))}
+            </select>
+            {erroCampo && (
+              <p
+                id="ausencia-profissional-erro"
+                className="text-sm font-medium"
+                style={{ color: "#B91C1C" }}
+              >
+                {erroCampo}
+              </p>
+            )}
           </div>
 
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700" htmlFor="absenceDate">
-              Data(s) afetada(s)
+          <div className="flex flex-col gap-1.5">
+            <label className="text-base font-medium text-gray-900" htmlFor="absenceDate">
+              Data da ausência
             </label>
             <input
               id="absenceDate"
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+              className={campo}
+              style={{ border: `1px solid ${BORDA_CAMPO}` }}
               required
             />
           </div>
 
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-gray-700">Tipo de ausência</span>
-            <div className="grid grid-cols-3 gap-2">
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="mb-1.5 text-base font-medium text-gray-900">Tipo de ausência</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {(Object.keys(ABSENCE_TYPE_LABELS) as AbsenceType[]).map((t) => (
                 <button
                   key={t}
                   type="button"
+                  aria-pressed={absenceType === t}
                   onClick={() => setAbsenceType(t)}
                   className={[
-                    "px-2 py-2 text-xs font-medium rounded-lg border transition-colors text-center",
+                    "min-h-11 rounded-lg px-3 text-center text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
                     absenceType === t
-                      ? "bg-indigo-50 border-indigo-500 text-indigo-700"
-                      : "border-gray-200 text-gray-600 hover:bg-gray-50",
+                      ? "bg-indigo-50 text-indigo-800"
+                      : "bg-white text-gray-900 hover:bg-gray-50",
                   ].join(" ")}
+                  style={{ border: `1px solid ${absenceType === t ? "#4F46E5" : BORDA_CAMPO}` }}
                 >
                   {ABSENCE_TYPE_LABELS[t]}
                 </button>
               ))}
             </div>
-          </div>
+          </fieldset>
 
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700" htmlFor="absenceNotes">
-              Observação interna (não compartilhada com famílias)
+          <div className="flex flex-col gap-1.5">
+            <label className="text-base font-medium text-gray-900" htmlFor="absenceNotes">
+              Observação interna (não aparece para a família)
             </label>
             <textarea
               id="absenceNotes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
-              placeholder="Contexto interno da ausência…"
-              className="w-full px-3 py-2 rounded-lg text-sm border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none"
+              className="w-full resize-none rounded-lg bg-white px-3 py-2 text-base text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+              style={{ border: `1px solid ${BORDA_CAMPO}` }}
             />
           </div>
 
-          <div
-            className="rounded-lg px-4 py-3 text-sm text-amber-700"
-            style={{ background: "#FEF9C3", border: "0.5px solid #FDE68A" }}
-          >
-            Todas as sessões agendadas do terapeuta na(s) data(s) selecionada(s) serão
-            canceladas e reposições serão criadas automaticamente.
-          </div>
+          {erro && (
+            <p
+              role="alert"
+              className="rounded-lg px-4 py-3 text-base"
+              style={{ background: "#FEF2F2", border: "1px solid #FCA5A5", color: "#B91C1C" }}
+            >
+              {erro}
+            </p>
+          )}
 
-          <div className="flex justify-end gap-2 pt-1">
+          <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+              className={BOTAO_CONTORNO}
+              style={{ border: `1px solid ${BORDA_CAMPO}` }}
             >
-              Cancelar
+              Voltar
             </button>
             <button
               type="submit"
-              disabled={loading}
-              className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded-lg transition-colors"
+              aria-disabled={loading || undefined}
+              className="inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-base font-semibold text-white"
+              style={{ background: "#B91C1C" }}
             >
-              {loading ? "Processando…" : "Confirmar e notificar famílias"}
+              {loading ? "Registrando..." : "Confirmar e avisar as famílias"}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
