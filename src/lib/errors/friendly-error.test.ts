@@ -160,7 +160,10 @@ test("auth: cadastro, senha e código", () => {
     friendlyAuthError({ message: "Token has expired or is invalid" }, "verify_otp").kind,
     "otp_invalid",
   );
-  assert.equal(friendlyAuthError({ code: "user_banned", message: "x" }).kind, "user_banned");
+  assert.equal(
+    friendlyAuthError({ code: "user_banned", message: "x" }, "sign_up").kind,
+    "user_banned",
+  );
   assert.equal(
     friendlyAuthError({ code: "mfa_verification_failed", message: "x" }, "mfa").kind,
     "mfa",
@@ -347,4 +350,26 @@ test("form: mensagens técnicas do Zod viram texto simples", () => {
   assert.doesNotMatch(friendlyFormIssue("type_data inconsistente com type."), /type_data/);
   assert.match(friendlyFormIssue("Hora inválida (HH:MM)."), /horário/);
   assert.match(friendlyFormIssue(undefined), /Confira os campos/);
+});
+
+test("auth: no login, conta bloqueada mostra a mesma mensagem de senha errada", () => {
+  const wrong = friendlyAuthError(
+    { status: 400, code: "invalid_credentials", message: "Invalid login credentials" },
+    "sign_in",
+  );
+  const banned = friendlyAuthError(
+    { status: 400, code: "user_banned", message: "User is banned" },
+    "sign_in",
+  );
+  assert.equal(banned.kind, "invalid_credentials");
+  assert.equal(banned.message, wrong.message);
+  assert.doesNotMatch(banned.message, /bloquead/i);
+});
+
+test("auth: fora do login, conta bloqueada continua explicando o bloqueio", () => {
+  const r = friendlyAuthError(
+    { status: 400, code: "user_banned", message: "User is banned" },
+    "sign_up",
+  );
+  assert.equal(r.kind, "user_banned");
 });

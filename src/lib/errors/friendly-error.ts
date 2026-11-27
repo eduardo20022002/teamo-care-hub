@@ -194,6 +194,15 @@ function authByCode(code: string, s: ErrorShape, ctx: AuthErrorContext): Friendl
           'Esse código não funcionou: ele pode ter expirado ou ter algum número errado. Confira os 6 dígitos ou toque em "Reenviar código" para receber um novo.',
       };
     case "user_banned":
+      // No login, conta bloqueada mostra o MESMO texto de senha errada (pedido da
+      // Segurança): não confirma a quem tenta adivinhar que o e-mail tem conta.
+      if (ctx === "sign_in") {
+        return {
+          kind: "invalid_credentials",
+          message:
+            'E-mail ou senha incorretos. Confira e tente de novo, ou use "Esqueci minha senha".',
+        };
+      }
       return {
         kind: "user_banned",
         message: `Esta conta está bloqueada no momento. Para entender o motivo, escreva para ${SUPPORT_EMAIL}.`,
