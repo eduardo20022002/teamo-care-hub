@@ -9,125 +9,99 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as VerificarContaRouteImport } from './routes/verificar-conta'
-import { Route as TermosRouteImport } from './routes/termos'
-import { Route as RedefinirSenhaRouteImport } from './routes/redefinir-senha'
-import { Route as RecuperarSenhaRouteImport } from './routes/recuperar-senha'
-import { Route as PrivacidadeRouteImport } from './routes/privacidade'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as CompletarPerfilRouteImport } from './routes/completar-perfil'
-import { Route as CadastroRouteImport } from './routes/cadastro'
-import { Route as InteresseRouteImport } from './routes/interesse'
-import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as FilaEsperaClinicSlugRouteImport } from './routes/fila-espera.$clinicSlug'
+import { Route as AuthRouteImport } from './routes/_auth'
+import { Route as CadastroRouteImport } from './routes/cadastro'
+import { Route as CompletarPerfilRouteImport } from './routes/completar-perfil'
+import { Route as InteresseRouteImport } from './routes/interesse'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as RecuperarSenhaRouteImport } from './routes/recuperar-senha'
+import { Route as RedefinirSenhaRouteImport } from './routes/redefinir-senha'
+import { Route as TermosRouteImport } from './routes/termos'
+import { Route as VerificarContaRouteImport } from './routes/verificar-conta'
+import { Route as AuthAcompanhamentosRouteImport } from './routes/_auth/acompanhamentos'
+import { Route as AuthAgendaRouteImport } from './routes/_auth/agenda'
+import { Route as AuthAjudaRouteImport } from './routes/_auth/ajuda'
+import { Route as AuthBuscaRouteImport } from './routes/_auth/busca'
+import { Route as AuthClinicaRouteImport } from './routes/_auth/clinica'
+import { Route as AuthCompartilhamentosRouteImport } from './routes/_auth/compartilhamentos'
+import { Route as AuthConfiguracoesRouteImport } from './routes/_auth/configuracoes'
+import { Route as AuthDashboardRouteImport } from './routes/_auth/dashboard'
+import { Route as AuthDashboardsRouteImport } from './routes/_auth/dashboards'
+import { Route as AuthDocumentosRouteImport } from './routes/_auth/documentos'
+import { Route as AuthEvolucaoRouteImport } from './routes/_auth/evolucao'
+import { Route as AuthFeedbacksRouteImport } from './routes/_auth/feedbacks'
+import { Route as AuthMeuTerapeutaRouteImport } from './routes/_auth/meu-terapeuta'
+import { Route as AuthOnboardingRouteImport } from './routes/_auth/onboarding'
+import { Route as AuthPainelRouteImport } from './routes/_auth/painel'
+import { Route as AuthPaisResponsaveisRouteImport } from './routes/_auth/pais-responsaveis'
+import { Route as AuthPerfilRouteImport } from './routes/_auth/perfil'
+import { Route as AuthPremiumRouteImport } from './routes/_auth/premium'
+import { Route as AuthProfissionaisRouteImport } from './routes/_auth/profissionais'
+import { Route as AuthRegistrosRouteImport } from './routes/_auth/registros'
+import { Route as AuthSegurancaRouteImport } from './routes/_auth/seguranca'
+import { Route as AuthSobreRouteImport } from './routes/_auth/sobre'
+import { Route as AvaliacaoFormTokenRouteImport } from './routes/avaliacao-form.$token'
+import { Route as CadastroCompletoTokenRouteImport } from './routes/cadastro-completo.$token'
+import { Route as CompartilhamentoTokenRouteImport } from './routes/compartilhamento.$token'
+import { Route as ConfirmacaoClinicaTokenRouteImport } from './routes/confirmacao-clinica.$token'
+import { Route as ConviteProfissionalTokenRouteImport } from './routes/convite-profissional.$token'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as DescadastroTokenRouteImport } from './routes/descadastro.$token'
-import { Route as ConviteProfissionalTokenRouteImport } from './routes/convite-profissional.$token'
-import { Route as ConfirmacaoClinicaTokenRouteImport } from './routes/confirmacao-clinica.$token'
-import { Route as CompartilhamentoTokenRouteImport } from './routes/compartilhamento.$token'
-import { Route as CadastroCompletoTokenRouteImport } from './routes/cadastro-completo.$token'
-import { Route as AvaliacaoFormTokenRouteImport } from './routes/avaliacao-form.$token'
-import { Route as AuthSobreRouteImport } from './routes/_auth/sobre'
-import { Route as AuthSegurancaRouteImport } from './routes/_auth/seguranca'
-import { Route as AuthRegistrosRouteImport } from './routes/_auth/registros'
-import { Route as AuthProfissionaisRouteImport } from './routes/_auth/profissionais'
-import { Route as AuthPremiumRouteImport } from './routes/_auth/premium'
-import { Route as AuthPerfilRouteImport } from './routes/_auth/perfil'
-import { Route as AuthPaisResponsaveisRouteImport } from './routes/_auth/pais-responsaveis'
-import { Route as AuthPainelRouteImport } from './routes/_auth/painel'
-import { Route as AuthOnboardingRouteImport } from './routes/_auth/onboarding'
-import { Route as AuthMeuTerapeutaRouteImport } from './routes/_auth/meu-terapeuta'
-import { Route as AuthFeedbacksRouteImport } from './routes/_auth/feedbacks'
-import { Route as AuthEvolucaoRouteImport } from './routes/_auth/evolucao'
-import { Route as AuthDocumentosRouteImport } from './routes/_auth/documentos'
-import { Route as AuthDashboardsRouteImport } from './routes/_auth/dashboards'
-import { Route as AuthDashboardRouteImport } from './routes/_auth/dashboard'
-import { Route as AuthConfiguracoesRouteImport } from './routes/_auth/configuracoes'
-import { Route as AuthCompartilhamentosRouteImport } from './routes/_auth/compartilhamentos'
-import { Route as AuthClinicaRouteImport } from './routes/_auth/clinica'
-import { Route as AuthBuscaRouteImport } from './routes/_auth/busca'
-import { Route as AuthAjudaRouteImport } from './routes/_auth/ajuda'
-import { Route as AuthAgendaRouteImport } from './routes/_auth/agenda'
-import { Route as AuthAcompanhamentosRouteImport } from './routes/_auth/acompanhamentos'
-import { Route as AuthClinicaIndexRouteImport } from './routes/_auth/clinica.index'
-import { Route as FilaEsperaClinicSlugConfirmacaoRouteImport } from './routes/fila-espera.$clinicSlug.confirmacao'
-import { Route as ConviteClinicaTokenAceitarRouteImport } from './routes/convite-clinica.$token.aceitar'
-import { Route as AuthProfissionaisProfessionalIdRouteImport } from './routes/_auth/profissionais_.$professionalId'
-import { Route as AuthPremiumAtivadoRouteImport } from './routes/_auth/premium.ativado'
-import { Route as AuthPaisResponsaveisChildIdRouteImport } from './routes/_auth/pais-responsaveis_.$childId'
-import { Route as AuthPacientesNovoRouteImport } from './routes/_auth/pacientes_.novo'
-import { Route as AuthPacienteChildIdRouteImport } from './routes/_auth/paciente.$childId'
-import { Route as AuthOnboardingTerapeutaRouteImport } from './routes/_auth/onboarding.terapeuta'
-import { Route as AuthMeuTerapeutaAccessIdRouteImport } from './routes/_auth/meu-terapeuta_.$accessId'
-import { Route as AuthEvolucaoChildIdRouteImport } from './routes/_auth/evolucao_.$childId'
-import { Route as AuthCuidadoCompartilhadoChildIdRouteImport } from './routes/_auth/cuidado-compartilhado.$childId'
-import { Route as AuthClinicaOnboardingRouteImport } from './routes/_auth/clinica_.onboarding'
-import { Route as AuthClinicaGruposRouteImport } from './routes/_auth/clinica.grupos'
-import { Route as AuthClinicaFinanceiroRouteImport } from './routes/_auth/clinica.financeiro'
-import { Route as AuthClinicaFilaRouteImport } from './routes/_auth/clinica.fila'
-import { Route as AuthClinicaEquipeRouteImport } from './routes/_auth/clinica.equipe'
-import { Route as AuthClinicaConfiguracoesRouteImport } from './routes/_auth/clinica.configuracoes'
-import { Route as AuthClinicaAvaliacoesRouteImport } from './routes/_auth/clinica.avaliacoes'
-import { Route as AuthClinicaAgendaRouteImport } from './routes/_auth/clinica.agenda'
-import { Route as AuthAgendaOnboardingRouteImport } from './routes/_auth/agenda_.onboarding'
-import { Route as AuthAgendaBuscaRouteImport } from './routes/_auth/agenda_.busca'
-import { Route as AuthAgendaEventIdRouteImport } from './routes/_auth/agenda_.$eventId'
+import { Route as FilaEsperaClinicSlugRouteImport } from './routes/fila-espera.$clinicSlug'
 import { Route as AuthAcompanhamentosAccessIdRouteImport } from './routes/_auth/acompanhamentos_.$accessId'
-import { Route as ApiPublicShareValidateOtpRouteImport } from './routes/api/public/share/validate-otp'
-import { Route as ApiPublicShareRequestOtpRouteImport } from './routes/api/public/share/request-otp'
-import { Route as ApiPublicShareDocumentUrlRouteImport } from './routes/api/public/share/document-url'
-import { Route as AuthPacienteChildIdMarcosRouteImport } from './routes/_auth/paciente_.$childId_.marcos'
-import { Route as AuthOnboardingTerapeutaPerfilRouteImport } from './routes/_auth/onboarding_.terapeuta_.perfil'
-import { Route as AuthOnboardingTerapeutaPacientesRouteImport } from './routes/_auth/onboarding_.terapeuta_.pacientes'
-import { Route as AuthOnboardingTerapeutaConclusaoRouteImport } from './routes/_auth/onboarding_.terapeuta_.conclusao'
-import { Route as AuthMeuTerapeutaAccessIdEvolucaoRouteImport } from './routes/_auth/meu-terapeuta_.$accessId_.evolucao'
-import { Route as AuthConviteTokenAceitarRouteImport } from './routes/_auth/convite_.$token.aceitar'
-import { Route as AuthConviteTerapeutaTokenAceitarRouteImport } from './routes/_auth/convite-terapeuta_.$token.aceitar'
-import { Route as AuthClinicaGruposGroupIdRouteImport } from './routes/_auth/clinica.grupos.$groupId'
-import { Route as AuthClinicaFilaEntryIdRouteImport } from './routes/_auth/clinica.fila.$entryId'
-import { Route as AuthClinicaAvaliacoesEntryIdRouteImport } from './routes/_auth/clinica.avaliacoes.$entryId'
+import { Route as AuthAgendaEventIdRouteImport } from './routes/_auth/agenda_.$eventId'
+import { Route as AuthAgendaBuscaRouteImport } from './routes/_auth/agenda_.busca'
+import { Route as AuthAgendaOnboardingRouteImport } from './routes/_auth/agenda_.onboarding'
+import { Route as AuthClinicaIndexRouteImport } from './routes/_auth/clinica.index'
+import { Route as AuthClinicaAgendaRouteImport } from './routes/_auth/clinica.agenda'
+import { Route as AuthClinicaAvaliacoesRouteImport } from './routes/_auth/clinica.avaliacoes'
+import { Route as AuthClinicaConfiguracoesRouteImport } from './routes/_auth/clinica.configuracoes'
+import { Route as AuthClinicaEquipeRouteImport } from './routes/_auth/clinica.equipe'
+import { Route as AuthClinicaFilaRouteImport } from './routes/_auth/clinica.fila'
+import { Route as AuthClinicaFinanceiroRouteImport } from './routes/_auth/clinica.financeiro'
+import { Route as AuthClinicaGruposRouteImport } from './routes/_auth/clinica.grupos'
+import { Route as AuthClinicaOnboardingRouteImport } from './routes/_auth/clinica_.onboarding'
+import { Route as AuthCuidadoCompartilhadoChildIdRouteImport } from './routes/_auth/cuidado-compartilhado.$childId'
+import { Route as AuthEvolucaoChildIdRouteImport } from './routes/_auth/evolucao_.$childId'
+import { Route as AuthMeuTerapeutaAccessIdRouteImport } from './routes/_auth/meu-terapeuta_.$accessId'
+import { Route as AuthOnboardingTerapeutaRouteImport } from './routes/_auth/onboarding.terapeuta'
+import { Route as AuthPacienteChildIdRouteImport } from './routes/_auth/paciente.$childId'
+import { Route as AuthPacientesNovoRouteImport } from './routes/_auth/pacientes_.novo'
+import { Route as AuthPaisResponsaveisChildIdRouteImport } from './routes/_auth/pais-responsaveis_.$childId'
+import { Route as AuthPremiumAtivadoRouteImport } from './routes/_auth/premium.ativado'
+import { Route as AuthProfissionaisProfessionalIdRouteImport } from './routes/_auth/profissionais_.$professionalId'
+import { Route as ConviteClinicaTokenAceitarRouteImport } from './routes/convite-clinica.$token.aceitar'
+import { Route as FilaEsperaClinicSlugConfirmacaoRouteImport } from './routes/fila-espera.$clinicSlug.confirmacao'
 import { Route as AuthClinicaAgendaReposicoesRouteImport } from './routes/_auth/clinica.agenda.reposicoes'
-import { Route as AuthPacienteChildIdMarcosMarcoIdRouteImport } from './routes/_auth/paciente_.$childId_.marcos_.$marcoId'
-import { Route as AuthCuidadoCompartilhadoChildIdAprovarInviteIdRouteImport } from './routes/_auth/cuidado-compartilhado_.$childId.aprovar.$inviteId'
-import { Route as AuthAgendaSessaoEventIdRegistroRouteImport } from './routes/_auth/agenda_.sessao_.$eventId_.registro'
-import { Route as AuthAgendaSessaoEventIdPlanoRouteImport } from './routes/_auth/agenda_.sessao_.$eventId_.plano'
+import { Route as AuthClinicaAvaliacoesEntryIdRouteImport } from './routes/_auth/clinica.avaliacoes.$entryId'
+import { Route as AuthClinicaFilaEntryIdRouteImport } from './routes/_auth/clinica.fila.$entryId'
+import { Route as AuthClinicaGruposGroupIdRouteImport } from './routes/_auth/clinica.grupos.$groupId'
+import { Route as AuthConviteTerapeutaTokenAceitarRouteImport } from './routes/_auth/convite-terapeuta_.$token.aceitar'
+import { Route as AuthConviteTokenAceitarRouteImport } from './routes/_auth/convite_.$token.aceitar'
+import { Route as AuthMeuTerapeutaAccessIdEvolucaoRouteImport } from './routes/_auth/meu-terapeuta_.$accessId_.evolucao'
+import { Route as AuthOnboardingTerapeutaConclusaoRouteImport } from './routes/_auth/onboarding_.terapeuta_.conclusao'
+import { Route as AuthOnboardingTerapeutaPacientesRouteImport } from './routes/_auth/onboarding_.terapeuta_.pacientes'
+import { Route as AuthOnboardingTerapeutaPerfilRouteImport } from './routes/_auth/onboarding_.terapeuta_.perfil'
+import { Route as AuthPacienteChildIdMarcosRouteImport } from './routes/_auth/paciente_.$childId_.marcos'
+import { Route as ApiPublicShareDocumentUrlRouteImport } from './routes/api/public/share/document-url'
+import { Route as ApiPublicShareRequestOtpRouteImport } from './routes/api/public/share/request-otp'
+import { Route as ApiPublicShareValidateOtpRouteImport } from './routes/api/public/share/validate-otp'
 import { Route as AuthAgendaSessaoEventIdConfirmacaoRouteImport } from './routes/_auth/agenda_.sessao_.$eventId_.confirmacao'
+import { Route as AuthAgendaSessaoEventIdPlanoRouteImport } from './routes/_auth/agenda_.sessao_.$eventId_.plano'
+import { Route as AuthAgendaSessaoEventIdRegistroRouteImport } from './routes/_auth/agenda_.sessao_.$eventId_.registro'
+import { Route as AuthCuidadoCompartilhadoChildIdAprovarInviteIdRouteImport } from './routes/_auth/cuidado-compartilhado_.$childId.aprovar.$inviteId'
+import { Route as AuthPacienteChildIdMarcosMarcoIdRouteImport } from './routes/_auth/paciente_.$childId_.marcos_.$marcoId'
 import { Route as AuthPacienteChildIdMarcosMarcoIdMetaGoalIdRouteImport } from './routes/_auth/paciente_.$childId_.marcos_.$marcoId_.meta_.$goalId'
 
-const VerificarContaRoute = VerificarContaRouteImport.update({
-  id: '/verificar-conta',
-  path: '/verificar-conta',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TermosRoute = TermosRouteImport.update({
-  id: '/termos',
-  path: '/termos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RedefinirSenhaRoute = RedefinirSenhaRouteImport.update({
-  id: '/redefinir-senha',
-  path: '/redefinir-senha',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RecuperarSenhaRoute = RecuperarSenhaRouteImport.update({
-  id: '/recuperar-senha',
-  path: '/recuperar-senha',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrivacidadeRoute = PrivacidadeRouteImport.update({
-  id: '/privacidade',
-  path: '/privacidade',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CompletarPerfilRoute = CompletarPerfilRouteImport.update({
-  id: '/completar-perfil',
-  path: '/completar-perfil',
+const AuthRoute = AuthRouteImport.update({
+  id: '/_auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CadastroRoute = CadastroRouteImport.update({
@@ -135,25 +109,182 @@ const CadastroRoute = CadastroRouteImport.update({
   path: '/cadastro',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CompletarPerfilRoute = CompletarPerfilRouteImport.update({
+  id: '/completar-perfil',
+  path: '/completar-perfil',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InteresseRoute = InteresseRouteImport.update({
   id: '/interesse',
   path: '/interesse',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/_auth',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
   getParentRoute: () => rootRouteImport,
 } as any)
-const FilaEsperaClinicSlugRoute = FilaEsperaClinicSlugRouteImport.update({
-  id: '/fila-espera/$clinicSlug',
-  path: '/fila-espera/$clinicSlug',
+const RecuperarSenhaRoute = RecuperarSenhaRouteImport.update({
+  id: '/recuperar-senha',
+  path: '/recuperar-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RedefinirSenhaRoute = RedefinirSenhaRouteImport.update({
+  id: '/redefinir-senha',
+  path: '/redefinir-senha',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerificarContaRoute = VerificarContaRouteImport.update({
+  id: '/verificar-conta',
+  path: '/verificar-conta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthAcompanhamentosRoute = AuthAcompanhamentosRouteImport.update({
+  id: '/acompanhamentos',
+  path: '/acompanhamentos',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthAgendaRoute = AuthAgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthAjudaRoute = AuthAjudaRouteImport.update({
+  id: '/ajuda',
+  path: '/ajuda',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthBuscaRoute = AuthBuscaRouteImport.update({
+  id: '/busca',
+  path: '/busca',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthClinicaRoute = AuthClinicaRouteImport.update({
+  id: '/clinica',
+  path: '/clinica',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthCompartilhamentosRoute = AuthCompartilhamentosRouteImport.update({
+  id: '/compartilhamentos',
+  path: '/compartilhamentos',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthConfiguracoesRoute = AuthConfiguracoesRouteImport.update({
+  id: '/configuracoes',
+  path: '/configuracoes',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthDashboardRoute = AuthDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthDashboardsRoute = AuthDashboardsRouteImport.update({
+  id: '/dashboards',
+  path: '/dashboards',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthDocumentosRoute = AuthDocumentosRouteImport.update({
+  id: '/documentos',
+  path: '/documentos',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthEvolucaoRoute = AuthEvolucaoRouteImport.update({
+  id: '/evolucao',
+  path: '/evolucao',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthFeedbacksRoute = AuthFeedbacksRouteImport.update({
+  id: '/feedbacks',
+  path: '/feedbacks',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthMeuTerapeutaRoute = AuthMeuTerapeutaRouteImport.update({
+  id: '/meu-terapeuta',
+  path: '/meu-terapeuta',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthOnboardingRoute = AuthOnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthPainelRoute = AuthPainelRouteImport.update({
+  id: '/painel',
+  path: '/painel',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthPaisResponsaveisRoute = AuthPaisResponsaveisRouteImport.update({
+  id: '/pais-responsaveis',
+  path: '/pais-responsaveis',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthPerfilRoute = AuthPerfilRouteImport.update({
+  id: '/perfil',
+  path: '/perfil',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthPremiumRoute = AuthPremiumRouteImport.update({
+  id: '/premium',
+  path: '/premium',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthProfissionaisRoute = AuthProfissionaisRouteImport.update({
+  id: '/profissionais',
+  path: '/profissionais',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthRegistrosRoute = AuthRegistrosRouteImport.update({
+  id: '/registros',
+  path: '/registros',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthSegurancaRoute = AuthSegurancaRouteImport.update({
+  id: '/seguranca',
+  path: '/seguranca',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthSobreRoute = AuthSobreRouteImport.update({
+  id: '/sobre',
+  path: '/sobre',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AvaliacaoFormTokenRoute = AvaliacaoFormTokenRouteImport.update({
+  id: '/avaliacao-form/$token',
+  path: '/avaliacao-form/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastroCompletoTokenRoute = CadastroCompletoTokenRouteImport.update({
+  id: '/cadastro-completo/$token',
+  path: '/cadastro-completo/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompartilhamentoTokenRoute = CompartilhamentoTokenRouteImport.update({
+  id: '/compartilhamento/$token',
+  path: '/compartilhamento/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfirmacaoClinicaTokenRoute = ConfirmacaoClinicaTokenRouteImport.update({
+  id: '/confirmacao-clinica/$token',
+  path: '/confirmacao-clinica/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConviteProfissionalTokenRoute =
+  ConviteProfissionalTokenRouteImport.update({
+    id: '/convite-profissional/$token',
+    path: '/convite-profissional/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ConviteTokenRoute = ConviteTokenRouteImport.update({
   id: '/convite/$token',
   path: '/convite/$token',
@@ -164,140 +295,30 @@ const DescadastroTokenRoute = DescadastroTokenRouteImport.update({
   path: '/descadastro/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ConviteProfissionalTokenRoute =
-  ConviteProfissionalTokenRouteImport.update({
-    id: '/convite-profissional/$token',
-    path: '/convite-profissional/$token',
-    getParentRoute: () => rootRouteImport,
+const FilaEsperaClinicSlugRoute = FilaEsperaClinicSlugRouteImport.update({
+  id: '/fila-espera/$clinicSlug',
+  path: '/fila-espera/$clinicSlug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthAcompanhamentosAccessIdRoute =
+  AuthAcompanhamentosAccessIdRouteImport.update({
+    id: '/acompanhamentos_/$accessId',
+    path: '/acompanhamentos/$accessId',
+    getParentRoute: () => AuthRoute,
   } as any)
-const ConfirmacaoClinicaTokenRoute = ConfirmacaoClinicaTokenRouteImport.update({
-  id: '/confirmacao-clinica/$token',
-  path: '/confirmacao-clinica/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CompartilhamentoTokenRoute = CompartilhamentoTokenRouteImport.update({
-  id: '/compartilhamento/$token',
-  path: '/compartilhamento/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CadastroCompletoTokenRoute = CadastroCompletoTokenRouteImport.update({
-  id: '/cadastro-completo/$token',
-  path: '/cadastro-completo/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AvaliacaoFormTokenRoute = AvaliacaoFormTokenRouteImport.update({
-  id: '/avaliacao-form/$token',
-  path: '/avaliacao-form/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthSobreRoute = AuthSobreRouteImport.update({
-  id: '/sobre',
-  path: '/sobre',
+const AuthAgendaEventIdRoute = AuthAgendaEventIdRouteImport.update({
+  id: '/agenda_/$eventId',
+  path: '/agenda/$eventId',
   getParentRoute: () => AuthRoute,
 } as any)
-const AuthSegurancaRoute = AuthSegurancaRouteImport.update({
-  id: '/seguranca',
-  path: '/seguranca',
+const AuthAgendaBuscaRoute = AuthAgendaBuscaRouteImport.update({
+  id: '/agenda_/busca',
+  path: '/agenda/busca',
   getParentRoute: () => AuthRoute,
 } as any)
-const AuthRegistrosRoute = AuthRegistrosRouteImport.update({
-  id: '/registros',
-  path: '/registros',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthProfissionaisRoute = AuthProfissionaisRouteImport.update({
-  id: '/profissionais',
-  path: '/profissionais',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthPremiumRoute = AuthPremiumRouteImport.update({
-  id: '/premium',
-  path: '/premium',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthPerfilRoute = AuthPerfilRouteImport.update({
-  id: '/perfil',
-  path: '/perfil',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthPaisResponsaveisRoute = AuthPaisResponsaveisRouteImport.update({
-  id: '/pais-responsaveis',
-  path: '/pais-responsaveis',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthPainelRoute = AuthPainelRouteImport.update({
-  id: '/painel',
-  path: '/painel',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthOnboardingRoute = AuthOnboardingRouteImport.update({
-  id: '/onboarding',
-  path: '/onboarding',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthMeuTerapeutaRoute = AuthMeuTerapeutaRouteImport.update({
-  id: '/meu-terapeuta',
-  path: '/meu-terapeuta',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthFeedbacksRoute = AuthFeedbacksRouteImport.update({
-  id: '/feedbacks',
-  path: '/feedbacks',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthEvolucaoRoute = AuthEvolucaoRouteImport.update({
-  id: '/evolucao',
-  path: '/evolucao',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthDocumentosRoute = AuthDocumentosRouteImport.update({
-  id: '/documentos',
-  path: '/documentos',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthDashboardsRoute = AuthDashboardsRouteImport.update({
-  id: '/dashboards',
-  path: '/dashboards',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthDashboardRoute = AuthDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthConfiguracoesRoute = AuthConfiguracoesRouteImport.update({
-  id: '/configuracoes',
-  path: '/configuracoes',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthCompartilhamentosRoute = AuthCompartilhamentosRouteImport.update({
-  id: '/compartilhamentos',
-  path: '/compartilhamentos',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthClinicaRoute = AuthClinicaRouteImport.update({
-  id: '/clinica',
-  path: '/clinica',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthBuscaRoute = AuthBuscaRouteImport.update({
-  id: '/busca',
-  path: '/busca',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthAjudaRoute = AuthAjudaRouteImport.update({
-  id: '/ajuda',
-  path: '/ajuda',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthAgendaRoute = AuthAgendaRouteImport.update({
-  id: '/agenda',
-  path: '/agenda',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthAcompanhamentosRoute = AuthAcompanhamentosRouteImport.update({
-  id: '/acompanhamentos',
-  path: '/acompanhamentos',
+const AuthAgendaOnboardingRoute = AuthAgendaOnboardingRouteImport.update({
+  id: '/agenda_/onboarding',
+  path: '/agenda/onboarding',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthClinicaIndexRoute = AuthClinicaIndexRouteImport.update({
@@ -305,90 +326,14 @@ const AuthClinicaIndexRoute = AuthClinicaIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthClinicaRoute,
 } as any)
-const FilaEsperaClinicSlugConfirmacaoRoute =
-  FilaEsperaClinicSlugConfirmacaoRouteImport.update({
-    id: '/confirmacao',
-    path: '/confirmacao',
-    getParentRoute: () => FilaEsperaClinicSlugRoute,
-  } as any)
-const ConviteClinicaTokenAceitarRoute =
-  ConviteClinicaTokenAceitarRouteImport.update({
-    id: '/convite-clinica/$token/aceitar',
-    path: '/convite-clinica/$token/aceitar',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const AuthProfissionaisProfessionalIdRoute =
-  AuthProfissionaisProfessionalIdRouteImport.update({
-    id: '/profissionais_/$professionalId',
-    path: '/profissionais/$professionalId',
-    getParentRoute: () => AuthRoute,
-  } as any)
-const AuthPremiumAtivadoRoute = AuthPremiumAtivadoRouteImport.update({
-  id: '/ativado',
-  path: '/ativado',
-  getParentRoute: () => AuthPremiumRoute,
-} as any)
-const AuthPaisResponsaveisChildIdRoute =
-  AuthPaisResponsaveisChildIdRouteImport.update({
-    id: '/pais-responsaveis_/$childId',
-    path: '/pais-responsaveis/$childId',
-    getParentRoute: () => AuthRoute,
-  } as any)
-const AuthPacientesNovoRoute = AuthPacientesNovoRouteImport.update({
-  id: '/pacientes_/novo',
-  path: '/pacientes/novo',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthPacienteChildIdRoute = AuthPacienteChildIdRouteImport.update({
-  id: '/paciente/$childId',
-  path: '/paciente/$childId',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthOnboardingTerapeutaRoute = AuthOnboardingTerapeutaRouteImport.update({
-  id: '/terapeuta',
-  path: '/terapeuta',
-  getParentRoute: () => AuthOnboardingRoute,
-} as any)
-const AuthMeuTerapeutaAccessIdRoute =
-  AuthMeuTerapeutaAccessIdRouteImport.update({
-    id: '/meu-terapeuta_/$accessId',
-    path: '/meu-terapeuta/$accessId',
-    getParentRoute: () => AuthRoute,
-  } as any)
-const AuthEvolucaoChildIdRoute = AuthEvolucaoChildIdRouteImport.update({
-  id: '/evolucao_/$childId',
-  path: '/evolucao/$childId',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthCuidadoCompartilhadoChildIdRoute =
-  AuthCuidadoCompartilhadoChildIdRouteImport.update({
-    id: '/cuidado-compartilhado/$childId',
-    path: '/cuidado-compartilhado/$childId',
-    getParentRoute: () => AuthRoute,
-  } as any)
-const AuthClinicaOnboardingRoute = AuthClinicaOnboardingRouteImport.update({
-  id: '/clinica_/onboarding',
-  path: '/clinica/onboarding',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthClinicaGruposRoute = AuthClinicaGruposRouteImport.update({
-  id: '/grupos',
-  path: '/grupos',
+const AuthClinicaAgendaRoute = AuthClinicaAgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
   getParentRoute: () => AuthClinicaRoute,
 } as any)
-const AuthClinicaFinanceiroRoute = AuthClinicaFinanceiroRouteImport.update({
-  id: '/financeiro',
-  path: '/financeiro',
-  getParentRoute: () => AuthClinicaRoute,
-} as any)
-const AuthClinicaFilaRoute = AuthClinicaFilaRouteImport.update({
-  id: '/fila',
-  path: '/fila',
-  getParentRoute: () => AuthClinicaRoute,
-} as any)
-const AuthClinicaEquipeRoute = AuthClinicaEquipeRouteImport.update({
-  id: '/equipe',
-  path: '/equipe',
+const AuthClinicaAvaliacoesRoute = AuthClinicaAvaliacoesRouteImport.update({
+  id: '/avaliacoes',
+  path: '/avaliacoes',
   getParentRoute: () => AuthClinicaRoute,
 } as any)
 const AuthClinicaConfiguracoesRoute =
@@ -397,71 +342,130 @@ const AuthClinicaConfiguracoesRoute =
     path: '/configuracoes',
     getParentRoute: () => AuthClinicaRoute,
   } as any)
-const AuthClinicaAvaliacoesRoute = AuthClinicaAvaliacoesRouteImport.update({
-  id: '/avaliacoes',
-  path: '/avaliacoes',
+const AuthClinicaEquipeRoute = AuthClinicaEquipeRouteImport.update({
+  id: '/equipe',
+  path: '/equipe',
   getParentRoute: () => AuthClinicaRoute,
 } as any)
-const AuthClinicaAgendaRoute = AuthClinicaAgendaRouteImport.update({
-  id: '/agenda',
-  path: '/agenda',
+const AuthClinicaFilaRoute = AuthClinicaFilaRouteImport.update({
+  id: '/fila',
+  path: '/fila',
   getParentRoute: () => AuthClinicaRoute,
 } as any)
-const AuthAgendaOnboardingRoute = AuthAgendaOnboardingRouteImport.update({
-  id: '/agenda_/onboarding',
-  path: '/agenda/onboarding',
+const AuthClinicaFinanceiroRoute = AuthClinicaFinanceiroRouteImport.update({
+  id: '/financeiro',
+  path: '/financeiro',
+  getParentRoute: () => AuthClinicaRoute,
+} as any)
+const AuthClinicaGruposRoute = AuthClinicaGruposRouteImport.update({
+  id: '/grupos',
+  path: '/grupos',
+  getParentRoute: () => AuthClinicaRoute,
+} as any)
+const AuthClinicaOnboardingRoute = AuthClinicaOnboardingRouteImport.update({
+  id: '/clinica_/onboarding',
+  path: '/clinica/onboarding',
   getParentRoute: () => AuthRoute,
 } as any)
-const AuthAgendaBuscaRoute = AuthAgendaBuscaRouteImport.update({
-  id: '/agenda_/busca',
-  path: '/agenda/busca',
+const AuthCuidadoCompartilhadoChildIdRoute =
+  AuthCuidadoCompartilhadoChildIdRouteImport.update({
+    id: '/cuidado-compartilhado/$childId',
+    path: '/cuidado-compartilhado/$childId',
+    getParentRoute: () => AuthRoute,
+  } as any)
+const AuthEvolucaoChildIdRoute = AuthEvolucaoChildIdRouteImport.update({
+  id: '/evolucao_/$childId',
+  path: '/evolucao/$childId',
   getParentRoute: () => AuthRoute,
 } as any)
-const AuthAgendaEventIdRoute = AuthAgendaEventIdRouteImport.update({
-  id: '/agenda_/$eventId',
-  path: '/agenda/$eventId',
+const AuthMeuTerapeutaAccessIdRoute =
+  AuthMeuTerapeutaAccessIdRouteImport.update({
+    id: '/meu-terapeuta_/$accessId',
+    path: '/meu-terapeuta/$accessId',
+    getParentRoute: () => AuthRoute,
+  } as any)
+const AuthOnboardingTerapeutaRoute = AuthOnboardingTerapeutaRouteImport.update({
+  id: '/terapeuta',
+  path: '/terapeuta',
+  getParentRoute: () => AuthOnboardingRoute,
+} as any)
+const AuthPacienteChildIdRoute = AuthPacienteChildIdRouteImport.update({
+  id: '/paciente/$childId',
+  path: '/paciente/$childId',
   getParentRoute: () => AuthRoute,
 } as any)
-const AuthAcompanhamentosAccessIdRoute =
-  AuthAcompanhamentosAccessIdRouteImport.update({
-    id: '/acompanhamentos_/$accessId',
-    path: '/acompanhamentos/$accessId',
+const AuthPacientesNovoRoute = AuthPacientesNovoRouteImport.update({
+  id: '/pacientes_/novo',
+  path: '/pacientes/novo',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthPaisResponsaveisChildIdRoute =
+  AuthPaisResponsaveisChildIdRouteImport.update({
+    id: '/pais-responsaveis_/$childId',
+    path: '/pais-responsaveis/$childId',
     getParentRoute: () => AuthRoute,
   } as any)
-const ApiPublicShareValidateOtpRoute =
-  ApiPublicShareValidateOtpRouteImport.update({
-    id: '/api/public/share/validate-otp',
-    path: '/api/public/share/validate-otp',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicShareRequestOtpRoute =
-  ApiPublicShareRequestOtpRouteImport.update({
-    id: '/api/public/share/request-otp',
-    path: '/api/public/share/request-otp',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicShareDocumentUrlRoute =
-  ApiPublicShareDocumentUrlRouteImport.update({
-    id: '/api/public/share/document-url',
-    path: '/api/public/share/document-url',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const AuthPacienteChildIdMarcosRoute =
-  AuthPacienteChildIdMarcosRouteImport.update({
-    id: '/paciente_/$childId_/marcos',
-    path: '/paciente/$childId/marcos',
+const AuthPremiumAtivadoRoute = AuthPremiumAtivadoRouteImport.update({
+  id: '/ativado',
+  path: '/ativado',
+  getParentRoute: () => AuthPremiumRoute,
+} as any)
+const AuthProfissionaisProfessionalIdRoute =
+  AuthProfissionaisProfessionalIdRouteImport.update({
+    id: '/profissionais_/$professionalId',
+    path: '/profissionais/$professionalId',
     getParentRoute: () => AuthRoute,
   } as any)
-const AuthOnboardingTerapeutaPerfilRoute =
-  AuthOnboardingTerapeutaPerfilRouteImport.update({
-    id: '/onboarding_/terapeuta_/perfil',
-    path: '/onboarding/terapeuta/perfil',
+const ConviteClinicaTokenAceitarRoute =
+  ConviteClinicaTokenAceitarRouteImport.update({
+    id: '/convite-clinica/$token/aceitar',
+    path: '/convite-clinica/$token/aceitar',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const FilaEsperaClinicSlugConfirmacaoRoute =
+  FilaEsperaClinicSlugConfirmacaoRouteImport.update({
+    id: '/confirmacao',
+    path: '/confirmacao',
+    getParentRoute: () => FilaEsperaClinicSlugRoute,
+  } as any)
+const AuthClinicaAgendaReposicoesRoute =
+  AuthClinicaAgendaReposicoesRouteImport.update({
+    id: '/reposicoes',
+    path: '/reposicoes',
+    getParentRoute: () => AuthClinicaAgendaRoute,
+  } as any)
+const AuthClinicaAvaliacoesEntryIdRoute =
+  AuthClinicaAvaliacoesEntryIdRouteImport.update({
+    id: '/$entryId',
+    path: '/$entryId',
+    getParentRoute: () => AuthClinicaAvaliacoesRoute,
+  } as any)
+const AuthClinicaFilaEntryIdRoute = AuthClinicaFilaEntryIdRouteImport.update({
+  id: '/$entryId',
+  path: '/$entryId',
+  getParentRoute: () => AuthClinicaFilaRoute,
+} as any)
+const AuthClinicaGruposGroupIdRoute =
+  AuthClinicaGruposGroupIdRouteImport.update({
+    id: '/$groupId',
+    path: '/$groupId',
+    getParentRoute: () => AuthClinicaGruposRoute,
+  } as any)
+const AuthConviteTerapeutaTokenAceitarRoute =
+  AuthConviteTerapeutaTokenAceitarRouteImport.update({
+    id: '/convite-terapeuta_/$token/aceitar',
+    path: '/convite-terapeuta/$token/aceitar',
     getParentRoute: () => AuthRoute,
   } as any)
-const AuthOnboardingTerapeutaPacientesRoute =
-  AuthOnboardingTerapeutaPacientesRouteImport.update({
-    id: '/onboarding_/terapeuta_/pacientes',
-    path: '/onboarding/terapeuta/pacientes',
+const AuthConviteTokenAceitarRoute = AuthConviteTokenAceitarRouteImport.update({
+  id: '/convite_/$token/aceitar',
+  path: '/convite/$token/aceitar',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthMeuTerapeutaAccessIdEvolucaoRoute =
+  AuthMeuTerapeutaAccessIdEvolucaoRouteImport.update({
+    id: '/meu-terapeuta_/$accessId_/evolucao',
+    path: '/meu-terapeuta/$accessId/evolucao',
     getParentRoute: () => AuthRoute,
   } as any)
 const AuthOnboardingTerapeutaConclusaoRoute =
@@ -470,62 +474,46 @@ const AuthOnboardingTerapeutaConclusaoRoute =
     path: '/onboarding/terapeuta/conclusao',
     getParentRoute: () => AuthRoute,
   } as any)
-const AuthMeuTerapeutaAccessIdEvolucaoRoute =
-  AuthMeuTerapeutaAccessIdEvolucaoRouteImport.update({
-    id: '/meu-terapeuta_/$accessId_/evolucao',
-    path: '/meu-terapeuta/$accessId/evolucao',
+const AuthOnboardingTerapeutaPacientesRoute =
+  AuthOnboardingTerapeutaPacientesRouteImport.update({
+    id: '/onboarding_/terapeuta_/pacientes',
+    path: '/onboarding/terapeuta/pacientes',
     getParentRoute: () => AuthRoute,
   } as any)
-const AuthConviteTokenAceitarRoute = AuthConviteTokenAceitarRouteImport.update({
-  id: '/convite_/$token/aceitar',
-  path: '/convite/$token/aceitar',
-  getParentRoute: () => AuthRoute,
-} as any)
-const AuthConviteTerapeutaTokenAceitarRoute =
-  AuthConviteTerapeutaTokenAceitarRouteImport.update({
-    id: '/convite-terapeuta_/$token/aceitar',
-    path: '/convite-terapeuta/$token/aceitar',
+const AuthOnboardingTerapeutaPerfilRoute =
+  AuthOnboardingTerapeutaPerfilRouteImport.update({
+    id: '/onboarding_/terapeuta_/perfil',
+    path: '/onboarding/terapeuta/perfil',
     getParentRoute: () => AuthRoute,
   } as any)
-const AuthClinicaGruposGroupIdRoute =
-  AuthClinicaGruposGroupIdRouteImport.update({
-    id: '/$groupId',
-    path: '/$groupId',
-    getParentRoute: () => AuthClinicaGruposRoute,
-  } as any)
-const AuthClinicaFilaEntryIdRoute = AuthClinicaFilaEntryIdRouteImport.update({
-  id: '/$entryId',
-  path: '/$entryId',
-  getParentRoute: () => AuthClinicaFilaRoute,
-} as any)
-const AuthClinicaAvaliacoesEntryIdRoute =
-  AuthClinicaAvaliacoesEntryIdRouteImport.update({
-    id: '/$entryId',
-    path: '/$entryId',
-    getParentRoute: () => AuthClinicaAvaliacoesRoute,
-  } as any)
-const AuthClinicaAgendaReposicoesRoute =
-  AuthClinicaAgendaReposicoesRouteImport.update({
-    id: '/reposicoes',
-    path: '/reposicoes',
-    getParentRoute: () => AuthClinicaAgendaRoute,
-  } as any)
-const AuthPacienteChildIdMarcosMarcoIdRoute =
-  AuthPacienteChildIdMarcosMarcoIdRouteImport.update({
-    id: '/paciente_/$childId_/marcos_/$marcoId',
-    path: '/paciente/$childId/marcos/$marcoId',
+const AuthPacienteChildIdMarcosRoute =
+  AuthPacienteChildIdMarcosRouteImport.update({
+    id: '/paciente_/$childId_/marcos',
+    path: '/paciente/$childId/marcos',
     getParentRoute: () => AuthRoute,
   } as any)
-const AuthCuidadoCompartilhadoChildIdAprovarInviteIdRoute =
-  AuthCuidadoCompartilhadoChildIdAprovarInviteIdRouteImport.update({
-    id: '/cuidado-compartilhado_/$childId/aprovar/$inviteId',
-    path: '/cuidado-compartilhado/$childId/aprovar/$inviteId',
-    getParentRoute: () => AuthRoute,
+const ApiPublicShareDocumentUrlRoute =
+  ApiPublicShareDocumentUrlRouteImport.update({
+    id: '/api/public/share/document-url',
+    path: '/api/public/share/document-url',
+    getParentRoute: () => rootRouteImport,
   } as any)
-const AuthAgendaSessaoEventIdRegistroRoute =
-  AuthAgendaSessaoEventIdRegistroRouteImport.update({
-    id: '/agenda_/sessao_/$eventId_/registro',
-    path: '/agenda/sessao/$eventId/registro',
+const ApiPublicShareRequestOtpRoute =
+  ApiPublicShareRequestOtpRouteImport.update({
+    id: '/api/public/share/request-otp',
+    path: '/api/public/share/request-otp',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicShareValidateOtpRoute =
+  ApiPublicShareValidateOtpRouteImport.update({
+    id: '/api/public/share/validate-otp',
+    path: '/api/public/share/validate-otp',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AuthAgendaSessaoEventIdConfirmacaoRoute =
+  AuthAgendaSessaoEventIdConfirmacaoRouteImport.update({
+    id: '/agenda_/sessao_/$eventId_/confirmacao',
+    path: '/agenda/sessao/$eventId/confirmacao',
     getParentRoute: () => AuthRoute,
   } as any)
 const AuthAgendaSessaoEventIdPlanoRoute =
@@ -534,10 +522,22 @@ const AuthAgendaSessaoEventIdPlanoRoute =
     path: '/agenda/sessao/$eventId/plano',
     getParentRoute: () => AuthRoute,
   } as any)
-const AuthAgendaSessaoEventIdConfirmacaoRoute =
-  AuthAgendaSessaoEventIdConfirmacaoRouteImport.update({
-    id: '/agenda_/sessao_/$eventId_/confirmacao',
-    path: '/agenda/sessao/$eventId/confirmacao',
+const AuthAgendaSessaoEventIdRegistroRoute =
+  AuthAgendaSessaoEventIdRegistroRouteImport.update({
+    id: '/agenda_/sessao_/$eventId_/registro',
+    path: '/agenda/sessao/$eventId/registro',
+    getParentRoute: () => AuthRoute,
+  } as any)
+const AuthCuidadoCompartilhadoChildIdAprovarInviteIdRoute =
+  AuthCuidadoCompartilhadoChildIdAprovarInviteIdRouteImport.update({
+    id: '/cuidado-compartilhado_/$childId/aprovar/$inviteId',
+    path: '/cuidado-compartilhado/$childId/aprovar/$inviteId',
+    getParentRoute: () => AuthRoute,
+  } as any)
+const AuthPacienteChildIdMarcosMarcoIdRoute =
+  AuthPacienteChildIdMarcosMarcoIdRouteImport.update({
+    id: '/paciente_/$childId_/marcos_/$marcoId',
+    path: '/paciente/$childId/marcos/$marcoId',
     getParentRoute: () => AuthRoute,
   } as any)
 const AuthPacienteChildIdMarcosMarcoIdMetaGoalIdRoute =
@@ -550,8 +550,8 @@ const AuthPacienteChildIdMarcosMarcoIdMetaGoalIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/cadastro': typeof CadastroRoute
-  '/interesse': typeof InteresseRoute
   '/completar-perfil': typeof CompletarPerfilRoute
+  '/interesse': typeof InteresseRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
@@ -636,8 +636,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/cadastro': typeof CadastroRoute
-  '/interesse': typeof InteresseRoute
   '/completar-perfil': typeof CompletarPerfilRoute
+  '/interesse': typeof InteresseRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
@@ -723,8 +723,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_auth': typeof AuthRouteWithChildren
   '/cadastro': typeof CadastroRoute
-  '/interesse': typeof InteresseRoute
   '/completar-perfil': typeof CompletarPerfilRoute
+  '/interesse': typeof InteresseRoute
   '/login': typeof LoginRoute
   '/privacidade': typeof PrivacidadeRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
@@ -811,8 +811,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/cadastro'
-    | '/interesse'
     | '/completar-perfil'
+    | '/interesse'
     | '/login'
     | '/privacidade'
     | '/recuperar-senha'
@@ -847,6 +847,7 @@ export interface FileRouteTypes {
     | '/confirmacao-clinica/$token'
     | '/convite-profissional/$token'
     | '/convite/$token'
+    | '/descadastro/$token'
     | '/fila-espera/$clinicSlug'
     | '/acompanhamentos/$accessId'
     | '/agenda/$eventId'
@@ -896,8 +897,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/cadastro'
-    | '/interesse'
     | '/completar-perfil'
+    | '/interesse'
     | '/login'
     | '/privacidade'
     | '/recuperar-senha'
@@ -931,6 +932,7 @@ export interface FileRouteTypes {
     | '/confirmacao-clinica/$token'
     | '/convite-profissional/$token'
     | '/convite/$token'
+    | '/descadastro/$token'
     | '/fila-espera/$clinicSlug'
     | '/acompanhamentos/$accessId'
     | '/agenda/$eventId'
@@ -981,8 +983,8 @@ export interface FileRouteTypes {
     | '/'
     | '/_auth'
     | '/cadastro'
-    | '/interesse'
     | '/completar-perfil'
+    | '/interesse'
     | '/login'
     | '/privacidade'
     | '/recuperar-senha'
@@ -1017,6 +1019,7 @@ export interface FileRouteTypes {
     | '/confirmacao-clinica/$token'
     | '/convite-profissional/$token'
     | '/convite/$token'
+    | '/descadastro/$token'
     | '/fila-espera/$clinicSlug'
     | '/_auth/acompanhamentos_/$accessId'
     | '/_auth/agenda_/$eventId'
@@ -1068,8 +1071,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRouteWithChildren
   CadastroRoute: typeof CadastroRoute
-  InteresseRoute: typeof InteresseRoute
   CompletarPerfilRoute: typeof CompletarPerfilRoute
+  InteresseRoute: typeof InteresseRoute
   LoginRoute: typeof LoginRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   RecuperarSenhaRoute: typeof RecuperarSenhaRoute
@@ -1092,67 +1095,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/verificar-conta': {
-      id: '/verificar-conta'
-      path: '/verificar-conta'
-      fullPath: '/verificar-conta'
-      preLoaderRoute: typeof VerificarContaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/termos': {
-      id: '/termos'
-      path: '/termos'
-      fullPath: '/termos'
-      preLoaderRoute: typeof TermosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/redefinir-senha': {
-      id: '/redefinir-senha'
-      path: '/redefinir-senha'
-      fullPath: '/redefinir-senha'
-      preLoaderRoute: typeof RedefinirSenhaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/recuperar-senha': {
-      id: '/recuperar-senha'
-      path: '/recuperar-senha'
-      fullPath: '/recuperar-senha'
-      preLoaderRoute: typeof RecuperarSenhaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/privacidade': {
-      id: '/privacidade'
-      path: '/privacidade'
-      fullPath: '/privacidade'
-      preLoaderRoute: typeof PrivacidadeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/completar-perfil': {
-      id: '/completar-perfil'
-      path: '/completar-perfil'
-      fullPath: '/completar-perfil'
-      preLoaderRoute: typeof CompletarPerfilRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cadastro': {
-      id: '/cadastro'
-      path: '/cadastro'
-      fullPath: '/cadastro'
-      preLoaderRoute: typeof CadastroRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/interesse': {
-      id: '/interesse'
-      path: '/interesse'
-      fullPath: '/interesse'
-      preLoaderRoute: typeof InteresseRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth': {
@@ -1162,18 +1109,256 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/cadastro': {
+      id: '/cadastro'
+      path: '/cadastro'
+      fullPath: '/cadastro'
+      preLoaderRoute: typeof CadastroRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/fila-espera/$clinicSlug': {
-      id: '/fila-espera/$clinicSlug'
-      path: '/fila-espera/$clinicSlug'
-      fullPath: '/fila-espera/$clinicSlug'
-      preLoaderRoute: typeof FilaEsperaClinicSlugRouteImport
+    '/completar-perfil': {
+      id: '/completar-perfil'
+      path: '/completar-perfil'
+      fullPath: '/completar-perfil'
+      preLoaderRoute: typeof CompletarPerfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/interesse': {
+      id: '/interesse'
+      path: '/interesse'
+      fullPath: '/interesse'
+      preLoaderRoute: typeof InteresseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recuperar-senha': {
+      id: '/recuperar-senha'
+      path: '/recuperar-senha'
+      fullPath: '/recuperar-senha'
+      preLoaderRoute: typeof RecuperarSenhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/redefinir-senha': {
+      id: '/redefinir-senha'
+      path: '/redefinir-senha'
+      fullPath: '/redefinir-senha'
+      preLoaderRoute: typeof RedefinirSenhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verificar-conta': {
+      id: '/verificar-conta'
+      path: '/verificar-conta'
+      fullPath: '/verificar-conta'
+      preLoaderRoute: typeof VerificarContaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_auth/acompanhamentos': {
+      id: '/_auth/acompanhamentos'
+      path: '/acompanhamentos'
+      fullPath: '/acompanhamentos'
+      preLoaderRoute: typeof AuthAcompanhamentosRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/agenda': {
+      id: '/_auth/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AuthAgendaRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/ajuda': {
+      id: '/_auth/ajuda'
+      path: '/ajuda'
+      fullPath: '/ajuda'
+      preLoaderRoute: typeof AuthAjudaRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/busca': {
+      id: '/_auth/busca'
+      path: '/busca'
+      fullPath: '/busca'
+      preLoaderRoute: typeof AuthBuscaRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/clinica': {
+      id: '/_auth/clinica'
+      path: '/clinica'
+      fullPath: '/clinica'
+      preLoaderRoute: typeof AuthClinicaRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/compartilhamentos': {
+      id: '/_auth/compartilhamentos'
+      path: '/compartilhamentos'
+      fullPath: '/compartilhamentos'
+      preLoaderRoute: typeof AuthCompartilhamentosRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/configuracoes': {
+      id: '/_auth/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/configuracoes'
+      preLoaderRoute: typeof AuthConfiguracoesRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/dashboard': {
+      id: '/_auth/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthDashboardRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/dashboards': {
+      id: '/_auth/dashboards'
+      path: '/dashboards'
+      fullPath: '/dashboards'
+      preLoaderRoute: typeof AuthDashboardsRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/documentos': {
+      id: '/_auth/documentos'
+      path: '/documentos'
+      fullPath: '/documentos'
+      preLoaderRoute: typeof AuthDocumentosRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/evolucao': {
+      id: '/_auth/evolucao'
+      path: '/evolucao'
+      fullPath: '/evolucao'
+      preLoaderRoute: typeof AuthEvolucaoRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/feedbacks': {
+      id: '/_auth/feedbacks'
+      path: '/feedbacks'
+      fullPath: '/feedbacks'
+      preLoaderRoute: typeof AuthFeedbacksRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/meu-terapeuta': {
+      id: '/_auth/meu-terapeuta'
+      path: '/meu-terapeuta'
+      fullPath: '/meu-terapeuta'
+      preLoaderRoute: typeof AuthMeuTerapeutaRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/onboarding': {
+      id: '/_auth/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof AuthOnboardingRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/painel': {
+      id: '/_auth/painel'
+      path: '/painel'
+      fullPath: '/painel'
+      preLoaderRoute: typeof AuthPainelRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/pais-responsaveis': {
+      id: '/_auth/pais-responsaveis'
+      path: '/pais-responsaveis'
+      fullPath: '/pais-responsaveis'
+      preLoaderRoute: typeof AuthPaisResponsaveisRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/perfil': {
+      id: '/_auth/perfil'
+      path: '/perfil'
+      fullPath: '/perfil'
+      preLoaderRoute: typeof AuthPerfilRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/premium': {
+      id: '/_auth/premium'
+      path: '/premium'
+      fullPath: '/premium'
+      preLoaderRoute: typeof AuthPremiumRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/profissionais': {
+      id: '/_auth/profissionais'
+      path: '/profissionais'
+      fullPath: '/profissionais'
+      preLoaderRoute: typeof AuthProfissionaisRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/registros': {
+      id: '/_auth/registros'
+      path: '/registros'
+      fullPath: '/registros'
+      preLoaderRoute: typeof AuthRegistrosRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/seguranca': {
+      id: '/_auth/seguranca'
+      path: '/seguranca'
+      fullPath: '/seguranca'
+      preLoaderRoute: typeof AuthSegurancaRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/sobre': {
+      id: '/_auth/sobre'
+      path: '/sobre'
+      fullPath: '/sobre'
+      preLoaderRoute: typeof AuthSobreRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/avaliacao-form/$token': {
+      id: '/avaliacao-form/$token'
+      path: '/avaliacao-form/$token'
+      fullPath: '/avaliacao-form/$token'
+      preLoaderRoute: typeof AvaliacaoFormTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastro-completo/$token': {
+      id: '/cadastro-completo/$token'
+      path: '/cadastro-completo/$token'
+      fullPath: '/cadastro-completo/$token'
+      preLoaderRoute: typeof CadastroCompletoTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compartilhamento/$token': {
+      id: '/compartilhamento/$token'
+      path: '/compartilhamento/$token'
+      fullPath: '/compartilhamento/$token'
+      preLoaderRoute: typeof CompartilhamentoTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/confirmacao-clinica/$token': {
+      id: '/confirmacao-clinica/$token'
+      path: '/confirmacao-clinica/$token'
+      fullPath: '/confirmacao-clinica/$token'
+      preLoaderRoute: typeof ConfirmacaoClinicaTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/convite-profissional/$token': {
+      id: '/convite-profissional/$token'
+      path: '/convite-profissional/$token'
+      fullPath: '/convite-profissional/$token'
+      preLoaderRoute: typeof ConviteProfissionalTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/convite/$token': {
@@ -1190,347 +1375,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DescadastroTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/convite-profissional/$token': {
-      id: '/convite-profissional/$token'
-      path: '/convite-profissional/$token'
-      fullPath: '/convite-profissional/$token'
-      preLoaderRoute: typeof ConviteProfissionalTokenRouteImport
+    '/fila-espera/$clinicSlug': {
+      id: '/fila-espera/$clinicSlug'
+      path: '/fila-espera/$clinicSlug'
+      fullPath: '/fila-espera/$clinicSlug'
+      preLoaderRoute: typeof FilaEsperaClinicSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/confirmacao-clinica/$token': {
-      id: '/confirmacao-clinica/$token'
-      path: '/confirmacao-clinica/$token'
-      fullPath: '/confirmacao-clinica/$token'
-      preLoaderRoute: typeof ConfirmacaoClinicaTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/compartilhamento/$token': {
-      id: '/compartilhamento/$token'
-      path: '/compartilhamento/$token'
-      fullPath: '/compartilhamento/$token'
-      preLoaderRoute: typeof CompartilhamentoTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/cadastro-completo/$token': {
-      id: '/cadastro-completo/$token'
-      path: '/cadastro-completo/$token'
-      fullPath: '/cadastro-completo/$token'
-      preLoaderRoute: typeof CadastroCompletoTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/avaliacao-form/$token': {
-      id: '/avaliacao-form/$token'
-      path: '/avaliacao-form/$token'
-      fullPath: '/avaliacao-form/$token'
-      preLoaderRoute: typeof AvaliacaoFormTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_auth/sobre': {
-      id: '/_auth/sobre'
-      path: '/sobre'
-      fullPath: '/sobre'
-      preLoaderRoute: typeof AuthSobreRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/seguranca': {
-      id: '/_auth/seguranca'
-      path: '/seguranca'
-      fullPath: '/seguranca'
-      preLoaderRoute: typeof AuthSegurancaRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/registros': {
-      id: '/_auth/registros'
-      path: '/registros'
-      fullPath: '/registros'
-      preLoaderRoute: typeof AuthRegistrosRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/profissionais': {
-      id: '/_auth/profissionais'
-      path: '/profissionais'
-      fullPath: '/profissionais'
-      preLoaderRoute: typeof AuthProfissionaisRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/premium': {
-      id: '/_auth/premium'
-      path: '/premium'
-      fullPath: '/premium'
-      preLoaderRoute: typeof AuthPremiumRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/perfil': {
-      id: '/_auth/perfil'
-      path: '/perfil'
-      fullPath: '/perfil'
-      preLoaderRoute: typeof AuthPerfilRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/pais-responsaveis': {
-      id: '/_auth/pais-responsaveis'
-      path: '/pais-responsaveis'
-      fullPath: '/pais-responsaveis'
-      preLoaderRoute: typeof AuthPaisResponsaveisRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/painel': {
-      id: '/_auth/painel'
-      path: '/painel'
-      fullPath: '/painel'
-      preLoaderRoute: typeof AuthPainelRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/onboarding': {
-      id: '/_auth/onboarding'
-      path: '/onboarding'
-      fullPath: '/onboarding'
-      preLoaderRoute: typeof AuthOnboardingRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/meu-terapeuta': {
-      id: '/_auth/meu-terapeuta'
-      path: '/meu-terapeuta'
-      fullPath: '/meu-terapeuta'
-      preLoaderRoute: typeof AuthMeuTerapeutaRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/feedbacks': {
-      id: '/_auth/feedbacks'
-      path: '/feedbacks'
-      fullPath: '/feedbacks'
-      preLoaderRoute: typeof AuthFeedbacksRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/evolucao': {
-      id: '/_auth/evolucao'
-      path: '/evolucao'
-      fullPath: '/evolucao'
-      preLoaderRoute: typeof AuthEvolucaoRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/documentos': {
-      id: '/_auth/documentos'
-      path: '/documentos'
-      fullPath: '/documentos'
-      preLoaderRoute: typeof AuthDocumentosRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/dashboards': {
-      id: '/_auth/dashboards'
-      path: '/dashboards'
-      fullPath: '/dashboards'
-      preLoaderRoute: typeof AuthDashboardsRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/dashboard': {
-      id: '/_auth/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthDashboardRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/configuracoes': {
-      id: '/_auth/configuracoes'
-      path: '/configuracoes'
-      fullPath: '/configuracoes'
-      preLoaderRoute: typeof AuthConfiguracoesRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/compartilhamentos': {
-      id: '/_auth/compartilhamentos'
-      path: '/compartilhamentos'
-      fullPath: '/compartilhamentos'
-      preLoaderRoute: typeof AuthCompartilhamentosRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/clinica': {
-      id: '/_auth/clinica'
-      path: '/clinica'
-      fullPath: '/clinica'
-      preLoaderRoute: typeof AuthClinicaRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/busca': {
-      id: '/_auth/busca'
-      path: '/busca'
-      fullPath: '/busca'
-      preLoaderRoute: typeof AuthBuscaRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/ajuda': {
-      id: '/_auth/ajuda'
-      path: '/ajuda'
-      fullPath: '/ajuda'
-      preLoaderRoute: typeof AuthAjudaRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/agenda': {
-      id: '/_auth/agenda'
-      path: '/agenda'
-      fullPath: '/agenda'
-      preLoaderRoute: typeof AuthAgendaRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/acompanhamentos': {
-      id: '/_auth/acompanhamentos'
-      path: '/acompanhamentos'
-      fullPath: '/acompanhamentos'
-      preLoaderRoute: typeof AuthAcompanhamentosRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/clinica/': {
-      id: '/_auth/clinica/'
-      path: '/'
-      fullPath: '/clinica/'
-      preLoaderRoute: typeof AuthClinicaIndexRouteImport
-      parentRoute: typeof AuthClinicaRoute
-    }
-    '/fila-espera/$clinicSlug/confirmacao': {
-      id: '/fila-espera/$clinicSlug/confirmacao'
-      path: '/confirmacao'
-      fullPath: '/fila-espera/$clinicSlug/confirmacao'
-      preLoaderRoute: typeof FilaEsperaClinicSlugConfirmacaoRouteImport
-      parentRoute: typeof FilaEsperaClinicSlugRoute
-    }
-    '/convite-clinica/$token/aceitar': {
-      id: '/convite-clinica/$token/aceitar'
-      path: '/convite-clinica/$token/aceitar'
-      fullPath: '/convite-clinica/$token/aceitar'
-      preLoaderRoute: typeof ConviteClinicaTokenAceitarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_auth/profissionais_/$professionalId': {
-      id: '/_auth/profissionais_/$professionalId'
-      path: '/profissionais/$professionalId'
-      fullPath: '/profissionais/$professionalId'
-      preLoaderRoute: typeof AuthProfissionaisProfessionalIdRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/premium/ativado': {
-      id: '/_auth/premium/ativado'
-      path: '/ativado'
-      fullPath: '/premium/ativado'
-      preLoaderRoute: typeof AuthPremiumAtivadoRouteImport
-      parentRoute: typeof AuthPremiumRoute
-    }
-    '/_auth/pais-responsaveis_/$childId': {
-      id: '/_auth/pais-responsaveis_/$childId'
-      path: '/pais-responsaveis/$childId'
-      fullPath: '/pais-responsaveis/$childId'
-      preLoaderRoute: typeof AuthPaisResponsaveisChildIdRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/pacientes_/novo': {
-      id: '/_auth/pacientes_/novo'
-      path: '/pacientes/novo'
-      fullPath: '/pacientes/novo'
-      preLoaderRoute: typeof AuthPacientesNovoRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/paciente/$childId': {
-      id: '/_auth/paciente/$childId'
-      path: '/paciente/$childId'
-      fullPath: '/paciente/$childId'
-      preLoaderRoute: typeof AuthPacienteChildIdRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/onboarding/terapeuta': {
-      id: '/_auth/onboarding/terapeuta'
-      path: '/terapeuta'
-      fullPath: '/onboarding/terapeuta'
-      preLoaderRoute: typeof AuthOnboardingTerapeutaRouteImport
-      parentRoute: typeof AuthOnboardingRoute
-    }
-    '/_auth/meu-terapeuta_/$accessId': {
-      id: '/_auth/meu-terapeuta_/$accessId'
-      path: '/meu-terapeuta/$accessId'
-      fullPath: '/meu-terapeuta/$accessId'
-      preLoaderRoute: typeof AuthMeuTerapeutaAccessIdRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/evolucao_/$childId': {
-      id: '/_auth/evolucao_/$childId'
-      path: '/evolucao/$childId'
-      fullPath: '/evolucao/$childId'
-      preLoaderRoute: typeof AuthEvolucaoChildIdRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/cuidado-compartilhado/$childId': {
-      id: '/_auth/cuidado-compartilhado/$childId'
-      path: '/cuidado-compartilhado/$childId'
-      fullPath: '/cuidado-compartilhado/$childId'
-      preLoaderRoute: typeof AuthCuidadoCompartilhadoChildIdRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/clinica_/onboarding': {
-      id: '/_auth/clinica_/onboarding'
-      path: '/clinica/onboarding'
-      fullPath: '/clinica/onboarding'
-      preLoaderRoute: typeof AuthClinicaOnboardingRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/clinica/grupos': {
-      id: '/_auth/clinica/grupos'
-      path: '/grupos'
-      fullPath: '/clinica/grupos'
-      preLoaderRoute: typeof AuthClinicaGruposRouteImport
-      parentRoute: typeof AuthClinicaRoute
-    }
-    '/_auth/clinica/financeiro': {
-      id: '/_auth/clinica/financeiro'
-      path: '/financeiro'
-      fullPath: '/clinica/financeiro'
-      preLoaderRoute: typeof AuthClinicaFinanceiroRouteImport
-      parentRoute: typeof AuthClinicaRoute
-    }
-    '/_auth/clinica/fila': {
-      id: '/_auth/clinica/fila'
-      path: '/fila'
-      fullPath: '/clinica/fila'
-      preLoaderRoute: typeof AuthClinicaFilaRouteImport
-      parentRoute: typeof AuthClinicaRoute
-    }
-    '/_auth/clinica/equipe': {
-      id: '/_auth/clinica/equipe'
-      path: '/equipe'
-      fullPath: '/clinica/equipe'
-      preLoaderRoute: typeof AuthClinicaEquipeRouteImport
-      parentRoute: typeof AuthClinicaRoute
-    }
-    '/_auth/clinica/configuracoes': {
-      id: '/_auth/clinica/configuracoes'
-      path: '/configuracoes'
-      fullPath: '/clinica/configuracoes'
-      preLoaderRoute: typeof AuthClinicaConfiguracoesRouteImport
-      parentRoute: typeof AuthClinicaRoute
-    }
-    '/_auth/clinica/avaliacoes': {
-      id: '/_auth/clinica/avaliacoes'
-      path: '/avaliacoes'
-      fullPath: '/clinica/avaliacoes'
-      preLoaderRoute: typeof AuthClinicaAvaliacoesRouteImport
-      parentRoute: typeof AuthClinicaRoute
-    }
-    '/_auth/clinica/agenda': {
-      id: '/_auth/clinica/agenda'
-      path: '/agenda'
-      fullPath: '/clinica/agenda'
-      preLoaderRoute: typeof AuthClinicaAgendaRouteImport
-      parentRoute: typeof AuthClinicaRoute
-    }
-    '/_auth/agenda_/onboarding': {
-      id: '/_auth/agenda_/onboarding'
-      path: '/agenda/onboarding'
-      fullPath: '/agenda/onboarding'
-      preLoaderRoute: typeof AuthAgendaOnboardingRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/agenda_/busca': {
-      id: '/_auth/agenda_/busca'
-      path: '/agenda/busca'
-      fullPath: '/agenda/busca'
-      preLoaderRoute: typeof AuthAgendaBuscaRouteImport
+    '/_auth/acompanhamentos_/$accessId': {
+      id: '/_auth/acompanhamentos_/$accessId'
+      path: '/acompanhamentos/$accessId'
+      fullPath: '/acompanhamentos/$accessId'
+      preLoaderRoute: typeof AuthAcompanhamentosAccessIdRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/agenda_/$eventId': {
@@ -1540,67 +1396,193 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthAgendaEventIdRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/_auth/acompanhamentos_/$accessId': {
-      id: '/_auth/acompanhamentos_/$accessId'
-      path: '/acompanhamentos/$accessId'
-      fullPath: '/acompanhamentos/$accessId'
-      preLoaderRoute: typeof AuthAcompanhamentosAccessIdRouteImport
+    '/_auth/agenda_/busca': {
+      id: '/_auth/agenda_/busca'
+      path: '/agenda/busca'
+      fullPath: '/agenda/busca'
+      preLoaderRoute: typeof AuthAgendaBuscaRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/api/public/share/validate-otp': {
-      id: '/api/public/share/validate-otp'
-      path: '/api/public/share/validate-otp'
-      fullPath: '/api/public/share/validate-otp'
-      preLoaderRoute: typeof ApiPublicShareValidateOtpRouteImport
+    '/_auth/agenda_/onboarding': {
+      id: '/_auth/agenda_/onboarding'
+      path: '/agenda/onboarding'
+      fullPath: '/agenda/onboarding'
+      preLoaderRoute: typeof AuthAgendaOnboardingRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/clinica/': {
+      id: '/_auth/clinica/'
+      path: '/'
+      fullPath: '/clinica/'
+      preLoaderRoute: typeof AuthClinicaIndexRouteImport
+      parentRoute: typeof AuthClinicaRoute
+    }
+    '/_auth/clinica/agenda': {
+      id: '/_auth/clinica/agenda'
+      path: '/agenda'
+      fullPath: '/clinica/agenda'
+      preLoaderRoute: typeof AuthClinicaAgendaRouteImport
+      parentRoute: typeof AuthClinicaRoute
+    }
+    '/_auth/clinica/avaliacoes': {
+      id: '/_auth/clinica/avaliacoes'
+      path: '/avaliacoes'
+      fullPath: '/clinica/avaliacoes'
+      preLoaderRoute: typeof AuthClinicaAvaliacoesRouteImport
+      parentRoute: typeof AuthClinicaRoute
+    }
+    '/_auth/clinica/configuracoes': {
+      id: '/_auth/clinica/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/clinica/configuracoes'
+      preLoaderRoute: typeof AuthClinicaConfiguracoesRouteImport
+      parentRoute: typeof AuthClinicaRoute
+    }
+    '/_auth/clinica/equipe': {
+      id: '/_auth/clinica/equipe'
+      path: '/equipe'
+      fullPath: '/clinica/equipe'
+      preLoaderRoute: typeof AuthClinicaEquipeRouteImport
+      parentRoute: typeof AuthClinicaRoute
+    }
+    '/_auth/clinica/fila': {
+      id: '/_auth/clinica/fila'
+      path: '/fila'
+      fullPath: '/clinica/fila'
+      preLoaderRoute: typeof AuthClinicaFilaRouteImport
+      parentRoute: typeof AuthClinicaRoute
+    }
+    '/_auth/clinica/financeiro': {
+      id: '/_auth/clinica/financeiro'
+      path: '/financeiro'
+      fullPath: '/clinica/financeiro'
+      preLoaderRoute: typeof AuthClinicaFinanceiroRouteImport
+      parentRoute: typeof AuthClinicaRoute
+    }
+    '/_auth/clinica/grupos': {
+      id: '/_auth/clinica/grupos'
+      path: '/grupos'
+      fullPath: '/clinica/grupos'
+      preLoaderRoute: typeof AuthClinicaGruposRouteImport
+      parentRoute: typeof AuthClinicaRoute
+    }
+    '/_auth/clinica_/onboarding': {
+      id: '/_auth/clinica_/onboarding'
+      path: '/clinica/onboarding'
+      fullPath: '/clinica/onboarding'
+      preLoaderRoute: typeof AuthClinicaOnboardingRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/cuidado-compartilhado/$childId': {
+      id: '/_auth/cuidado-compartilhado/$childId'
+      path: '/cuidado-compartilhado/$childId'
+      fullPath: '/cuidado-compartilhado/$childId'
+      preLoaderRoute: typeof AuthCuidadoCompartilhadoChildIdRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/evolucao_/$childId': {
+      id: '/_auth/evolucao_/$childId'
+      path: '/evolucao/$childId'
+      fullPath: '/evolucao/$childId'
+      preLoaderRoute: typeof AuthEvolucaoChildIdRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/meu-terapeuta_/$accessId': {
+      id: '/_auth/meu-terapeuta_/$accessId'
+      path: '/meu-terapeuta/$accessId'
+      fullPath: '/meu-terapeuta/$accessId'
+      preLoaderRoute: typeof AuthMeuTerapeutaAccessIdRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/onboarding/terapeuta': {
+      id: '/_auth/onboarding/terapeuta'
+      path: '/terapeuta'
+      fullPath: '/onboarding/terapeuta'
+      preLoaderRoute: typeof AuthOnboardingTerapeutaRouteImport
+      parentRoute: typeof AuthOnboardingRoute
+    }
+    '/_auth/paciente/$childId': {
+      id: '/_auth/paciente/$childId'
+      path: '/paciente/$childId'
+      fullPath: '/paciente/$childId'
+      preLoaderRoute: typeof AuthPacienteChildIdRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/pacientes_/novo': {
+      id: '/_auth/pacientes_/novo'
+      path: '/pacientes/novo'
+      fullPath: '/pacientes/novo'
+      preLoaderRoute: typeof AuthPacientesNovoRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/pais-responsaveis_/$childId': {
+      id: '/_auth/pais-responsaveis_/$childId'
+      path: '/pais-responsaveis/$childId'
+      fullPath: '/pais-responsaveis/$childId'
+      preLoaderRoute: typeof AuthPaisResponsaveisChildIdRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/premium/ativado': {
+      id: '/_auth/premium/ativado'
+      path: '/ativado'
+      fullPath: '/premium/ativado'
+      preLoaderRoute: typeof AuthPremiumAtivadoRouteImport
+      parentRoute: typeof AuthPremiumRoute
+    }
+    '/_auth/profissionais_/$professionalId': {
+      id: '/_auth/profissionais_/$professionalId'
+      path: '/profissionais/$professionalId'
+      fullPath: '/profissionais/$professionalId'
+      preLoaderRoute: typeof AuthProfissionaisProfessionalIdRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/convite-clinica/$token/aceitar': {
+      id: '/convite-clinica/$token/aceitar'
+      path: '/convite-clinica/$token/aceitar'
+      fullPath: '/convite-clinica/$token/aceitar'
+      preLoaderRoute: typeof ConviteClinicaTokenAceitarRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/share/request-otp': {
-      id: '/api/public/share/request-otp'
-      path: '/api/public/share/request-otp'
-      fullPath: '/api/public/share/request-otp'
-      preLoaderRoute: typeof ApiPublicShareRequestOtpRouteImport
-      parentRoute: typeof rootRouteImport
+    '/fila-espera/$clinicSlug/confirmacao': {
+      id: '/fila-espera/$clinicSlug/confirmacao'
+      path: '/confirmacao'
+      fullPath: '/fila-espera/$clinicSlug/confirmacao'
+      preLoaderRoute: typeof FilaEsperaClinicSlugConfirmacaoRouteImport
+      parentRoute: typeof FilaEsperaClinicSlugRoute
     }
-    '/api/public/share/document-url': {
-      id: '/api/public/share/document-url'
-      path: '/api/public/share/document-url'
-      fullPath: '/api/public/share/document-url'
-      preLoaderRoute: typeof ApiPublicShareDocumentUrlRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_auth/clinica/agenda/reposicoes': {
+      id: '/_auth/clinica/agenda/reposicoes'
+      path: '/reposicoes'
+      fullPath: '/clinica/agenda/reposicoes'
+      preLoaderRoute: typeof AuthClinicaAgendaReposicoesRouteImport
+      parentRoute: typeof AuthClinicaAgendaRoute
     }
-    '/_auth/paciente_/$childId_/marcos': {
-      id: '/_auth/paciente_/$childId_/marcos'
-      path: '/paciente/$childId/marcos'
-      fullPath: '/paciente/$childId/marcos'
-      preLoaderRoute: typeof AuthPacienteChildIdMarcosRouteImport
-      parentRoute: typeof AuthRoute
+    '/_auth/clinica/avaliacoes/$entryId': {
+      id: '/_auth/clinica/avaliacoes/$entryId'
+      path: '/$entryId'
+      fullPath: '/clinica/avaliacoes/$entryId'
+      preLoaderRoute: typeof AuthClinicaAvaliacoesEntryIdRouteImport
+      parentRoute: typeof AuthClinicaAvaliacoesRoute
     }
-    '/_auth/onboarding_/terapeuta_/perfil': {
-      id: '/_auth/onboarding_/terapeuta_/perfil'
-      path: '/onboarding/terapeuta/perfil'
-      fullPath: '/onboarding/terapeuta/perfil'
-      preLoaderRoute: typeof AuthOnboardingTerapeutaPerfilRouteImport
-      parentRoute: typeof AuthRoute
+    '/_auth/clinica/fila/$entryId': {
+      id: '/_auth/clinica/fila/$entryId'
+      path: '/$entryId'
+      fullPath: '/clinica/fila/$entryId'
+      preLoaderRoute: typeof AuthClinicaFilaEntryIdRouteImport
+      parentRoute: typeof AuthClinicaFilaRoute
     }
-    '/_auth/onboarding_/terapeuta_/pacientes': {
-      id: '/_auth/onboarding_/terapeuta_/pacientes'
-      path: '/onboarding/terapeuta/pacientes'
-      fullPath: '/onboarding/terapeuta/pacientes'
-      preLoaderRoute: typeof AuthOnboardingTerapeutaPacientesRouteImport
-      parentRoute: typeof AuthRoute
+    '/_auth/clinica/grupos/$groupId': {
+      id: '/_auth/clinica/grupos/$groupId'
+      path: '/$groupId'
+      fullPath: '/clinica/grupos/$groupId'
+      preLoaderRoute: typeof AuthClinicaGruposGroupIdRouteImport
+      parentRoute: typeof AuthClinicaGruposRoute
     }
-    '/_auth/onboarding_/terapeuta_/conclusao': {
-      id: '/_auth/onboarding_/terapeuta_/conclusao'
-      path: '/onboarding/terapeuta/conclusao'
-      fullPath: '/onboarding/terapeuta/conclusao'
-      preLoaderRoute: typeof AuthOnboardingTerapeutaConclusaoRouteImport
-      parentRoute: typeof AuthRoute
-    }
-    '/_auth/meu-terapeuta_/$accessId_/evolucao': {
-      id: '/_auth/meu-terapeuta_/$accessId_/evolucao'
-      path: '/meu-terapeuta/$accessId/evolucao'
-      fullPath: '/meu-terapeuta/$accessId/evolucao'
-      preLoaderRoute: typeof AuthMeuTerapeutaAccessIdEvolucaoRouteImport
+    '/_auth/convite-terapeuta_/$token/aceitar': {
+      id: '/_auth/convite-terapeuta_/$token/aceitar'
+      path: '/convite-terapeuta/$token/aceitar'
+      fullPath: '/convite-terapeuta/$token/aceitar'
+      preLoaderRoute: typeof AuthConviteTerapeutaTokenAceitarRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/convite_/$token/aceitar': {
@@ -1610,60 +1592,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthConviteTokenAceitarRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/_auth/convite-terapeuta_/$token/aceitar': {
-      id: '/_auth/convite-terapeuta_/$token/aceitar'
-      path: '/convite-terapeuta/$token/aceitar'
-      fullPath: '/convite-terapeuta/$token/aceitar'
-      preLoaderRoute: typeof AuthConviteTerapeutaTokenAceitarRouteImport
+    '/_auth/meu-terapeuta_/$accessId_/evolucao': {
+      id: '/_auth/meu-terapeuta_/$accessId_/evolucao'
+      path: '/meu-terapeuta/$accessId/evolucao'
+      fullPath: '/meu-terapeuta/$accessId/evolucao'
+      preLoaderRoute: typeof AuthMeuTerapeutaAccessIdEvolucaoRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/_auth/clinica/grupos/$groupId': {
-      id: '/_auth/clinica/grupos/$groupId'
-      path: '/$groupId'
-      fullPath: '/clinica/grupos/$groupId'
-      preLoaderRoute: typeof AuthClinicaGruposGroupIdRouteImport
-      parentRoute: typeof AuthClinicaGruposRoute
-    }
-    '/_auth/clinica/fila/$entryId': {
-      id: '/_auth/clinica/fila/$entryId'
-      path: '/$entryId'
-      fullPath: '/clinica/fila/$entryId'
-      preLoaderRoute: typeof AuthClinicaFilaEntryIdRouteImport
-      parentRoute: typeof AuthClinicaFilaRoute
-    }
-    '/_auth/clinica/avaliacoes/$entryId': {
-      id: '/_auth/clinica/avaliacoes/$entryId'
-      path: '/$entryId'
-      fullPath: '/clinica/avaliacoes/$entryId'
-      preLoaderRoute: typeof AuthClinicaAvaliacoesEntryIdRouteImport
-      parentRoute: typeof AuthClinicaAvaliacoesRoute
-    }
-    '/_auth/clinica/agenda/reposicoes': {
-      id: '/_auth/clinica/agenda/reposicoes'
-      path: '/reposicoes'
-      fullPath: '/clinica/agenda/reposicoes'
-      preLoaderRoute: typeof AuthClinicaAgendaReposicoesRouteImport
-      parentRoute: typeof AuthClinicaAgendaRoute
-    }
-    '/_auth/paciente_/$childId_/marcos_/$marcoId': {
-      id: '/_auth/paciente_/$childId_/marcos_/$marcoId'
-      path: '/paciente/$childId/marcos/$marcoId'
-      fullPath: '/paciente/$childId/marcos/$marcoId'
-      preLoaderRoute: typeof AuthPacienteChildIdMarcosMarcoIdRouteImport
+    '/_auth/onboarding_/terapeuta_/conclusao': {
+      id: '/_auth/onboarding_/terapeuta_/conclusao'
+      path: '/onboarding/terapeuta/conclusao'
+      fullPath: '/onboarding/terapeuta/conclusao'
+      preLoaderRoute: typeof AuthOnboardingTerapeutaConclusaoRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/_auth/cuidado-compartilhado_/$childId/aprovar/$inviteId': {
-      id: '/_auth/cuidado-compartilhado_/$childId/aprovar/$inviteId'
-      path: '/cuidado-compartilhado/$childId/aprovar/$inviteId'
-      fullPath: '/cuidado-compartilhado/$childId/aprovar/$inviteId'
-      preLoaderRoute: typeof AuthCuidadoCompartilhadoChildIdAprovarInviteIdRouteImport
+    '/_auth/onboarding_/terapeuta_/pacientes': {
+      id: '/_auth/onboarding_/terapeuta_/pacientes'
+      path: '/onboarding/terapeuta/pacientes'
+      fullPath: '/onboarding/terapeuta/pacientes'
+      preLoaderRoute: typeof AuthOnboardingTerapeutaPacientesRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/_auth/agenda_/sessao_/$eventId_/registro': {
-      id: '/_auth/agenda_/sessao_/$eventId_/registro'
-      path: '/agenda/sessao/$eventId/registro'
-      fullPath: '/agenda/sessao/$eventId/registro'
-      preLoaderRoute: typeof AuthAgendaSessaoEventIdRegistroRouteImport
+    '/_auth/onboarding_/terapeuta_/perfil': {
+      id: '/_auth/onboarding_/terapeuta_/perfil'
+      path: '/onboarding/terapeuta/perfil'
+      fullPath: '/onboarding/terapeuta/perfil'
+      preLoaderRoute: typeof AuthOnboardingTerapeutaPerfilRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/paciente_/$childId_/marcos': {
+      id: '/_auth/paciente_/$childId_/marcos'
+      path: '/paciente/$childId/marcos'
+      fullPath: '/paciente/$childId/marcos'
+      preLoaderRoute: typeof AuthPacienteChildIdMarcosRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/api/public/share/document-url': {
+      id: '/api/public/share/document-url'
+      path: '/api/public/share/document-url'
+      fullPath: '/api/public/share/document-url'
+      preLoaderRoute: typeof ApiPublicShareDocumentUrlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/share/request-otp': {
+      id: '/api/public/share/request-otp'
+      path: '/api/public/share/request-otp'
+      fullPath: '/api/public/share/request-otp'
+      preLoaderRoute: typeof ApiPublicShareRequestOtpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/share/validate-otp': {
+      id: '/api/public/share/validate-otp'
+      path: '/api/public/share/validate-otp'
+      fullPath: '/api/public/share/validate-otp'
+      preLoaderRoute: typeof ApiPublicShareValidateOtpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_auth/agenda_/sessao_/$eventId_/confirmacao': {
+      id: '/_auth/agenda_/sessao_/$eventId_/confirmacao'
+      path: '/agenda/sessao/$eventId/confirmacao'
+      fullPath: '/agenda/sessao/$eventId/confirmacao'
+      preLoaderRoute: typeof AuthAgendaSessaoEventIdConfirmacaoRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/agenda_/sessao_/$eventId_/plano': {
@@ -1673,11 +1662,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthAgendaSessaoEventIdPlanoRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/_auth/agenda_/sessao_/$eventId_/confirmacao': {
-      id: '/_auth/agenda_/sessao_/$eventId_/confirmacao'
-      path: '/agenda/sessao/$eventId/confirmacao'
-      fullPath: '/agenda/sessao/$eventId/confirmacao'
-      preLoaderRoute: typeof AuthAgendaSessaoEventIdConfirmacaoRouteImport
+    '/_auth/agenda_/sessao_/$eventId_/registro': {
+      id: '/_auth/agenda_/sessao_/$eventId_/registro'
+      path: '/agenda/sessao/$eventId/registro'
+      fullPath: '/agenda/sessao/$eventId/registro'
+      preLoaderRoute: typeof AuthAgendaSessaoEventIdRegistroRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/cuidado-compartilhado_/$childId/aprovar/$inviteId': {
+      id: '/_auth/cuidado-compartilhado_/$childId/aprovar/$inviteId'
+      path: '/cuidado-compartilhado/$childId/aprovar/$inviteId'
+      fullPath: '/cuidado-compartilhado/$childId/aprovar/$inviteId'
+      preLoaderRoute: typeof AuthCuidadoCompartilhadoChildIdAprovarInviteIdRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/paciente_/$childId_/marcos_/$marcoId': {
+      id: '/_auth/paciente_/$childId_/marcos_/$marcoId'
+      path: '/paciente/$childId/marcos/$marcoId'
+      fullPath: '/paciente/$childId/marcos/$marcoId'
+      preLoaderRoute: typeof AuthPacienteChildIdMarcosMarcoIdRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/paciente_/$childId_/marcos_/$marcoId_/meta_/$goalId': {
@@ -1907,8 +1910,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRouteWithChildren,
   CadastroRoute: CadastroRoute,
-  InteresseRoute: InteresseRoute,
   CompletarPerfilRoute: CompletarPerfilRoute,
+  InteresseRoute: InteresseRoute,
   LoginRoute: LoginRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   RecuperarSenhaRoute: RecuperarSenhaRoute,
