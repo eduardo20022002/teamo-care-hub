@@ -1,7 +1,7 @@
 /// <reference types="node" />
-// Testes dos helpers de data. Rodam com `npm test` (node --test, sem dependências).
+// Testes dos helpers de data. Rodam com `npm test` (vitest).
 // Devem passar em qualquer fuso da máquina: TZ=UTC npm test, TZ=Asia/Tokyo npm test.
-import { describe, it } from "node:test";
+import { describe, it } from "vitest";
 import assert from "node:assert/strict";
 import {
   APP_TIME_ZONE,
