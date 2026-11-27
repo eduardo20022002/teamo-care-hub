@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Loader2, Bell, Pencil } from "lucide-react";
 
 function formatDuration(minutes: number): string {
@@ -26,6 +26,7 @@ export const Route = createFileRoute("/_auth/agenda_/sessao_/$eventId_/confirmac
 });
 
 function SessionConfirmPage() {
+  const fieldId = useId();
   const navigate = useNavigate();
   const { eventId } = Route.useParams();
   const confirm = useConfirmSession();
@@ -175,7 +176,10 @@ function SessionConfirmPage() {
         {happened && (
           <div className="flex flex-col gap-4 mb-6">
             <div>
-              <label className="block text-sm font-medium text-[#374151] mb-1.5">
+              <label
+                htmlFor={`${fieldId}-duration`}
+                className="block text-sm font-medium text-[#374151] mb-1.5"
+              >
                 Duração
               </label>
               {!editingDuration ? (
@@ -208,6 +212,7 @@ function SessionConfirmPage() {
               ) : (
                 <div className="flex items-center gap-2">
                   <input
+                    id={`${fieldId}-duration`}
                     type="number"
                     min={1}
                     max={durationUnit === "hours" ? 8 : 480}
@@ -217,6 +222,7 @@ function SessionConfirmPage() {
                     autoFocus
                   />
                   <select
+                    aria-label="Unidade da duração"
                     value={durationUnit}
                     onChange={(e) => {
                       const newUnit = e.target.value as "minutes" | "hours";
@@ -256,11 +262,15 @@ function SessionConfirmPage() {
               )}
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#374151] mb-1.5">
+              <label
+                htmlFor={`${fieldId}-start`}
+                className="block text-sm font-medium text-[#374151] mb-1.5"
+              >
                 Horário de início real{" "}
                 <span className="text-[#9CA3AF] font-normal">(opcional)</span>
               </label>
               <input
+                id={`${fieldId}-start`}
                 type="time"
                 value={actualStartTime}
                 onChange={(e) => setActualStartTime(e.target.value)}
@@ -274,11 +284,15 @@ function SessionConfirmPage() {
         {isMissed && (
           <div className="flex flex-col gap-4 mb-6">
             <div>
-              <label className="block text-sm font-medium text-[#374151] mb-1.5">
+              <label
+                htmlFor={`${fieldId}-absence`}
+                className="block text-sm font-medium text-[#374151] mb-1.5"
+              >
                 Motivo da falta{" "}
                 <span className="text-[#9CA3AF] font-normal">(opcional)</span>
               </label>
               <textarea
+                id={`${fieldId}-absence`}
                 rows={2}
                 placeholder="Ex: Criança estava doente…"
                 value={absenceReason}

@@ -204,6 +204,7 @@ function AgendaSearchPage() {
               <Search size={18} strokeWidth={1.8} color="#4F46E5" />
               <input
                 type="search"
+                aria-label="Buscar"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Buscar em tudo: anotações, compromissos, documentos…"

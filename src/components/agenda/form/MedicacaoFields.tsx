@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { TYPE_STYLES } from "@/lib/agenda/tokens";
 import type {
   MedicacaoMoment,
@@ -76,6 +77,7 @@ interface Props {
 }
 
 export function MedicacaoFields({ data, onChange, disabled }: Props) {
+  const fieldId = useId();
   const color = TYPE_STYLES.medicacao.col;
   const tint = TYPE_STYLES.medicacao.tint;
   const set = <K extends keyof MedicacaoTypeData>(
@@ -108,10 +110,11 @@ export function MedicacaoFields({ data, onChange, disabled }: Props) {
     <div className="flex flex-col gap-3.5">
       {/* Nome do medicamento + autocomplete */}
       <div>
-        <FieldLabel>Nome do medicamento</FieldLabel>
+        <FieldLabel htmlFor={`${fieldId}-name`}>Nome do medicamento</FieldLabel>
         <input
+          id={`${fieldId}-name`}
           type="text"
-          list="med-suggestions"
+          list={`${fieldId}-med-suggestions`}
           value={data.medicationName}
           onChange={(e) => set("medicationName", e.target.value)}
           placeholder="Ex.: Risperidona"
@@ -120,7 +123,7 @@ export function MedicacaoFields({ data, onChange, disabled }: Props) {
           className={inputClasses()}
           style={{ color: "#0F172A" }}
         />
-        <datalist id="med-suggestions">
+        <datalist id={`${fieldId}-med-suggestions`}>
           {COMMON_MEDS.map((m) => (
             <option key={m} value={m} />
           ))}
@@ -129,9 +132,10 @@ export function MedicacaoFields({ data, onChange, disabled }: Props) {
 
       {/* Dose + unidade */}
       <div>
-        <FieldLabel>Dose</FieldLabel>
+        <FieldLabel htmlFor={`${fieldId}-dose`}>Dose</FieldLabel>
         <div className="flex gap-2">
           <input
+            id={`${fieldId}-dose`}
             type="number"
             step="0.01"
             min="0"
@@ -238,8 +242,9 @@ export function MedicacaoFields({ data, onChange, disabled }: Props) {
           <div className="flex flex-col gap-2.5">
             <div className="grid grid-cols-2 gap-2">
               <div className="min-w-0">
-                <FieldLabel>Primeira dose</FieldLabel>
+                <FieldLabel htmlFor={`${fieldId}-first-dose`}>Primeira dose</FieldLabel>
                 <input
+                  id={`${fieldId}-first-dose`}
                   type="time"
                   value={firstDose}
                   onChange={(e) => applyInterval(e.target.value, everyHours)}
@@ -249,8 +254,9 @@ export function MedicacaoFields({ data, onChange, disabled }: Props) {
                 />
               </div>
               <div className="min-w-0">
-                <FieldLabel>A cada</FieldLabel>
+                <FieldLabel htmlFor={`${fieldId}-every`}>A cada</FieldLabel>
                 <select
+                  id={`${fieldId}-every`}
                   value={everyHours}
                   onChange={(e) => applyInterval(firstDose, Number(e.target.value))}
                   disabled={disabled}
@@ -293,8 +299,11 @@ export function MedicacaoFields({ data, onChange, disabled }: Props) {
       {/* É contínuo? */}
       <div>
         <div className="flex items-center justify-between">
-          <FieldLabel className="!mb-0">É contínuo?</FieldLabel>
+          <FieldLabel className="!mb-0" id={`${fieldId}-continuous`}>
+            É contínuo?
+          </FieldLabel>
           <Toggle
+            labelledBy={`${fieldId}-continuous`}
             checked={data.isContinuous}
             onChange={(v) => set("isContinuous", v)}
             color={color}
@@ -303,8 +312,9 @@ export function MedicacaoFields({ data, onChange, disabled }: Props) {
         </div>
         <AnimatedReveal show={!data.isContinuous}>
           <div className="mt-2.5">
-            <FieldLabel>Até quando?</FieldLabel>
+            <FieldLabel htmlFor={`${fieldId}-ends-on`}>Até quando?</FieldLabel>
             <input
+              id={`${fieldId}-ends-on`}
               type="date"
               value={data.endsOn ?? ""}
               onChange={(e) => set("endsOn", e.target.value || undefined)}
@@ -318,8 +328,11 @@ export function MedicacaoFields({ data, onChange, disabled }: Props) {
 
       {/* Validade da receita */}
       <div>
-        <FieldLabel optional>Validade da receita</FieldLabel>
+        <FieldLabel optional htmlFor={`${fieldId}-prescription`}>
+          Validade da receita
+        </FieldLabel>
         <input
+          id={`${fieldId}-prescription`}
           type="date"
           value={data.prescriptionExpiresOn ?? ""}
           onChange={(e) =>
@@ -336,8 +349,11 @@ export function MedicacaoFields({ data, onChange, disabled }: Props) {
 
       {/* Observações clínicas */}
       <div>
-        <FieldLabel optional>Observações clínicas</FieldLabel>
+        <FieldLabel optional htmlFor={`${fieldId}-notes`}>
+          Observações clínicas
+        </FieldLabel>
         <textarea
+          id={`${fieldId}-notes`}
           value={data.clinicalNotes ?? ""}
           onChange={(e) => set("clinicalNotes", e.target.value || undefined)}
           placeholder="Ex.: reduzir se houver tremores"
@@ -357,17 +373,21 @@ function Toggle({
   onChange,
   color,
   disabled,
+  labelledBy,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   color: string;
   disabled?: boolean;
+  /** id do rótulo visível (FieldLabel) que nomeia o switch. */
+  labelledBy?: string;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-labelledby={labelledBy}
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className="relative h-6 w-11 flex-shrink-0 rounded-full transition-colors disabled:opacity-50"

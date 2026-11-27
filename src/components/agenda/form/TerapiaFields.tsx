@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { TYPE_STYLES } from "@/lib/agenda/tokens";
 import type {
   TerapiaDuration,
@@ -33,6 +34,7 @@ interface Props {
 }
 
 export function TerapiaFields({ data, onChange, disabled }: Props) {
+  const fieldId = useId();
   const color = TYPE_STYLES.terapia.col;
   const tint = TYPE_STYLES.terapia.tint;
   const set = <K extends keyof TerapiaTypeData>(
@@ -77,10 +79,11 @@ export function TerapiaFields({ data, onChange, disabled }: Props) {
 
       <div>
         <div className="flex items-center justify-between">
-          <FieldLabel className="!mb-0">
+          <FieldLabel className="!mb-0" id={`${fieldId}-contract`}>
             Tem contrato ou plano de sessões?
           </FieldLabel>
           <Toggle
+            labelledBy={`${fieldId}-contract`}
             checked={data.hasContract}
             onChange={(v) => set("hasContract", v)}
             color={color}
@@ -90,8 +93,11 @@ export function TerapiaFields({ data, onChange, disabled }: Props) {
         <AnimatedReveal show={data.hasContract}>
           <div className="mt-2.5 flex flex-col gap-3">
             <div>
-              <FieldLabel>Quantidade de sessões previstas</FieldLabel>
+              <FieldLabel htmlFor={`${fieldId}-sessions`}>
+                Quantidade de sessões previstas
+              </FieldLabel>
               <input
+                id={`${fieldId}-sessions`}
                 type="number"
                 min="1"
                 inputMode="numeric"
@@ -109,8 +115,9 @@ export function TerapiaFields({ data, onChange, disabled }: Props) {
               />
             </div>
             <div>
-              <FieldLabel>Data de reavaliação</FieldLabel>
+              <FieldLabel htmlFor={`${fieldId}-reassessment`}>Data de reavaliação</FieldLabel>
               <input
+                id={`${fieldId}-reassessment`}
                 type="date"
                 value={data.reassessmentOn ?? ""}
                 onChange={(e) =>

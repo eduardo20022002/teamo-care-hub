@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Calendar, Clock } from "lucide-react";
 import { TYPE_STYLES } from "@/lib/agenda/tokens";
 import type {
@@ -43,6 +44,7 @@ interface Props {
 }
 
 export function ConsultaFields({ data, onChange, disabled }: Props) {
+  const fieldId = useId();
   const color = TYPE_STYLES.consulta.col;
   const tint = TYPE_STYLES.consulta.tint;
   const set = <K extends keyof ConsultaFieldsData>(
@@ -97,8 +99,11 @@ export function ConsultaFields({ data, onChange, disabled }: Props) {
 
       <div>
         <div className="flex items-center justify-between">
-          <FieldLabel className="!mb-0">Retorno já agendado?</FieldLabel>
+          <FieldLabel className="!mb-0" id={`${fieldId}-return`}>
+            Retorno já agendado?
+          </FieldLabel>
           <Toggle
+            labelledBy={`${fieldId}-return`}
             checked={data.returnScheduled}
             onChange={(v) => set("returnScheduled", v)}
             color={color}
@@ -108,9 +113,10 @@ export function ConsultaFields({ data, onChange, disabled }: Props) {
         <AnimatedReveal show={data.returnScheduled}>
           <div className="mt-2.5 grid grid-cols-2 gap-2.5">
             <div className="min-w-0">
-              <FieldLabel>Data do retorno</FieldLabel>
+              <FieldLabel htmlFor={`${fieldId}-return-date`}>Data do retorno</FieldLabel>
               <div className="relative min-w-0">
                 <input
+                  id={`${fieldId}-return-date`}
                   type="date"
                   value={data.returnDate ?? ""}
                   onChange={(e) =>
@@ -128,9 +134,10 @@ export function ConsultaFields({ data, onChange, disabled }: Props) {
               </div>
             </div>
             <div className="min-w-0">
-              <FieldLabel>Hora do retorno</FieldLabel>
+              <FieldLabel htmlFor={`${fieldId}-return-time`}>Hora do retorno</FieldLabel>
               <div className="relative min-w-0">
                 <input
+                  id={`${fieldId}-return-time`}
                   type="time"
                   value={data.returnTime ?? ""}
                   onChange={(e) =>

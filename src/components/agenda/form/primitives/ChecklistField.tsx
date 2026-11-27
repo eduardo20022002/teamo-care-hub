@@ -30,7 +30,7 @@ export function ChecklistField({
 
   return (
     <div className="flex flex-col gap-1.5">
-      {items.map((it) => (
+      {items.map((it, idx) => (
         <div key={it.id} className="flex items-center gap-2">
           <button
             type="button"
@@ -47,6 +47,7 @@ export function ChecklistField({
           </button>
           <input
             type="text"
+            aria-label={`Item ${idx + 1} da lista`}
             value={it.label}
             onChange={(e) => updateLabel(it.id, e.target.value)}
             disabled={disabled}

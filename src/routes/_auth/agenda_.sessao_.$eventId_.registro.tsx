@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import {
   Loader2, Plus, Trash2, Eye, EyeOff, Lock,
   Home, ChevronRight, X, CheckCircle2, MinusCircle, XCircle,
@@ -283,6 +283,7 @@ function SectionBlock({
 // ─── Página principal ──────────────────────────────────────────────────────────
 
 function SessionRecordPage() {
+  const fieldId = useId();
   const navigate = useNavigate();
   const { isPremium } = usePlan();
   const { openUpgrade } = useUpgrade();
@@ -607,6 +608,7 @@ function SessionRecordPage() {
                     {item.status && (
                       <input
                         type="text"
+                        aria-label={`Observação sobre o objetivo: ${item.goal}`}
                         placeholder="Observação (opcional) — explique o motivo…"
                         value={item.notes}
                         onChange={(e) => updateGoalNotes(i, e.target.value)}
@@ -620,10 +622,14 @@ function SessionRecordPage() {
 
             {/* Observações gerais */}
             <div>
-              <label className="block text-sm font-medium text-[#374151] mb-1.5">
+              <label
+                htmlFor={`${fieldId}-general`}
+                className="block text-sm font-medium text-[#374151] mb-1.5"
+              >
                 Observações gerais
               </label>
               <textarea
+                id={`${fieldId}-general`}
                 rows={3}
                 placeholder="Descreva o que aconteceu na sessão…"
                 value={whatWasDone}
@@ -688,6 +694,7 @@ function SessionRecordPage() {
 
             <div className="mb-4">
               <textarea
+                aria-label="Observações clínicas da sessão"
                 rows={4}
                 placeholder="Observações clínicas da sessão…"
                 value={clinicalObservations}
@@ -705,6 +712,7 @@ function SessionRecordPage() {
                     <div className="flex gap-2 mb-2">
                       <input
                         type="text"
+                        aria-label="Descrição do comportamento"
                         placeholder="Descreva o comportamento…"
                         value={b.description}
                         onChange={(e) => updateBehavior(b.id, "description", e.target.value.slice(0, 300))}
@@ -766,6 +774,7 @@ function SessionRecordPage() {
                       <div className="flex gap-2 mb-2">
                         <input
                           type="text"
+                          aria-label="Nome do profissional ou especialidade"
                           placeholder="Nome do profissional / especialidade"
                           value={p.professionalName}
                           onChange={(e) => updateProfObservation(p.id, "professionalName", e.target.value.slice(0, 120))}
@@ -780,6 +789,7 @@ function SessionRecordPage() {
                         </button>
                       </div>
                       <textarea
+                        aria-label="Mensagem para o profissional"
                         rows={2}
                         placeholder="O que deseja comunicar a esse profissional…"
                         value={p.notes}
@@ -815,10 +825,14 @@ function SessionRecordPage() {
             subtitle="Os responsáveis sempre veem este bloco"
           >
             <div className="mb-4">
-              <label className="block text-sm font-medium text-[#374151] mb-1.5">
+              <label
+                htmlFor={`${fieldId}-home`}
+                className="block text-sm font-medium text-[#374151] mb-1.5"
+              >
                 O que praticar em casa
               </label>
               <textarea
+                id={`${fieldId}-home`}
                 rows={3}
                 placeholder="Ex: Praticar a imitação de sons frente ao espelho…"
                 value={familyInstruction}
@@ -827,11 +841,15 @@ function SessionRecordPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#374151] mb-1.5">
+              <label
+                htmlFor={`${fieldId}-frequency`}
+                className="block text-sm font-medium text-[#374151] mb-1.5"
+              >
                 Frequência sugerida{" "}
                 <span className="text-[#9CA3AF] font-normal">(opcional)</span>
               </label>
               <input
+                id={`${fieldId}-frequency`}
                 type="text"
                 placeholder="Ex: 2x ao dia por 5 minutos"
                 value={frequencySuggestion}
@@ -844,10 +862,14 @@ function SessionRecordPage() {
           {/* ═══ Bloco 4 — Próxima sessão ═══ */}
           <SectionBlock number={4} title="Próxima sessão">
             <div className="mb-4">
-              <label className="block text-sm font-medium text-[#374151] mb-1.5">
+              <label
+                htmlFor={`${fieldId}-continue`}
+                className="block text-sm font-medium text-[#374151] mb-1.5"
+              >
                 Pontos a continuar
               </label>
               <textarea
+                id={`${fieldId}-continue`}
                 rows={3}
                 placeholder="O que ficou pendente ou deve ser retomado…"
                 value={pointsToContinue}
@@ -893,13 +915,17 @@ function SessionRecordPage() {
             </div>
 
             <div className="mb-3">
-              <label className="block text-sm font-medium text-[#374151] mb-1 flex items-center gap-1.5">
+              <label
+                htmlFor={`${fieldId}-approach`}
+                className="block text-sm font-medium text-[#374151] mb-1 flex items-center gap-1.5"
+              >
                 Ajuste de abordagem
                 <span className="flex items-center gap-0.5 text-[11px] font-normal text-[#9CA3AF]">
                   <Lock size={10} /> privado
                 </span>
               </label>
               <textarea
+                id={`${fieldId}-approach`}
                 rows={2}
                 placeholder="Mudanças de estratégia para as próximas sessões…"
                 value={approachAdjustment}

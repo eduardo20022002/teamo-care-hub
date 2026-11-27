@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Bell, Calendar, ChevronDown, FileImage, Loader2, Mic, Paperclip, X } from "lucide-react";
 import { agendaObservationSchema, type AgendaObservationInput } from "@/lib/agenda/validation";
 import { ALERT_TONE, BRAND_GRADIENT, BRAND_SHADOW } from "@/lib/agenda/tokens";
@@ -40,6 +40,7 @@ export function ObservationFormSheet({
   nextEventDateLabel,
   nextEventDateISO,
 }: Props) {
+  const fieldId = useId();
   const [text, setText] = useState("");
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [targetProfId, setTargetProfId] = useState<string>("");
@@ -161,12 +162,14 @@ export function ObservationFormSheet({
         <form onSubmit={handleSubmit} noValidate>
           {/* Anotação */}
           <label
+            htmlFor={`${fieldId}-text`}
             className="mb-1.5 block text-[12.5px] font-semibold"
             style={{ color: "#374151", letterSpacing: "-0.005em" }}
           >
             Anotação
           </label>
           <textarea
+            id={`${fieldId}-text`}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Algo importante sobre o compromisso…"
@@ -216,6 +219,7 @@ export function ObservationFormSheet({
           <input
             ref={photoInputRef}
             type="file"
+            aria-label="Anexar foto ou vídeo"
             accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
             className="hidden"
             multiple
@@ -227,6 +231,7 @@ export function ObservationFormSheet({
           <input
             ref={audioInputRef}
             type="file"
+            aria-label="Anexar áudio"
             accept="audio/mpeg,audio/mp4,audio/wav,audio/webm"
             className="hidden"
             multiple
@@ -238,6 +243,7 @@ export function ObservationFormSheet({
           <input
             ref={fileInputRef}
             type="file"
+            aria-label="Anexar arquivo"
             accept="application/pdf,image/jpeg,image/png,image/webp"
             className="hidden"
             multiple
@@ -307,6 +313,7 @@ export function ObservationFormSheet({
               <Bell size={18} strokeWidth={1.7} color={ALERT_TONE.bodyColor} />
               <div className="min-w-0 flex-1">
                 <div
+                  id={`${fieldId}-reminder`}
                   className="text-[13.5px] font-extrabold"
                   style={{ color: ALERT_TONE.titleColor, letterSpacing: "-0.005em" }}
                 >
@@ -320,6 +327,7 @@ export function ObservationFormSheet({
                 type="button"
                 role="switch"
                 aria-checked={reminderEnabled}
+                aria-labelledby={`${fieldId}-reminder`}
                 onClick={() => setReminderEnabled((v) => !v)}
                 className="relative h-6 w-10 flex-shrink-0 rounded-full transition-colors"
                 style={{
@@ -337,6 +345,7 @@ export function ObservationFormSheet({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <div
+                    id={`${fieldId}-target`}
                     className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.04em]"
                     style={{ color: ALERT_TONE.bodyColor }}
                   >
@@ -344,6 +353,7 @@ export function ObservationFormSheet({
                   </div>
                   <div className="relative">
                     <select
+                      aria-labelledby={`${fieldId}-target`}
                       value={targetProfId}
                       onChange={(e) => setTargetProfId(e.target.value)}
                       disabled={submitting}
@@ -370,6 +380,7 @@ export function ObservationFormSheet({
                 </div>
                 <div>
                   <div
+                    id={`${fieldId}-fire-at`}
                     className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.04em]"
                     style={{ color: ALERT_TONE.bodyColor }}
                   >
@@ -377,6 +388,7 @@ export function ObservationFormSheet({
                   </div>
                   <div className="relative">
                     <input
+                      aria-labelledby={`${fieldId}-fire-at`}
                       type="date"
                       value={fireAt}
                       onChange={(e) => setFireAt(e.target.value)}

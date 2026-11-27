@@ -2,7 +2,7 @@
  * TherapistEventFormSheet — bottom sheet para criar sessões pelo terapeuta.
  * Exibido no FAB (+) da agenda do terapeuta.
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { X, Loader2, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { getPatientColor } from "@/lib/agenda/tokens";
@@ -78,6 +78,7 @@ export function TherapistEventFormSheet({
   submitting,
   patients,
 }: Props) {
+  const fieldId = useId();
   // Recorrência é Premium: no free só "Não repete" é permitida (DB também bloqueia).
   const { isPremium } = usePlan();
   const { openUpgrade } = useUpgrade();
@@ -198,7 +199,10 @@ export function TherapistEventFormSheet({
         <div className="flex flex-col gap-5 px-5 pb-8">
           {/* Paciente */}
           <div>
-            <label className="block text-[13px] font-bold text-[#374151] mb-2">
+            <label
+              htmlFor={`${fieldId}-patient`}
+              className="block text-[13px] font-bold text-[#374151] mb-2"
+            >
               Paciente
             </label>
             {patients.length === 0 ? (
@@ -208,6 +212,7 @@ export function TherapistEventFormSheet({
             ) : (
               <div className="relative">
                 <select
+                  id={`${fieldId}-patient`}
                   value={patientId}
                   onChange={(e) => setPatientId(e.target.value)}
                   className="w-full appearance-none rounded-xl border border-[#E5E7EB] bg-white py-2.5 pl-10 pr-4 text-sm font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
@@ -252,10 +257,14 @@ export function TherapistEventFormSheet({
           {/* Data + Hora */}
           <div className="grid grid-cols-2 gap-3">
             <div className="min-w-0">
-              <label className="block text-[13px] font-bold text-[#374151] mb-2">
+              <label
+                htmlFor={`${fieldId}-date`}
+                className="block text-[13px] font-bold text-[#374151] mb-2"
+              >
                 Data de início
               </label>
               <input
+                id={`${fieldId}-date`}
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
@@ -263,10 +272,14 @@ export function TherapistEventFormSheet({
               />
             </div>
             <div className="min-w-0">
-              <label className="block text-[13px] font-bold text-[#374151] mb-2">
+              <label
+                htmlFor={`${fieldId}-time`}
+                className="block text-[13px] font-bold text-[#374151] mb-2"
+              >
                 Hora de início
               </label>
               <input
+                id={`${fieldId}-time`}
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
@@ -297,6 +310,7 @@ export function TherapistEventFormSheet({
               <div className="mt-2 flex items-center gap-2">
                 <input
                   type="number"
+                  aria-label="Duração personalizada"
                   min={1}
                   max={customUnit === "hours" ? 8 : 480}
                   value={customDuration}
@@ -304,6 +318,7 @@ export function TherapistEventFormSheet({
                   className="h-10 w-24 rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm text-[#374151] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
                 />
                 <select
+                  aria-label="Unidade da duração"
                   value={customUnit}
                   onChange={(e) => setCustomUnit(e.target.value as CustomUnit)}
                   className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm font-semibold text-[#374151] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
@@ -379,7 +394,10 @@ export function TherapistEventFormSheet({
 
           {/* Local (opcional) */}
           <div>
-            <label className="block text-[13px] font-bold text-[#374151] mb-2">
+            <label
+              htmlFor={`${fieldId}-locale`}
+              className="block text-[13px] font-bold text-[#374151] mb-2"
+            >
               Local{" "}
               <span className="text-[#9CA3AF] font-normal">(opcional)</span>
             </label>
@@ -390,6 +408,7 @@ export function TherapistEventFormSheet({
                 color="#9CA3AF"
               />
               <input
+                id={`${fieldId}-locale`}
                 type="text"
                 placeholder="Ex.: Sala 2 · Clínica Acolher"
                 value={locale}

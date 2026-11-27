@@ -73,6 +73,7 @@ export function ChipGroup<V extends string>({
         <input
           id={customId}
           type="text"
+          aria-label={customPlaceholder}
           value={customInput}
           onChange={(e) => onCustomInputChange?.(e.target.value)}
           placeholder={customPlaceholder}

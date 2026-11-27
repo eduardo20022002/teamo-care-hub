@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Clock, Plus, X } from "lucide-react";
 import { TYPE_STYLES } from "@/lib/agenda/tokens";
 import type { RecurrenceConfig } from "@/types/agenda";
@@ -24,6 +25,15 @@ const STEP1_OPTIONS: { value: Step1Choice; label: string }[] = [
 ];
 
 const WEEK_LABELS = ["D", "S", "T", "Q", "Q", "S", "S"] as const;
+const WEEK_NAMES = [
+  "domingo",
+  "segunda-feira",
+  "terça-feira",
+  "quarta-feira",
+  "quinta-feira",
+  "sexta-feira",
+  "sábado",
+] as const;
 
 type EndsKind = "indeterminate" | "on" | "after";
 
@@ -49,6 +59,7 @@ interface Props {
 }
 
 export function TerapiaRecurrence({ value, onChange, disabled }: Props) {
+  const fieldId = useId();
   const color = TYPE_STYLES.terapia.col;
   const tint = TYPE_STYLES.terapia.tint;
   const step1: Step1Choice =
@@ -123,9 +134,10 @@ export function TerapiaRecurrence({ value, onChange, disabled }: Props) {
               />
             </div>
             <div>
-              <FieldLabel>Horário</FieldLabel>
+              <FieldLabel htmlFor={`${fieldId}-time`}>Horário</FieldLabel>
               <div className="relative min-w-0">
                 <input
+                  id={`${fieldId}-time`}
                   type="time"
                   value={value.time}
                   onChange={(e) =>
@@ -217,6 +229,7 @@ export function TerapiaRecurrence({ value, onChange, disabled }: Props) {
                       {checked && entry && (
                         <input
                           type="time"
+                          aria-label={`Horário de ${WEEK_NAMES[idx]}`}
                           value={entry.time}
                           onChange={(e) =>
                             onChange({
@@ -310,9 +323,10 @@ export function TerapiaRecurrence({ value, onChange, disabled }: Props) {
               />
             </div>
             <div>
-              <FieldLabel>Horário</FieldLabel>
+              <FieldLabel htmlFor={`${fieldId}-time`}>Horário</FieldLabel>
               <div className="relative min-w-0">
                 <input
+                  id={`${fieldId}-time`}
                   type="time"
                   value={value.time}
                   onChange={(e) =>
@@ -391,6 +405,7 @@ function EndsConfig({
       <AnimatedReveal show={value === "on"}>
         <input
           type="date"
+          aria-label="Data de término"
           value={onDate ?? ""}
           onChange={(e) => onChange({ kind: "on", date: e.target.value })}
           disabled={disabled}
@@ -401,6 +416,7 @@ function EndsConfig({
       <AnimatedReveal show={value === "after"}>
         <input
           type="number"
+          aria-label="Número de sessões"
           min="1"
           max="999"
           inputMode="numeric"
@@ -433,11 +449,15 @@ function PausesField({
   disabled?: boolean;
 }) {
   const enabled = pauses.length > 0;
+  const pauseLabelId = useId();
   return (
     <div>
       <div className="flex items-center justify-between">
-        <FieldLabel className="!mb-0">Tem período de pausa?</FieldLabel>
+        <FieldLabel className="!mb-0" id={pauseLabelId}>
+          Tem período de pausa?
+        </FieldLabel>
         <Toggle
+          labelledBy={pauseLabelId}
           checked={enabled}
           onChange={(v) => onChange(v ? [{ from: "", to: "" }] : [])}
           color={color}
