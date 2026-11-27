@@ -868,6 +868,15 @@ export function cancelSession(
 }
 
 // ─── markAttendance ──────────────────────────────────────────────────────────
+const ATTENDANCE_STATUSES: SessionStatus[] = [
+  "realizada",
+  "falta_justificada",
+  "falta_nao_justificada",
+];
+/** Doc 65 P-02 / doc 66 N-02: a tela mostra esta frase como veio do servidor. */
+export const FUTURE_ATTENDANCE_MESSAGE =
+  "Esta sessão ainda não aconteceu. Marque a presença no dia, depois do horário de início.";
+
 export function markAttendance(
   userId: string,
   input: AttendanceInput,
@@ -893,10 +902,7 @@ export function markAttendance(
       (input.status === "realizada" || input.status === "falta_nao_justificada") &&
       isSessionInFuture(session.session_date, session.start_time)
     ) {
-      return fail(
-        "dados_invalidos",
-        "Esta sessão ainda não aconteceu. Marque a presença no dia, depois do horário de início.",
-      );
+      return fail("dados_invalidos", FUTURE_ATTENDANCE_MESSAGE);
     }
     if (CANCELLED.includes(input.status) && !STAFF_ROLES.includes(role)) {
       return fail("sem_acesso", "Cancelamento é feito pela coordenação ou pela recepção.");
