@@ -21,6 +21,7 @@ import { careInviteSchema } from "@/lib/validation";
 import { logger } from "@/lib/logger";
 import { assertParentPremium } from "@/lib/subscription.server";
 import { appBaseUrl } from "@/server/app-url";
+import { emailsMatch, resolveAccountEmail } from "@/lib/invite-email.server";
 
 const APP_URL = appBaseUrl;
 const INVITE_TTL_HOURS = 48;
@@ -249,6 +250,13 @@ export const approveAccessServer = createServerFn({ method: "POST" })
     const inv = invite as CareInviteRow;
     if (!inv.accepted_by) throw new Response("Convite ainda não foi aceito.", { status: 400 });
 
+    // #34 (defesa em profundidade): não cria acesso se a conta que aceitou não
+    // é a do e-mail convidado, mesmo que o responsável clique em aprovar.
+    const { data: acceptedAuth } = await supabaseAdmin.auth.admin.getUserById(inv.accepted_by);
+    if (!emailsMatch(acceptedAuth?.user?.email, inv.invitee_email)) {
+      throw new Response("A conta que aceitou não é a do e-mail convidado. Envie um novo convite.", { status: 409 });
+    }
+
     // Cria acesso
     await createCareAccess({
       inviteId: inv.id,
@@ -406,7 +414,7 @@ export const acceptCareInviteServer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ token: z.string().min(1) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { userId } = context as any;
+    const { userId, claims } = context as any;
 
     const ctx = await fetchInviteByToken(data.token);
     if (!ctx) throw new Response("Convite não encontrado.", { status: 404 });
@@ -415,6 +423,16 @@ export const acceptCareInviteServer = createServerFn({ method: "POST" })
     }
     if (new Date(ctx.invite.expires_at) < new Date()) {
       throw new Response("Este convite expirou.", { status: 410 });
+    }
+
+    // #34: só a conta do e-mail convidado aceita (token encaminhado, prévia de
+    // link ou aparelho compartilhado não dão acesso à criança a outra pessoa).
+    const accountEmail = await resolveAccountEmail(userId, claims);
+    if (!emailsMatch(accountEmail, ctx.invite.invitee_email)) {
+      throw new Response(
+        "Este convite foi enviado para outro e-mail. Entre com a conta do e-mail que recebeu o convite.",
+        { status: 403 },
+      );
     }
 
     // Atualiza invite com quem aceitou
