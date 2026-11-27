@@ -108,6 +108,15 @@ function InteressePage() {
         de WhatsApp e a memória de cada um: a evolução, as conquistas e o combinado
         entre todos que cuidam.
       </p>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Já tem conta?{" "}
+        <Link
+          to="/login"
+          className="relative font-medium text-primary underline after:absolute after:-inset-x-2 after:-inset-y-3.5"
+        >
+          Entrar
+        </Link>
+      </p>
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-5">
         <Field label="Seu nome" htmlFor="nome">
