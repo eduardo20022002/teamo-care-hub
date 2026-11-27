@@ -36,3 +36,6 @@ BEGIN
   END LOOP;
 END $$;
 COMMIT;
+
+-- Rollback de 20261127010100_move_pg_net_to_extensions.sql (se necessário):
+-- DROP EXTENSION IF EXISTS pg_net; CREATE EXTENSION pg_net WITH SCHEMA public;
