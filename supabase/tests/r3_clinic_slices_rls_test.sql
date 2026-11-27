@@ -8,7 +8,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET search_path = public, extensions;
 
-SELECT plan(57);
+SELECT plan(67);
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
 SET LOCAL session_replication_role = replica;   -- só para auth.users/children (gatilhos do Auth)
@@ -105,7 +105,8 @@ SELECT is((SELECT count(*)::int FROM unnest(ARRAY['patient_guardians','patient_c
             'patient_child_links','clinic_attendance_policies','clinic_session_status_history','patient_coverages',
             'prompt_scales','clinic_patient_goals','aba_targets','clinic_session_records','clinic_session_restricted_notes',
             'session_goal_results','aba_trials','session_attendance_signatures','clinic_check_runs','clinic_check_findings',
-            'insurance_authorization_balance','clinic_billing_check']) t
+            'insurance_authorization_balance','clinic_billing_check','clinic_session_family_notes','clinic_alerts',
+            'medical_referrals','session_behavior_events','clinic_session_records_current']) t
             WHERE has_table_privilege('anon', 'public.' || t, 'SELECT')), 0,
   'anon não lê nenhuma tabela/view nova');
 
@@ -253,6 +254,44 @@ SELECT is((SELECT array_agg(to_status ORDER BY id) FROM clinic_session_status_hi
 SELECT throws_ok($$ DELETE FROM clinic_session_status_history $$, '42501', NULL, 'histórico de status é somente inclusão');
 SELECT throws_ok($$ UPDATE clinic_session_records SET team_note = 'editado' WHERE id = '99999999-0000-4000-a000-000000000001' $$,
   '42501', NULL, 'registro assinado não muda nem pelo dono do banco (só retificação)');
+
+-- ── Alinhamento PRD 50 / spec 52 ────────────────────────────────────────────
+SELECT set_config('request.jwt.claims', '', true);  -- volta a agir como servidor
+SELECT throws_ok($$ INSERT INTO clinic_sessions (clinic_id, therapist_user_id, room_id, patient_name, patient_id, session_date, start_time)
+  VALUES ('22222222-0000-4000-a000-00000000000a', '11111111-0000-4000-a000-000000000003', '55555555-0000-4000-a000-00000000000a',
+          'QA', '33333333-0000-4000-a000-0000000000a2', current_date + 1, '09:00') $$, '23505', NULL, 'conflito de sala bloqueia');
+SELECT throws_ok($$ INSERT INTO clinic_sessions (clinic_id, therapist_user_id, room_id, patient_name, patient_id, session_date, start_time, location)
+  VALUES ('22222222-0000-4000-a000-00000000000a', '11111111-0000-4000-a000-000000000003', NULL,
+          'QA', '33333333-0000-4000-a000-0000000000a1', current_date + 1, '09:00', 'domicilio') $$, '23505', NULL, 'conflito da criança bloqueia');
+SELECT throws_ok($$ UPDATE clinic_sessions SET coverage_status = 'sem_cobertura' WHERE id = '66666666-0000-4000-a000-000000000003' $$,
+  '23514', NULL, 'sem cobertura exige motivo (A5)');
+SELECT throws_ok($$ UPDATE clinic_sessions SET coverage_status = 'particular' WHERE id = '66666666-0000-4000-a000-000000000003' $$,
+  '23514', NULL, 'particular exige aceite registrado do responsável');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"11111111-0000-4000-a000-000000000006","role":"authenticated"}', true);
+SELECT throws_ok($$ SELECT password FROM insurance_authorizations $$, '42501', NULL, 'senha da guia não sai para o cliente (só ServerFn auditada)');
+SELECT set_config('request.jwt.claims', '{"sub":"11111111-0000-4000-a000-000000000005","role":"authenticated"}', true);
+SELECT throws_ok($$ INSERT INTO clinic_session_family_notes (clinic_id, session_id, author_user_id, body)
+  VALUES ('22222222-0000-4000-a000-00000000000a', '66666666-0000-4000-a000-000000000002', '11111111-0000-4000-a000-000000000005', 'QA') $$,
+  '42501', NULL, 'recado só por quem atendeu, em sessão realizada');
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '', true);
+SELECT lives_ok($$ INSERT INTO clinic_alerts (clinic_id, kind, authorization_id, milestone)
+  VALUES ('22222222-0000-4000-a000-00000000000a', 'autorizacao_vencendo', '88888888-0000-4000-a000-000000000001', '15d')
+  ON CONFLICT (clinic_id, dedupe_key) DO NOTHING $$, 'alerta gravado');
+INSERT INTO clinic_alerts (clinic_id, kind, authorization_id, milestone)
+  VALUES ('22222222-0000-4000-a000-00000000000a', 'autorizacao_vencendo', '88888888-0000-4000-a000-000000000001', '15d')
+  ON CONFLICT (clinic_id, dedupe_key) DO NOTHING;
+SELECT is((SELECT count(*)::int FROM clinic_alerts WHERE authorization_id = '88888888-0000-4000-a000-000000000001'), 1,
+  'job de alertas é idempotente (sem duplicar)');
+SELECT throws_ok($$ INSERT INTO patient_link_invites (clinic_id, patient_id, email_normalized, token_sha256, expires_at, created_by)
+  VALUES ('22222222-0000-4000-a000-00000000000a', '33333333-0000-4000-a000-0000000000a2', 'qa2@example.test', repeat('c',64),
+          now() + interval '1 day', '11111111-0000-4000-a000-000000000001'),
+         ('22222222-0000-4000-a000-00000000000a', '33333333-0000-4000-a000-0000000000a2', 'qa2@example.test', repeat('d',64),
+          now() + interval '1 day', '11111111-0000-4000-a000-000000000001') $$, '23505', NULL, 'um convite aberto por paciente');
+UPDATE clinic_sessions SET status = 'realizada', session_date = current_date + 90 WHERE id = '66666666-0000-4000-a000-000000000002';
+SELECT is((SELECT sessions_done::int FROM insurance_authorization_balance WHERE authorization_id = '88888888-0000-4000-a000-000000000001'), 0,
+  'sessão fora da validade não consome saldo');
 
 SELECT * FROM finish();
 ROLLBACK;
