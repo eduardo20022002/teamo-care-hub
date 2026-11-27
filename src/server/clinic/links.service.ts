@@ -84,7 +84,7 @@ function firstName(full: string | null | undefined): string {
 }
 
 function baseUrl(): string {
-  const raw = process.env.APP_BASE_URL || process.env.SITE_URL || "";
+  const raw = process.env.APP_BASE_URL || process.env.APP_URL || process.env.SITE_URL || "";
   return raw.replace(/\/+$/, "");
 }
 
