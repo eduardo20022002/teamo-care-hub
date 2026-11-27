@@ -62,6 +62,8 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  // Erro de login fica na tela até a pessoa digitar de novo (Design, item 10).
+  const [loginError, setLoginError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   // Mensagem do aviso de e-mail não confirmado (null = sem aviso).
@@ -117,6 +119,7 @@ function LoginPage() {
       return;
     }
     setErrors({});
+    setLoginError(null);
     setSubmitting(true);
     const res = await signIn(parsed.data.email, parsed.data.password);
     setSubmitting(false);
@@ -126,7 +129,7 @@ function LoginPage() {
         setEmailNotConfirmed(res.error ?? "Seu e-mail ainda não foi confirmado.");
       } else {
         setEmailNotConfirmed(null);
-        toast.error(res.error ?? "Não foi possível entrar.");
+        setLoginError(res.error ?? "Não foi possível entrar. Confira o e-mail e a senha.");
       }
       if (res.rateLimitSeconds) setCooldown(res.rateLimitSeconds);
       return;
@@ -175,13 +178,16 @@ function LoginPage() {
               autoComplete="email"
               placeholder="seu@email.com"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setLoginError(null);
+              }}
               disabled={submitting}
               error={!!errors.email}
               leadingIcon={<Mail size={16} />}
             />
             {errors.email && (
-              <p className="text-xs text-red-500">{errors.email}</p>
+              <p className="text-xs text-red-700">{errors.email}</p>
             )}
           </div>
 
@@ -196,9 +202,13 @@ function LoginPage() {
               autoComplete="current-password"
               placeholder="••••••••"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setLoginError(null);
+              }}
               disabled={submitting}
-              error={!!errors.password}
+              error={!!errors.password || !!loginError}
+              aria-describedby={loginError ? "login-erro" : undefined}
               leadingIcon={<Lock size={16} />}
               trailingIcon={
                 <button
@@ -212,7 +222,12 @@ function LoginPage() {
               }
             />
             {errors.password && (
-              <p className="text-xs text-red-500">{errors.password}</p>
+              <p className="text-xs text-red-700">{errors.password}</p>
+            )}
+            {loginError && (
+              <p id="login-erro" role="alert" className="text-sm font-medium text-red-700">
+                {loginError}
+              </p>
             )}
           </div>
 

@@ -77,10 +77,18 @@ function ClinicLayout() {
   const displayName = (() => {
     const meta = user?.user_metadata as { display_name?: string } | undefined;
     if (meta?.display_name?.trim()) return meta.display_name.trim();
-    return profileQuery.data?.full_name ?? user?.email?.split("@")[0] ?? "Equipe";
+    // Nunca o começo do e-mail (revisão de Design, item 5).
+    return profileQuery.data?.full_name?.trim() || (papel ? NOME_DO_PAPEL[papel] : "Equipe");
   })();
 
-  const initials = displayName.slice(0, 2).toUpperCase();
+  const initials =
+    displayName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0])
+      .join("")
+      .toUpperCase() || "TE";
   const ehCoordenacao = papel === "coordinator";
 
   const handleSignOut = async () => {
