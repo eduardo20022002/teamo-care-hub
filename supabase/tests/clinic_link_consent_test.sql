@@ -153,7 +153,8 @@ SET LOCAL ROLE service_role;
 SELECT is(purge_expired_consent_evidence(), 0, 'expurgo antes do prazo não apaga nada');
 SELECT throws_ok($$DELETE FROM consent_records$$, '42501', NULL, 'nem service_role apaga a prova direto');
 RESET ROLE;
-UPDATE consent_evidence_holds SET erased_at = now() - interval '5 years 1 day', retain_until = now() - interval '1 day';
+UPDATE consent_evidence_holds SET erased_at = now() - interval '5 years 1 day', retain_until = now() - interval '1 day'
+ WHERE subject_user_id = '5a000000-0000-4000-a000-000000000011';
 SET LOCAL ROLE service_role;
 SELECT is(purge_expired_consent_evidence(), 2, 'depois do prazo o expurgo apaga a prova da conta excluída');
 RESET ROLE;

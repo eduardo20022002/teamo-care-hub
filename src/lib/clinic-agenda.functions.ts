@@ -321,6 +321,9 @@ export const updateSessionStatusServer = createServerFn({ method: "POST" })
       absenceReason:     z.enum(ABSENCE_REASONS).optional().nullable(),
       absenceReasonText: z.string().trim().max(300).optional().nullable(),
       changeReason:      z.string().trim().max(200).optional().nullable(),
+      // Nomes enviados pelas telas da parte B (equivalentes aos acima).
+      absenceReasonCode: z.enum(ABSENCE_REASONS).optional().nullable(),
+      absenceNotifiedBy: z.enum(["familia", "clinica", "terapeuta"]).optional().nullable(),
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; error: string }> => {
@@ -341,8 +344,9 @@ export const updateSessionStatusServer = createServerFn({ method: "POST" })
       status: data.status,
       absenceReason:
         data.status === "cancelada_clinica"
-          ? (data.absenceReason ?? "clinica_cancelou")
-          : (data.absenceReason ?? null),
+          ? (data.absenceReason ?? data.absenceReasonCode ?? "clinica_cancelou")
+          : (data.absenceReason ?? data.absenceReasonCode ?? null),
+      notifiedBy: data.absenceNotifiedBy ?? null,
       absenceReasonText: data.absenceReasonText ?? null,
       changeReason: data.changeReason ?? null,
     });

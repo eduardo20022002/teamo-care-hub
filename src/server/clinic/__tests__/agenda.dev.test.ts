@@ -614,10 +614,10 @@ describe.skipIf(!ENABLED)("agenda fatia 1 · TEAmo - Dev", () => {
         ).ok,
       ).toBe(true);
       expect(await done()).toBe(1);
-      // Desfazer exige motivo e devolve o saldo.
+      // Outra pessoa corrigindo exige motivo (quem marcou desfaz no 1º minuto sem motivo).
       expect(
         await svc.markAttendance(
-          U.joice,
+          U.renata,
           attendanceInput.parse({ clinicId: CLINIC, sessionId: sess.id, status: "agendada" }),
         ),
       ).toMatchObject({ ok: false, error: "motivo_obrigatorio" });
@@ -629,7 +629,6 @@ describe.skipIf(!ENABLED)("agenda fatia 1 · TEAmo - Dev", () => {
               clinicId: CLINIC,
               sessionId: sess.id,
               status: "agendada",
-              changeReason: "Marcado errado",
             }),
           )
         ).ok,

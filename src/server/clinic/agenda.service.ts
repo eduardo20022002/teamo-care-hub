@@ -876,8 +876,21 @@ export function markAttendance(
     if (CANCELLED.includes(input.status) && !STAFF_ROLES.includes(role)) {
       return fail("sem_acesso", "Cancelamento é feito pela coordenação ou pela recepção.");
     }
-    const changeReason = input.changeReason?.trim() || null;
+    let changeReason = input.changeReason?.trim() || null;
     const isCorrection = session.status !== "agendada" && input.status !== session.status;
+    // "Desfazer" da tela (10 s): voltar para agendada sem pedir motivo só para
+    // quem marcou e só no primeiro minuto; fica no histórico como desfeito.
+    const raw2 = raw as unknown as { status_changed_by?: string | null; status_changed_at?: string | null };
+    if (
+      isCorrection &&
+      !changeReason &&
+      input.status === "agendada" &&
+      raw2.status_changed_by === userId &&
+      raw2.status_changed_at &&
+      Date.now() - new Date(raw2.status_changed_at).getTime() < 60_000
+    ) {
+      changeReason = "Desfeito logo após marcar";
+    }
     if (isCorrection && !changeReason) {
       return fail("motivo_obrigatorio", "Conte por que a marcação está sendo corrigida.");
     }

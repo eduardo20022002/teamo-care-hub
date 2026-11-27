@@ -230,18 +230,26 @@ export const listClinicMembersServer = createServerFn({ method: "GET" })
 
     if (!access) throw new Response("Sem acesso a esta clínica.", { status: 403 });
 
+    // clinic_members.user_id aponta para auth.users (não para profiles): o embed
+    // "profiles:user_id(...)" falha no PostgREST (PGRST200). Busca os perfis à parte.
     const { data: members, error } = await supabaseAdmin
       .from("clinic_members")
-      .select(`
-        id, clinic_id, user_id, role, invited_at, joined_at,
-        profiles:user_id ( full_name, email )
-      `)
+      .select("id, clinic_id, user_id, role, invited_at, joined_at")
       .eq("clinic_id", data.clinicId)
       .order("joined_at", { ascending: true });
 
     if (error) throw new Error(error.message);
 
-    return (members ?? []) as unknown as ClinicMember[];
+    const ids = (members ?? []).map((m) => m.user_id);
+    const { data: perfis } = ids.length
+      ? await supabaseAdmin.from("profiles").select("id, full_name, email").in("id", ids)
+      : { data: [] as { id: string; full_name: string | null; email: string }[] };
+    const porId = new Map((perfis ?? []).map((p) => [p.id, p]));
+
+    return (members ?? []).map((m) => {
+      const p = porId.get(m.user_id);
+      return { ...m, profile: p ? { full_name: p.full_name, email: p.email } : undefined };
+    }) as unknown as ClinicMember[];
   });
 
 // ─── createClinicInviteServer ─────────────────────────────────────────────────

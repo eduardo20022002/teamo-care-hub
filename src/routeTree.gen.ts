@@ -64,6 +64,7 @@ import { Route as AuthClinicaEquipeRouteImport } from './routes/_auth/clinica.eq
 import { Route as AuthClinicaFilaRouteImport } from './routes/_auth/clinica.fila'
 import { Route as AuthClinicaFinanceiroRouteImport } from './routes/_auth/clinica.financeiro'
 import { Route as AuthClinicaGruposRouteImport } from './routes/_auth/clinica.grupos'
+import { Route as AuthClinicaPacientesRouteImport } from './routes/_auth/clinica.pacientes'
 import { Route as AuthClinicaOnboardingRouteImport } from './routes/_auth/clinica_.onboarding'
 import { Route as AuthCuidadoCompartilhadoChildIdRouteImport } from './routes/_auth/cuidado-compartilhado.$childId'
 import { Route as AuthEvolucaoChildIdRouteImport } from './routes/_auth/evolucao_.$childId'
@@ -80,6 +81,9 @@ import { Route as AuthClinicaAgendaReposicoesRouteImport } from './routes/_auth/
 import { Route as AuthClinicaAvaliacoesEntryIdRouteImport } from './routes/_auth/clinica.avaliacoes.$entryId'
 import { Route as AuthClinicaFilaEntryIdRouteImport } from './routes/_auth/clinica.fila.$entryId'
 import { Route as AuthClinicaGruposGroupIdRouteImport } from './routes/_auth/clinica.grupos.$groupId'
+import { Route as AuthClinicaPacientesIndexRouteImport } from './routes/_auth/clinica.pacientes.index'
+import { Route as AuthClinicaPacientesPacienteIdRouteImport } from './routes/_auth/clinica.pacientes.$pacienteId'
+import { Route as AuthClinicaPacientesNovoRouteImport } from './routes/_auth/clinica.pacientes.novo'
 import { Route as AuthConviteTerapeutaTokenAceitarRouteImport } from './routes/_auth/convite-terapeuta_.$token.aceitar'
 import { Route as AuthConviteTokenAceitarRouteImport } from './routes/_auth/convite_.$token.aceitar'
 import { Route as AuthMeuTerapeutaAccessIdEvolucaoRouteImport } from './routes/_auth/meu-terapeuta_.$accessId_.evolucao'
@@ -374,6 +378,11 @@ const AuthClinicaGruposRoute = AuthClinicaGruposRouteImport.update({
   path: '/grupos',
   getParentRoute: () => AuthClinicaRoute,
 } as any)
+const AuthClinicaPacientesRoute = AuthClinicaPacientesRouteImport.update({
+  id: '/pacientes',
+  path: '/pacientes',
+  getParentRoute: () => AuthClinicaRoute,
+} as any)
 const AuthClinicaOnboardingRoute = AuthClinicaOnboardingRouteImport.update({
   id: '/clinica_/onboarding',
   path: '/clinica/onboarding',
@@ -462,6 +471,24 @@ const AuthClinicaGruposGroupIdRoute =
     id: '/$groupId',
     path: '/$groupId',
     getParentRoute: () => AuthClinicaGruposRoute,
+  } as any)
+const AuthClinicaPacientesIndexRoute =
+  AuthClinicaPacientesIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthClinicaPacientesRoute,
+  } as any)
+const AuthClinicaPacientesPacienteIdRoute =
+  AuthClinicaPacientesPacienteIdRouteImport.update({
+    id: '/$pacienteId',
+    path: '/$pacienteId',
+    getParentRoute: () => AuthClinicaPacientesRoute,
+  } as any)
+const AuthClinicaPacientesNovoRoute =
+  AuthClinicaPacientesNovoRouteImport.update({
+    id: '/novo',
+    path: '/novo',
+    getParentRoute: () => AuthClinicaPacientesRoute,
   } as any)
 const AuthConviteTerapeutaTokenAceitarRoute =
   AuthConviteTerapeutaTokenAceitarRouteImport.update({
@@ -613,6 +640,7 @@ export interface FileRoutesByFullPath {
   '/clinica/fila': typeof AuthClinicaFilaRouteWithChildren
   '/clinica/financeiro': typeof AuthClinicaFinanceiroRoute
   '/clinica/grupos': typeof AuthClinicaGruposRouteWithChildren
+  '/clinica/pacientes': typeof AuthClinicaPacientesRouteWithChildren
   '/clinica/onboarding': typeof AuthClinicaOnboardingRoute
   '/cuidado-compartilhado/$childId': typeof AuthCuidadoCompartilhadoChildIdRoute
   '/evolucao/$childId': typeof AuthEvolucaoChildIdRoute
@@ -630,6 +658,8 @@ export interface FileRoutesByFullPath {
   '/clinica/avaliacoes/$entryId': typeof AuthClinicaAvaliacoesEntryIdRoute
   '/clinica/fila/$entryId': typeof AuthClinicaFilaEntryIdRoute
   '/clinica/grupos/$groupId': typeof AuthClinicaGruposGroupIdRoute
+  '/clinica/pacientes/$pacienteId': typeof AuthClinicaPacientesPacienteIdRoute
+  '/clinica/pacientes/novo': typeof AuthClinicaPacientesNovoRoute
   '/convite-terapeuta/$token/aceitar': typeof AuthConviteTerapeutaTokenAceitarRoute
   '/convite/$token/aceitar': typeof AuthConviteTokenAceitarRoute
   '/meu-terapeuta/$accessId/evolucao': typeof AuthMeuTerapeutaAccessIdEvolucaoRoute
@@ -640,6 +670,7 @@ export interface FileRoutesByFullPath {
   '/api/public/share/document-url': typeof ApiPublicShareDocumentUrlRoute
   '/api/public/share/request-otp': typeof ApiPublicShareRequestOtpRoute
   '/api/public/share/validate-otp': typeof ApiPublicShareValidateOtpRoute
+  '/clinica/pacientes/': typeof AuthClinicaPacientesIndexRoute
   '/agenda/sessao/$eventId/confirmacao': typeof AuthAgendaSessaoEventIdConfirmacaoRoute
   '/agenda/sessao/$eventId/plano': typeof AuthAgendaSessaoEventIdPlanoRoute
   '/agenda/sessao/$eventId/registro': typeof AuthAgendaSessaoEventIdRegistroRoute
@@ -717,6 +748,8 @@ export interface FileRoutesByTo {
   '/clinica/avaliacoes/$entryId': typeof AuthClinicaAvaliacoesEntryIdRoute
   '/clinica/fila/$entryId': typeof AuthClinicaFilaEntryIdRoute
   '/clinica/grupos/$groupId': typeof AuthClinicaGruposGroupIdRoute
+  '/clinica/pacientes/$pacienteId': typeof AuthClinicaPacientesPacienteIdRoute
+  '/clinica/pacientes/novo': typeof AuthClinicaPacientesNovoRoute
   '/convite-terapeuta/$token/aceitar': typeof AuthConviteTerapeutaTokenAceitarRoute
   '/convite/$token/aceitar': typeof AuthConviteTokenAceitarRoute
   '/meu-terapeuta/$accessId/evolucao': typeof AuthMeuTerapeutaAccessIdEvolucaoRoute
@@ -727,6 +760,7 @@ export interface FileRoutesByTo {
   '/api/public/share/document-url': typeof ApiPublicShareDocumentUrlRoute
   '/api/public/share/request-otp': typeof ApiPublicShareRequestOtpRoute
   '/api/public/share/validate-otp': typeof ApiPublicShareValidateOtpRoute
+  '/clinica/pacientes': typeof AuthClinicaPacientesIndexRoute
   '/agenda/sessao/$eventId/confirmacao': typeof AuthAgendaSessaoEventIdConfirmacaoRoute
   '/agenda/sessao/$eventId/plano': typeof AuthAgendaSessaoEventIdPlanoRoute
   '/agenda/sessao/$eventId/registro': typeof AuthAgendaSessaoEventIdRegistroRoute
@@ -790,6 +824,7 @@ export interface FileRoutesById {
   '/_auth/clinica/fila': typeof AuthClinicaFilaRouteWithChildren
   '/_auth/clinica/financeiro': typeof AuthClinicaFinanceiroRoute
   '/_auth/clinica/grupos': typeof AuthClinicaGruposRouteWithChildren
+  '/_auth/clinica/pacientes': typeof AuthClinicaPacientesRouteWithChildren
   '/_auth/clinica_/onboarding': typeof AuthClinicaOnboardingRoute
   '/_auth/cuidado-compartilhado/$childId': typeof AuthCuidadoCompartilhadoChildIdRoute
   '/_auth/evolucao_/$childId': typeof AuthEvolucaoChildIdRoute
@@ -807,6 +842,8 @@ export interface FileRoutesById {
   '/_auth/clinica/avaliacoes/$entryId': typeof AuthClinicaAvaliacoesEntryIdRoute
   '/_auth/clinica/fila/$entryId': typeof AuthClinicaFilaEntryIdRoute
   '/_auth/clinica/grupos/$groupId': typeof AuthClinicaGruposGroupIdRoute
+  '/_auth/clinica/pacientes/$pacienteId': typeof AuthClinicaPacientesPacienteIdRoute
+  '/_auth/clinica/pacientes/novo': typeof AuthClinicaPacientesNovoRoute
   '/_auth/convite-terapeuta_/$token/aceitar': typeof AuthConviteTerapeutaTokenAceitarRoute
   '/_auth/convite_/$token/aceitar': typeof AuthConviteTokenAceitarRoute
   '/_auth/meu-terapeuta_/$accessId_/evolucao': typeof AuthMeuTerapeutaAccessIdEvolucaoRoute
@@ -817,6 +854,7 @@ export interface FileRoutesById {
   '/api/public/share/document-url': typeof ApiPublicShareDocumentUrlRoute
   '/api/public/share/request-otp': typeof ApiPublicShareRequestOtpRoute
   '/api/public/share/validate-otp': typeof ApiPublicShareValidateOtpRoute
+  '/_auth/clinica/pacientes/': typeof AuthClinicaPacientesIndexRoute
   '/_auth/agenda_/sessao_/$eventId_/confirmacao': typeof AuthAgendaSessaoEventIdConfirmacaoRoute
   '/_auth/agenda_/sessao_/$eventId_/plano': typeof AuthAgendaSessaoEventIdPlanoRoute
   '/_auth/agenda_/sessao_/$eventId_/registro': typeof AuthAgendaSessaoEventIdRegistroRoute
@@ -880,6 +918,7 @@ export interface FileRouteTypes {
     | '/clinica/fila'
     | '/clinica/financeiro'
     | '/clinica/grupos'
+    | '/clinica/pacientes'
     | '/clinica/onboarding'
     | '/cuidado-compartilhado/$childId'
     | '/evolucao/$childId'
@@ -897,6 +936,8 @@ export interface FileRouteTypes {
     | '/clinica/avaliacoes/$entryId'
     | '/clinica/fila/$entryId'
     | '/clinica/grupos/$groupId'
+    | '/clinica/pacientes/$pacienteId'
+    | '/clinica/pacientes/novo'
     | '/convite-terapeuta/$token/aceitar'
     | '/convite/$token/aceitar'
     | '/meu-terapeuta/$accessId/evolucao'
@@ -907,6 +948,7 @@ export interface FileRouteTypes {
     | '/api/public/share/document-url'
     | '/api/public/share/request-otp'
     | '/api/public/share/validate-otp'
+    | '/clinica/pacientes/'
     | '/agenda/sessao/$eventId/confirmacao'
     | '/agenda/sessao/$eventId/plano'
     | '/agenda/sessao/$eventId/registro'
@@ -984,6 +1026,8 @@ export interface FileRouteTypes {
     | '/clinica/avaliacoes/$entryId'
     | '/clinica/fila/$entryId'
     | '/clinica/grupos/$groupId'
+    | '/clinica/pacientes/$pacienteId'
+    | '/clinica/pacientes/novo'
     | '/convite-terapeuta/$token/aceitar'
     | '/convite/$token/aceitar'
     | '/meu-terapeuta/$accessId/evolucao'
@@ -994,6 +1038,7 @@ export interface FileRouteTypes {
     | '/api/public/share/document-url'
     | '/api/public/share/request-otp'
     | '/api/public/share/validate-otp'
+    | '/clinica/pacientes'
     | '/agenda/sessao/$eventId/confirmacao'
     | '/agenda/sessao/$eventId/plano'
     | '/agenda/sessao/$eventId/registro'
@@ -1056,6 +1101,7 @@ export interface FileRouteTypes {
     | '/_auth/clinica/fila'
     | '/_auth/clinica/financeiro'
     | '/_auth/clinica/grupos'
+    | '/_auth/clinica/pacientes'
     | '/_auth/clinica_/onboarding'
     | '/_auth/cuidado-compartilhado/$childId'
     | '/_auth/evolucao_/$childId'
@@ -1073,6 +1119,8 @@ export interface FileRouteTypes {
     | '/_auth/clinica/avaliacoes/$entryId'
     | '/_auth/clinica/fila/$entryId'
     | '/_auth/clinica/grupos/$groupId'
+    | '/_auth/clinica/pacientes/$pacienteId'
+    | '/_auth/clinica/pacientes/novo'
     | '/_auth/convite-terapeuta_/$token/aceitar'
     | '/_auth/convite_/$token/aceitar'
     | '/_auth/meu-terapeuta_/$accessId_/evolucao'
@@ -1083,6 +1131,7 @@ export interface FileRouteTypes {
     | '/api/public/share/document-url'
     | '/api/public/share/request-otp'
     | '/api/public/share/validate-otp'
+    | '/_auth/clinica/pacientes/'
     | '/_auth/agenda_/sessao_/$eventId_/confirmacao'
     | '/_auth/agenda_/sessao_/$eventId_/plano'
     | '/_auth/agenda_/sessao_/$eventId_/registro'
@@ -1506,6 +1555,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthClinicaGruposRouteImport
       parentRoute: typeof AuthClinicaRoute
     }
+    '/_auth/clinica/pacientes': {
+      id: '/_auth/clinica/pacientes'
+      path: '/pacientes'
+      fullPath: '/clinica/pacientes'
+      preLoaderRoute: typeof AuthClinicaPacientesRouteImport
+      parentRoute: typeof AuthClinicaRoute
+    }
     '/_auth/clinica_/onboarding': {
       id: '/_auth/clinica_/onboarding'
       path: '/clinica/onboarding'
@@ -1617,6 +1673,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/clinica/grupos/$groupId'
       preLoaderRoute: typeof AuthClinicaGruposGroupIdRouteImport
       parentRoute: typeof AuthClinicaGruposRoute
+    }
+    '/_auth/clinica/pacientes/': {
+      id: '/_auth/clinica/pacientes/'
+      path: '/'
+      fullPath: '/clinica/pacientes/'
+      preLoaderRoute: typeof AuthClinicaPacientesIndexRouteImport
+      parentRoute: typeof AuthClinicaPacientesRoute
+    }
+    '/_auth/clinica/pacientes/$pacienteId': {
+      id: '/_auth/clinica/pacientes/$pacienteId'
+      path: '/$pacienteId'
+      fullPath: '/clinica/pacientes/$pacienteId'
+      preLoaderRoute: typeof AuthClinicaPacientesPacienteIdRouteImport
+      parentRoute: typeof AuthClinicaPacientesRoute
+    }
+    '/_auth/clinica/pacientes/novo': {
+      id: '/_auth/clinica/pacientes/novo'
+      path: '/novo'
+      fullPath: '/clinica/pacientes/novo'
+      preLoaderRoute: typeof AuthClinicaPacientesNovoRouteImport
+      parentRoute: typeof AuthClinicaPacientesRoute
     }
     '/_auth/convite-terapeuta_/$token/aceitar': {
       id: '/_auth/convite-terapeuta_/$token/aceitar'
@@ -1780,6 +1857,21 @@ const AuthClinicaGruposRouteChildren: AuthClinicaGruposRouteChildren = {
 const AuthClinicaGruposRouteWithChildren =
   AuthClinicaGruposRoute._addFileChildren(AuthClinicaGruposRouteChildren)
 
+interface AuthClinicaPacientesRouteChildren {
+  AuthClinicaPacientesPacienteIdRoute: typeof AuthClinicaPacientesPacienteIdRoute
+  AuthClinicaPacientesNovoRoute: typeof AuthClinicaPacientesNovoRoute
+  AuthClinicaPacientesIndexRoute: typeof AuthClinicaPacientesIndexRoute
+}
+
+const AuthClinicaPacientesRouteChildren: AuthClinicaPacientesRouteChildren = {
+  AuthClinicaPacientesPacienteIdRoute: AuthClinicaPacientesPacienteIdRoute,
+  AuthClinicaPacientesNovoRoute: AuthClinicaPacientesNovoRoute,
+  AuthClinicaPacientesIndexRoute: AuthClinicaPacientesIndexRoute,
+}
+
+const AuthClinicaPacientesRouteWithChildren =
+  AuthClinicaPacientesRoute._addFileChildren(AuthClinicaPacientesRouteChildren)
+
 interface AuthClinicaRouteChildren {
   AuthClinicaAgendaRoute: typeof AuthClinicaAgendaRouteWithChildren
   AuthClinicaAvaliacoesRoute: typeof AuthClinicaAvaliacoesRouteWithChildren
@@ -1788,6 +1880,7 @@ interface AuthClinicaRouteChildren {
   AuthClinicaFilaRoute: typeof AuthClinicaFilaRouteWithChildren
   AuthClinicaFinanceiroRoute: typeof AuthClinicaFinanceiroRoute
   AuthClinicaGruposRoute: typeof AuthClinicaGruposRouteWithChildren
+  AuthClinicaPacientesRoute: typeof AuthClinicaPacientesRouteWithChildren
   AuthClinicaIndexRoute: typeof AuthClinicaIndexRoute
 }
 
@@ -1799,6 +1892,7 @@ const AuthClinicaRouteChildren: AuthClinicaRouteChildren = {
   AuthClinicaFilaRoute: AuthClinicaFilaRouteWithChildren,
   AuthClinicaFinanceiroRoute: AuthClinicaFinanceiroRoute,
   AuthClinicaGruposRoute: AuthClinicaGruposRouteWithChildren,
+  AuthClinicaPacientesRoute: AuthClinicaPacientesRouteWithChildren,
   AuthClinicaIndexRoute: AuthClinicaIndexRoute,
 }
 
