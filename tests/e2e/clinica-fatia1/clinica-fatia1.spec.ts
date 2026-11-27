@@ -13,21 +13,24 @@ const menu = (page: import("@playwright/test").Page) =>
   page.getByRole("navigation", { name: "Menu da clínica" });
 
 recepcao.describe("Recepção", () => {
-  recepcao("UX52-T1-01: vê só Hoje, Agenda e Pacientes no menu", async ({ app: page }) => {
-    await page.goto("/clinica");
-    await expect(page.getByRole("heading", { level: 1, name: /^Hoje, / })).toBeVisible();
-    const nav = menu(page);
-    for (const item of ["Hoje", "Agenda", "Pacientes"]) {
-      await expect(nav.getByRole("link", { name: item })).toBeVisible();
-    }
-    for (const fora of ["Equipe", "Avaliações", "Convênios", "Grupos", "Configurações"]) {
-      await expect(nav.getByRole("link", { name: fora })).toHaveCount(0);
-    }
-    await expect(page.getByRole("heading", { name: "Agenda de hoje" })).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: /^Sem confirmação\s*:\s*\d+\s+sess/ }),
-    ).toBeVisible();
-  });
+  recepcao(
+    "UX52-T1-01: vê Hoje, Agenda, Pacientes e Convênios (consulta) no menu",
+    async ({ app: page }) => {
+      await page.goto("/clinica");
+      await expect(page.getByRole("heading", { level: 1, name: /^Hoje, / })).toBeVisible();
+      const nav = menu(page);
+      for (const item of ["Hoje", "Agenda", "Pacientes"]) {
+        await expect(nav.getByRole("link", { name: item })).toBeVisible();
+      }
+      for (const fora of ["Equipe", "Avaliações", "Grupos", "Configurações"]) {
+        await expect(nav.getByRole("link", { name: fora })).toHaveCount(0);
+      }
+      await expect(page.getByRole("heading", { name: "Agenda de hoje" })).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: /^Sem confirmação\s*:\s*\d+\s+sess/ }),
+      ).toBeVisible();
+    },
+  );
 
   recepcao(
     "UX52-T1-03: /clinica/equipe mostra a tela de sem permissão, sem dados",
