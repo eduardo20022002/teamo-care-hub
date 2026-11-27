@@ -3,6 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { therapistOwnsChild } from "@/lib/therapist-access.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
@@ -184,6 +185,11 @@ export const getTherapistPatientDashboardServer = createServerFn({
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
     await assertTherapist(userId);
+    // #99: o paciente precisa ser deste terapeuta (antes, qualquer terapeuta lia
+    // nome e data de nascimento de criança de outro terapeuta pelo childId).
+    if (!(await therapistOwnsChild(userId, data.childId))) {
+      throw new Response("Paciente não encontrado.", { status: 404 });
+    }
 
     // 6 meses atrás (para o comparecimento)
     const sixMonthsAgo = new Date(
@@ -201,6 +207,7 @@ export const getTherapistPatientDashboardServer = createServerFn({
         .from("children")
         .select("id, name, birth_date")
         .eq("id", data.childId)
+        .eq("user_id", userId)
         .maybeSingle(),
 
       (supabaseAdmin as any)
