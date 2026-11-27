@@ -154,10 +154,10 @@ export function AttendanceFormDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {isEdit ? "Editar registro" : "Registrar atendimento"}
+            {isEdit ? "Editar registro" : "Registrar consulta ou terapia"}
           </DialogTitle>
           <DialogDescription>
-            Anote o que aconteceu no atendimento. Você pode escolher um
+            Anote o que aconteceu na consulta ou terapia. Você pode escolher um
             profissional cadastrado ou digitar o nome.
           </DialogDescription>
         </DialogHeader>
@@ -183,7 +183,7 @@ export function AttendanceFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="att-professional">Profissional emissor</Label>
+            <Label htmlFor="att-professional">Profissional</Label>
             <ProfessionalCombobox
               id="att-professional"
               value={professional}
@@ -238,7 +238,7 @@ export function AttendanceFormDialog({
               id="att-content"
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="Descreva o que foi orientado, observado ou conduzido no atendimento."
+              placeholder="Conte o que foi orientado, observado ou combinado na consulta ou terapia."
               rows={6}
               maxLength={5000}
             />

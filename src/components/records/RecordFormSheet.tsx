@@ -750,7 +750,7 @@ function SonoFields({
         <StyledTextarea
           value={content}
           onChange={setContent}
-          placeholder="Como ele estava ao acordar, sonhos contados..."
+          placeholder="Como a criança estava ao acordar, sonhos contados..."
           rows={2}
         />
       </div>

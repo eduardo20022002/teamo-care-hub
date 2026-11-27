@@ -24,7 +24,7 @@ export function RecordDetailsDialog({ record, open, onOpenChange }: Props) {
         <DialogHeader>
           <DialogTitle>Detalhes do registro</DialogTitle>
           <DialogDescription className="sr-only">
-            Visualização completa do registro de atendimento.
+            Tudo o que foi anotado neste registro.
           </DialogDescription>
         </DialogHeader>
 

@@ -54,7 +54,7 @@ function MeuTerapeutaPage() {
               Meu Terapeuta
             </h1>
             <p className="text-[13px] text-[#6B7280] mt-0.5">
-              Acompanhe o progresso compartilhado pelo terapeuta do seu filho.
+              Acompanhe o progresso compartilhado pelo terapeuta da criança.
             </p>
           </div>
         </div>
@@ -113,7 +113,7 @@ function MeuTerapeutaPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-[16px] font-extrabold text-[#0F172A] leading-tight truncate">
-                      {access.child?.name ?? "Paciente"}
+                      {access.child?.name ?? "Criança"}
                     </p>
                     {access.child?.birth_date && (
                       <p className="text-[12px] text-[#6B7280]">{calcAge(access.child.birth_date)}</p>

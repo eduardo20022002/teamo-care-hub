@@ -381,8 +381,8 @@ function SharedChildCard({
         style={{ background: "rgba(13,148,136,0.08)", color: "#0F766E" }}
       >
         {access.role === "admin"
-          ? "Acesso de administrador: registros, agenda, documentos e profissionais."
-          : "Acesso de visualizador: registros, agenda e profissionais (sem documentos clínicos)."}
+          ? "Acesso completo: registros, agenda, documentos e profissionais."
+          : "Acesso básico: registros, agenda e profissionais (sem documentos clínicos)."}
       </div>
 
       {/* Atalhos */}
@@ -422,7 +422,7 @@ function AccessRevokedOverlay({ childName, onDismiss }: { childName: string; onD
         </div>
         <h2 className="text-[18px] font-bold text-[#0F172A] mb-2">Acesso removido</h2>
         <p className="text-sm text-[#6B7280] mb-5 leading-relaxed">
-          Você não tem mais acesso ao perfil de <strong>{childName}</strong>. Entre em contato com o responsável para mais informações.
+          Você não tem mais acesso ao perfil de <strong>{childName}</strong>. Fale com a pessoa responsável para saber mais.
         </p>
         <button
           type="button"
@@ -1149,7 +1149,7 @@ function DashboardPage() {
                     className="text-[12.5px] leading-snug"
                     style={{ color: "#6B7280" }}
                   >
-                    Convide co-cuidadores.
+                    Convide quem cuida junto.
                   </div>
                 </div>
               </button>

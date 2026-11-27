@@ -78,7 +78,7 @@ function AgendaOnboardingPage() {
     enabled: !!user,
   });
 
-  const childName = childrenQuery.data?.[0]?.name ?? "seu filho";
+  const childName = childrenQuery.data?.[0]?.name ?? "";
   const childId = childrenQuery.data?.[0]?.id ?? null;
 
   // Estado das rotinas (persistido entre expand/collapse pelo brief)
@@ -260,7 +260,7 @@ function StepWelcome({
             boxShadow: "0 2px 6px -2px rgba(124,58,237,0.2)",
           }}
         >
-          Bem-vinda à Agenda
+          Boas-vindas à Agenda
         </div>
         <h1
           className="mb-3 text-[28px] font-extrabold leading-tight"
@@ -270,14 +270,16 @@ function StepWelcome({
             maxWidth: 280,
           }}
         >
-          Vamos organizar a rotina do {childName}
+          {childName
+            ? `Vamos organizar a rotina de ${childName}`
+            : "Vamos organizar a rotina da criança"}
         </h1>
         <p
           className="text-[14.5px] leading-relaxed"
           style={{ color: "#475569", maxWidth: 290 }}
         >
           Em 3 passos rápidos a gente cadastra os compromissos que já fazem
-          parte da semana — e você sai daqui pronta pra usar.
+          parte da semana — e a agenda já fica pronta pra usar.
         </p>
       </div>
       <div className="px-5 pb-6 pt-3.5">
@@ -518,7 +520,7 @@ function StepRoutines({
         className="mb-2 mt-2 text-2xl font-extrabold leading-tight"
         style={{ color: "#0F172A", letterSpacing: "-0.025em" }}
       >
-        Que rotinas o {childName} já tem?
+        {childName ? `Que rotinas ${childName} já tem?` : "Que rotinas a criança já tem?"}
       </h1>
       <p
         className="mb-[18px] text-sm leading-relaxed"
@@ -862,7 +864,7 @@ function StepReminders({
     },
     {
       key: "postEventRegister",
-      title: "Pós-atendimento",
+      title: "Depois do compromisso",
       desc: "Pergunta se você quer registrar como foi.",
     },
   ];
@@ -903,7 +905,7 @@ function StepReminders({
         className="mb-2 text-2xl font-extrabold leading-tight"
         style={{ color: "#0F172A", letterSpacing: "-0.025em" }}
       >
-        Como você quer ser lembrada?
+        Como você quer receber lembretes?
       </h1>
       <p
         className="mb-[22px] text-sm leading-relaxed"

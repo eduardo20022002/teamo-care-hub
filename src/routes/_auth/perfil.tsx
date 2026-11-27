@@ -197,7 +197,7 @@ function PerfilPage() {
   // ── Avatar ────────────────────────────────────────────────────────────────
   const initial = (profile?.full_name ?? user?.email ?? "U").charAt(0).toUpperCase();
   const roleBadge = primaryChild
-    ? `${primaryChild.relation ?? "Cuidador(a)"} do ${primaryChild.name}`
+    ? `${primaryChild.relation ?? "Cuidador(a)"} de ${primaryChild.name}`
     : null;
 
   if (isLoading) {
@@ -232,7 +232,7 @@ function PerfilPage() {
             Meu perfil
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Seus dados como cuidador. Eles aparecem quando você compartilha informações.
+            Seus dados pessoais. Eles aparecem quando você compartilha informações.
           </p>
         </header>
 

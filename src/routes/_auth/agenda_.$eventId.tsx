@@ -745,7 +745,7 @@ function AgendaEventDetailPage() {
               className="flex h-12 items-center justify-center gap-2 rounded-xl text-[14px] font-bold text-white transition-transform hover:-translate-y-px"
               style={{ background: BRAND_GRADIENT, boxShadow: BRAND_SHADOW }}
             >
-              Registrar atendimento
+              Registrar como foi
               <ArrowRight size={16} strokeWidth={2} />
             </button>
             <button

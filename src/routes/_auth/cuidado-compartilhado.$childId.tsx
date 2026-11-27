@@ -152,12 +152,12 @@ function InviteSheet({
         {/* Handle */}
         <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-[#E5E7EB]" />
 
-        <h2 className="text-[18px] font-bold text-[#0F172A] mb-1">Convidar co-cuidador</h2>
+        <h2 className="text-[18px] font-bold text-[#0F172A] mb-1">Convidar para cuidar junto</h2>
         <p className="text-sm text-[#6B7280] mb-5">O convite é válido por 48 horas.</p>
 
         {/* E-mail */}
         <div className="flex flex-col gap-1 mb-4">
-          <label className="text-sm font-medium text-[#374151]">E-mail do co-cuidador</label>
+          <label className="text-sm font-medium text-[#374151]">E-mail da pessoa convidada</label>
           <input
             type="email"
             placeholder="email@exemplo.com"
@@ -529,7 +529,7 @@ function ManageCarePage() {
             </div>
             <h3 className="text-[16px] font-bold text-[#0F172A] mb-1">Não foi possível carregar</h3>
             <p className="text-sm text-[#6B7280] mb-4">
-              Houve um erro ao buscar os co-cuidadores. Tente novamente.
+              Houve um erro ao buscar quem cuida junto. Tente novamente.
             </p>
             <button
               type="button"
@@ -593,9 +593,9 @@ function ManageCarePage() {
                 >
                   <Users size={26} color={TEAL} strokeWidth={1.7} />
                 </div>
-                <h3 className="text-[16px] font-bold text-[#0F172A] mb-1">Nenhum co-cuidador ainda</h3>
+                <h3 className="text-[16px] font-bold text-[#0F172A] mb-1">Nenhuma pessoa convidada ainda</h3>
                 <p className="text-sm text-[#6B7280] mb-4">
-                  Convide avós, tios ou cuidadores para acompanhar o cuidado.
+                  Convide avós, tios, tias ou outras pessoas para cuidar junto.
                 </p>
                 <button
                   type="button"

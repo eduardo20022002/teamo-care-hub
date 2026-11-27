@@ -56,7 +56,7 @@ const PARENT_FEATURES: Row[] = [
   { label: "Registros do diário", free: "Até 10", premium: "Ilimitados" },
   { label: "Documentos", free: "1", premium: "Ilimitados" },
   { label: "Compartilhar com segurança (OTP)", free: false, premium: true },
-  { label: "Convidar co-cuidadores", free: false, premium: true },
+  { label: "Convidar quem cuida junto", free: false, premium: true },
 ];
 
 const CLINIC_FEATURES: Row[] = [

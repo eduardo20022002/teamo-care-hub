@@ -30,7 +30,7 @@ export function FeedbackSheet({ open, onOpenChange }: Props) {
       } as any);
     },
     onSuccess: () => {
-      toast.success("Obrigado pelo seu feedback! 💜");
+      toast.success("Agradecemos seu feedback! 💜");
       onOpenChange(false);
       setRating(null);
       setMessage("");
