@@ -871,7 +871,7 @@ function PortalPage() {
 
   // Nome para o overlay: usa o nome da criança ou o alias do vínculo
   const childDisplayName: string =
-    (summary as any)?.child?.name ?? (summary as any)?.alias ?? "Seu filho";
+    (summary as any)?.child?.name ?? (summary as any)?.alias ?? "A criança";
 
   return (
     <>
@@ -907,7 +907,7 @@ function PortalPage() {
                 </div>
                 <div>
                   <h1 className="text-[18px] font-extrabold text-[#0F172A] leading-tight">
-                    {summary?.child?.name ?? "Paciente"}
+                    {summary?.child?.name ?? "Criança"}
                   </h1>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <Stethoscope size={12} strokeWidth={2} color={TEAL} />

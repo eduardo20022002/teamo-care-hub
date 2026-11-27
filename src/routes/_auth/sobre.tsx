@@ -50,8 +50,8 @@ function SobrePage() {
           <h2 className="mb-2 text-base font-semibold text-foreground">O que é o TEAmo?</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
             O TEAmo nasceu dentro da Universidade Federal de Pernambuco (UFPE) com um propósito
-            muito humano: ajudar mamães, papais e cuidadores de crianças autistas a organizar o
-            cuidado dos seus filhos e filhas com mais leveza e eficiência.
+            muito humano: ajudar mães, pais e todas as pessoas que cuidam de crianças autistas a
+            organizar o dia a dia do cuidado com mais leveza e eficiência.
           </p>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             Centralizamos registros clínicos, documentos, agenda terapêutica e a comunicação com

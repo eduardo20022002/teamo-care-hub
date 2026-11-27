@@ -64,7 +64,7 @@ const KIND_TONE: Record<AgendaNotificationRow["kind"], NotifTone> = {
 
 const KIND_CTA: Partial<Record<AgendaNotificationRow["kind"], string>> = {
   pending_observations: "Abrir lista",
-  post_event_register_prompt: "Registrar atendimento",
+  post_event_register_prompt: "Registrar como foi",
 };
 
 /**
@@ -217,9 +217,9 @@ function computeLocal(
         id: `${ev.id}-post`,
         time: `ontem ${fmtHourMin(startAt)}`,
         title: `Como foi ${ev.title}?`,
-        body: "Você não registrou o atendimento. Quer registrar?",
+        body: "Você ainda não anotou como foi. Quer registrar agora?",
         tone: "neutral",
-        cta: "Registrar atendimento",
+        cta: "Registrar como foi",
         group,
         deepLink: "/registros",
       });

@@ -168,7 +168,7 @@ export function AccountMenuDrawer({ open, onClose, fullName, email, isAdmin, isT
               icon={<HandHeart className="h-5 w-5 text-[#0D9488]" strokeWidth={1.75} />}
               iconBg="bg-[#0D9488]/10"
               label="Cuidado compartilhado"
-              subtitle="Co-cuidadores e acessos"
+              subtitle="Quem cuida junto e acessos"
               onClick={() => go(`/cuidado-compartilhado/${firstChildId}`)}
             />
           )}

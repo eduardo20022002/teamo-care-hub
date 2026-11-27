@@ -41,8 +41,8 @@ export function PendingObservationsBanner({
             style={{ color: ALERT_TONE.titleColor, letterSpacing: "-0.005em" }}
           >
             {count === 1
-              ? `1 coisa pra mencionar à ${professionalName}`
-              : `${count} coisas pra mencionar à ${professionalName}`}
+              ? `1 coisa pra falar com ${professionalName}`
+              : `${count} coisas pra falar com ${professionalName}`}
           </div>
           <div
             className="mt-0.5 text-xs"

@@ -116,18 +116,15 @@ export function formatDayGroupLabel(date: Date, now: Date = new Date()): string 
   return `${MONTHS_PT_SHORT[date.getMonth()]} ${date.getFullYear()}`;
 }
 
-/** "Você tem N compromissos hoje · M medicações" — texto do hero. */
+/** "Você tem N compromissos hoje · M medicações" ou "Nenhum compromisso hoje" — texto do hero. */
 export function formatTodaySummary(events: AgendaEvent[], now: Date = new Date()): string {
   const today = events.filter((e) => diffDays(new Date(e.start_at), now) === 0);
   const meds = today.filter((e) => e.type === "medicacao").length;
   const others = today.length - meds;
-  const partsParts: string[] = [];
-  if (others > 0) {
-    partsParts.push(`${others} ${others === 1 ? "compromisso" : "compromissos"}`);
-  } else {
-    partsParts.push("nenhum compromisso");
-  }
-  let result = `Você tem ${partsParts.join(" ")} hoje`;
+  let result =
+    others > 0
+      ? `Você tem ${others} ${others === 1 ? "compromisso" : "compromissos"} hoje`
+      : "Nenhum compromisso hoje";
   if (meds > 0) result += ` · ${meds} ${meds === 1 ? "medicação" : "medicações"}`;
   return result;
 }

@@ -350,7 +350,7 @@ export function MedicacaoFields({ data, onChange, disabled }: Props) {
       {/* Observações clínicas */}
       <div>
         <FieldLabel optional htmlFor={`${fieldId}-notes`}>
-          Observações clínicas
+          Orientações médicas
         </FieldLabel>
         <textarea
           id={`${fieldId}-notes`}

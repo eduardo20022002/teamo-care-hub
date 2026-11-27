@@ -28,7 +28,7 @@ const ROLE_THEME = {
     headerBorder:"#E0E7FF",
     pillBg:      "#EEF1FF",
     pillText:    "#4F46E5",
-    label:       "Área do Responsável",
+    label:       "Área da Família",
   },
 } as const;
 

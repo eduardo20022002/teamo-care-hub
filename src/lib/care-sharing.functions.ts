@@ -94,7 +94,7 @@ export const sendCareInviteServer = createServerFn({ method: "POST" })
           .eq("status", "active")
           .maybeSingle();
         if (activeAccess) {
-          blockMsg = "Este e-mail já é um co-cuidador ativo desta criança.";
+          blockMsg = "Este e-mail já tem acesso ativo ao cuidado desta criança.";
           break;
         }
         // approved sem acesso ativo (revogado) → não bloqueia: permite reconvidar.

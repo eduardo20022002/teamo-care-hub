@@ -18,14 +18,14 @@ export const Route = createFileRoute("/_auth/ajuda")({
 const FAQS = [
   {
     q: "O que é o TEAmo?",
-    a: "O TEAmo é um aplicativo de gestão de cuidados para famílias de crianças com TEA (Transtorno do Espectro Autista). Ele centraliza registros de atendimentos, documentos clínicos, profissionais da equipe e compromissos da agenda em um único lugar seguro.",
+    a: "O TEAmo é um aplicativo de gestão de cuidados para famílias de crianças com TEA (Transtorno do Espectro Autista). Ele centraliza registros de consultas e terapias, documentos de saúde, profissionais da equipe e compromissos da agenda em um único lugar seguro.",
   },
   {
     q: "Como compartilhar registros com um profissional?",
     a: 'Acesse "Compartilhamentos" no menu principal. Selecione um profissional, escolha quais itens quer incluir e gere um link com validade configurável. O profissional receberá um código por e-mail para acessar o conteúdo de forma segura.',
   },
   {
-    q: "Os dados do meu filho são protegidos?",
+    q: "Os dados da criança são protegidos?",
     a: "Sim. Todos os dados são criptografados em trânsito (TLS 1.3) e em repouso (AES-256). O acesso é controlado por Row-Level Security — nenhum dado de uma família é visível para outra. O TEAmo segue as diretrizes da LGPD.",
   },
   {

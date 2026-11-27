@@ -90,7 +90,7 @@ export const UPSELL: Record<PremiumFeature, UpsellCopy> = {
     bullets: [
       "Registros ilimitados no diário",
       "Documentos ilimitados",
-      "Compartilhar com segurança e convidar co-cuidadores",
+      "Compartilhar com segurança e convidar quem cuida junto",
     ],
   },
   documentos: {
@@ -113,10 +113,10 @@ export const UPSELL: Record<PremiumFeature, UpsellCopy> = {
   },
   "cuidado-compartilhado": {
     title: "O cuidado é de todos",
-    body: "Convide a avó, a babá ou outro responsável para acompanhar a criança junto com você. Cada co-cuidador tem seu próprio acesso, com o nível de permissão que você define.",
+    body: "Convide a avó, a babá ou outra pessoa de confiança para acompanhar a criança junto com você. Cada pessoa tem seu próprio acesso, com o nível de permissão que você define.",
     bullets: [
-      "Convidar co-cuidadores",
-      "Papéis: admin (edita) ou viewer (só vê)",
+      "Convidar quem cuida junto",
+      "Dois níveis de acesso: completo ou básico",
       "Cuidado em equipe",
     ],
   },

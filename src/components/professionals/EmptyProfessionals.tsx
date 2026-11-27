@@ -48,7 +48,7 @@ export function EmptyProfessionals({ onAdd }: Props) {
           {[
             { n: "1", t: "Vincule à Agenda", d: "Associe cada profissional aos compromissos da criança." },
             { n: "2", t: "Compartilhe com segurança", d: "Envie registros e documentos via link com código de acesso." },
-            { n: "3", t: "Histórico centralizado", d: "Todos os atendimentos ficam organizados por profissional." },
+            { n: "3", t: "Histórico centralizado", d: "Consultas e terapias ficam organizadas por profissional." },
           ].map(({ n, t, d }) => (
             <div key={n} className="flex items-start gap-3">
               <span

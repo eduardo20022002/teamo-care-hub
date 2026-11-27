@@ -103,7 +103,7 @@ function AcceptInvitePage() {
         } else {
           setErrorMsg(
             res.state === "expired"
-              ? "Este convite expirou. Peça ao responsável um novo convite."
+              ? "Este convite expirou. Peça um novo convite à pessoa responsável."
               : "Convite inválido ou cancelado.",
           );
           setPhase("error");
@@ -137,7 +137,7 @@ function AcceptInvitePage() {
           if (newStatus === "approved") {
             setPhase("approved");
           } else if (newStatus === "denied") {
-            setErrorMsg("O responsável negou o acesso.");
+            setErrorMsg("A pessoa responsável negou o acesso.");
             setPhase("error");
           }
         },
@@ -259,7 +259,7 @@ function AcceptInvitePage() {
             </div>
             <h2 className="text-[20px] font-bold text-[#0F172A] mb-2">Quase lá!</h2>
             <p className="text-sm text-[#6B7280] leading-relaxed">
-              Aguardando o responsável aprovar seu acesso. Você será notificado(a) por e-mail assim que for aprovado(a).
+              Aguardando a pessoa responsável aprovar seu acesso. Você vai receber um e-mail assim que o acesso for liberado.
             </p>
             <p className="mt-3 text-xs text-[#9CA3AF]">
               Esta página atualiza automaticamente.
@@ -389,7 +389,7 @@ function AcceptInvitePage() {
                 />
               </span>
               <span className="text-xs leading-relaxed text-[#6B7280]">
-                Compreendo que estou acessando <strong>dados de saúde de uma criança</strong> (sensíveis por lei). Comprometo-me a manter sigilo e sei que o responsável pode revogar meu acesso a qualquer momento.
+                Compreendo que estou acessando <strong>dados de saúde de uma criança</strong> (sensíveis por lei). Comprometo-me a manter sigilo e sei que a pessoa responsável pode revogar meu acesso a qualquer momento.
               </span>
             </label>
           </div>

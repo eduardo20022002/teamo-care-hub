@@ -41,7 +41,7 @@ function ApprovalReviewPage() {
   const handleApprove = async () => {
     try {
       await approve.mutateAsync(inviteId);
-      toast.success("Acesso aprovado! Co-cuidador pode entrar agora.");
+      toast.success("Acesso aprovado! A pessoa já pode entrar.");
       navigate({ to: "/cuidado-compartilhado/$childId", params: { childId } });
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Erro ao aprovar acesso.";

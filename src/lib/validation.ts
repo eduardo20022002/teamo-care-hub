@@ -144,8 +144,8 @@ export type AttendanceCategoryValue = (typeof ATTENDANCE_CATEGORIES)[number];
 
 export const ATTENDANCE_CATEGORY_LABELS: Record<AttendanceCategoryValue, string> = {
   orientacao: "Orientação",
-  observacao_clinica: "Observação clínica",
-  conduta: "Conduta",
+  observacao_clinica: "Observação",
+  conduta: "Próximos passos",
   evolucao: "Evolução",
 };
 
@@ -163,11 +163,11 @@ export const attendanceRecordSchema = z.object({
   content: z
     .string()
     .trim()
-    .min(1, "Descreva o conteúdo do atendimento.")
+    .min(1, "Conte o que aconteceu na consulta ou terapia.")
     .max(5000, "Conteúdo muito longo (máx. 5000 caracteres)."),
   record_date: z
     .string()
-    .min(1, "Informe a data do atendimento.")
+    .min(1, "Informe a data da consulta ou terapia.")
     .refine((v) => {
       const d = new Date(v);
       if (Number.isNaN(d.getTime())) return false;
@@ -524,8 +524,8 @@ export const CARE_ROLES = ['admin', 'viewer'] as const;
 export type CareRole = typeof CARE_ROLES[number];
 
 export const CARE_ROLE_LABELS: Record<CareRole, string> = {
-  admin: 'Administrador',
-  viewer: 'Visualizador',
+  admin: 'Acesso completo',
+  viewer: 'Acesso básico',
 };
 
 export const careInviteSchema = z.object({

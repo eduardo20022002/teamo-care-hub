@@ -34,7 +34,7 @@ export function EmptyDocuments({ hasChildren, onAdd }: Props) {
         </h3>
         <p className="mt-1.5 max-w-xs text-sm text-muted-foreground">
           Anexe laudos, relatórios e prescrições para encontrá-los facilmente
-          depois. Também aparecem nos registros de atendimento.
+          depois. Também aparecem nos registros.
         </p>
         {hasChildren && onAdd && (
           <button

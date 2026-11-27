@@ -15,12 +15,12 @@ export function EmptyAttendance({ onAdd }: Props) {
         Nenhum registro ainda
       </h3>
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-        Registre orientações, observações clínicas, condutas e evoluções dos
-        atendimentos da sua família.
+        Anote orientações, observações, próximos passos e a evolução das
+        consultas e terapias da criança.
       </p>
       <Button onClick={onAdd} className="mt-4">
         <Plus className="mr-1 h-4 w-4" strokeWidth={2} />
-        Registrar atendimento
+        Registrar consulta ou terapia
       </Button>
     </div>
   );

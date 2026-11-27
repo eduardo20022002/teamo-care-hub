@@ -42,7 +42,7 @@ function PremiumAtivadoPage() {
         </div>
         <h1 className="text-2xl font-bold text-foreground">Premium ativado!</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Bem-vindo ao TEAmo Premium. Seu período de trial começou e todos os recursos estão desbloqueados.
+          Boas-vindas ao TEAmo Premium. Seu período de trial começou e todos os recursos estão desbloqueados.
         </p>
         <p className="mt-6 text-xs text-muted-foreground">
           Redirecionando em {countdown}s…
