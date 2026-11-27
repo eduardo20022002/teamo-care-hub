@@ -86,3 +86,136 @@ export const VALIDITY_BADGE_CLASSES: Record<AuthorizationAlertLevel, { bg: strin
   warning:  { bg: 'bg-yellow-50', text: 'text-yellow-700', border: 'border-yellow-200' },
   critical: { bg: 'bg-red-50',    text: 'text-red-700',    border: 'border-red-200'    },
 };
+
+// ─── R4-D · Convênio da fatia 1: saldo por senha, cobertura e alertas ────────
+// Contrato entre o banco (views v_authorization_balance e v_session_coverage,
+// tabela insurance_authorization_alerts), as ServerFns de
+// clinic-insurance.functions.ts e os componentes de components/clinica/convenio.
+// Nada aqui carrega valor em reais, número de guia ou a senha em claro.
+
+export type InsuranceSpecialty =
+  | 'aba'
+  | 'fono'
+  | 'to'
+  | 'psicologia'
+  | 'fisioterapia'
+  | 'psicomotricidade'
+  | 'musicoterapia'
+  | 'psicopedagogia'
+  | 'outra';
+
+export const SPECIALTY_LABELS: Record<InsuranceSpecialty, string> = {
+  aba:              'ABA',
+  fono:             'Fonoaudiologia',
+  to:               'Terapia ocupacional',
+  psicologia:       'Psicologia',
+  fisioterapia:     'Fisioterapia',
+  psicomotricidade: 'Psicomotricidade',
+  musicoterapia:    'Musicoterapia',
+  psicopedagogia:   'Psicopedagogia',
+  outra:            'Outra terapia',
+};
+
+/** Situação calculada pela view (não é o status gravado). */
+export type BalanceSituation =
+  | 'normal'
+  | 'atencao'
+  | 'esgotada'
+  | 'vencida'
+  | 'encerrada'
+  | 'negada'
+  | 'cancelada'
+  | 'solicitada';
+
+/** Uma linha de v_authorization_balance, já no formato da tela. */
+export interface AuthorizationBalance {
+  authorizationId: string;
+  patientId: string;
+  specialty: InsuranceSpecialty | null;
+  insurancePlan: string;
+  validFrom: string;          // YYYY-MM-DD
+  validUntil: string;         // YYYY-MM-DD
+  status: string;
+  renewalOf: string | null;
+  renewedBy: string | null;
+  sessionsAuthorized: number;
+  sessionsDone: number;
+  sessionsRemaining: number;  // nunca negativo
+  sessionsOver: number;       // realizadas acima do autorizado (não faturáveis)
+  sessionsScheduled: number;  // agendadas de hoje até a validade
+  sessionsScheduled14d: number;
+  remainingAfterScheduled: number;
+  daysToExpiry: number;
+  situation: BalanceSituation;
+  legacyDivergent: boolean;   // contador antigo diverge da view (R5)
+  passwordMasked: string | null; // "****45"; a senha em claro nunca sai do servidor
+}
+
+/** Situação de uma sessão frente à senha (V05, V06, V07). */
+export type SessionCoverage =
+  | 'coberta'
+  | 'sem_autorizacao'
+  | 'fora_da_validade'
+  | 'acima_do_autorizado'
+  | 'nao_se_aplica';
+
+/** Decisão gravada na sessão (coluna coverage_status, da parte A). */
+export type CoverageDecision =
+  | 'nao_verificada'
+  | 'coberta'
+  | 'sem_cobertura'
+  | 'particular'
+  | 'pendente_autorizacao';
+
+/** Resultado da escolha automática de senha para uma data (antes de salvar). */
+export type AuthorizationPick =
+  | { kind: 'coberta'; authorizationId: string; remainingBefore: number; authorized: number }
+  | { kind: 'acima_do_autorizado'; authorizationId: string; authorized: number }
+  | { kind: 'escolher'; options: AuthorizationOption[] }
+  | { kind: 'fora_da_validade'; lastValidUntil: string; options: AuthorizationOption[] }
+  | { kind: 'sem_autorizacao' };
+
+export interface AuthorizationOption {
+  authorizationId: string;
+  specialty: InsuranceSpecialty | null;
+  validFrom: string;
+  validUntil: string;
+  sessionsRemaining: number;
+  sessionsAuthorized: number;
+}
+
+/** As 3 saídas do aviso "Sem cobertura" (PRD 50 F1-06; doc 52 T8, DX-05). */
+export type UncoveredChoice = 'pendente_autorizacao' | 'sem_cobertura' | 'particular';
+
+export const UNCOVERED_CHOICE_LABELS: Record<UncoveredChoice, string> = {
+  pendente_autorizacao: 'Marcar como aguardando liberação do plano',
+  sem_cobertura:        'Marcar como sem cobertura',
+  particular:           'Marcar como particular',
+};
+
+export type InsuranceAlertKind =
+  | 'vence_30'
+  | 'vence_15'
+  | 'vence_7'
+  | 'vencida'
+  | 'saldo_esgotado'
+  | 'saldo_insuficiente'
+  | 'sessao_sem_autorizacao';
+
+/** Alerta pronto para a lista do "Hoje" (já deduplicado). */
+export interface InsuranceAlert {
+  key: string;                 // estável: tipo + autorização ou sessão
+  kind: InsuranceAlertKind;
+  storedId: string | null;     // id em insurance_authorization_alerts (tarefa do job)
+  authorizationId: string | null;
+  sessionId: string | null;
+  patientId: string;
+  patientName: string;
+  specialty: InsuranceSpecialty | null;
+  title: string;
+  detail: string;
+  action: 'renovar' | 'ligar_autorizacao';
+  actionLabel: string;
+  severity: 'atencao' | 'urgente';
+  dueDate: string | null;
+}

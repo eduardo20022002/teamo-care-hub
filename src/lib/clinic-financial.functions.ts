@@ -21,6 +21,8 @@ import {
   clinicResourceCount,
 } from "@/lib/subscription.server";
 import { CLINIC_LIMITS } from "@/lib/plan-limits";
+import { todayISODate } from "@/lib/date";
+import { daysBetween } from "@/lib/clinic-insurance.rules";
 
 // ─── createInsuranceAuthorizationServer ──────────────────────────────────────
 
@@ -207,20 +209,52 @@ export const completeAuthorizationRenewalServer = createServerFn({ method: "POST
       return { ok: false, error: "Apenas coordenadores podem concluir renovações" };
     }
 
-    const { error } = await supabaseAdmin
+    // R4-D (F1-05, CO-13): renovar NÃO sobrescreve nem zera o consumo.
+    // Cria uma linha nova ligada à anterior (renewal_of); a anterior fica
+    // "encerrada" com o saldo final visível no histórico. O saldo vem da view.
+    const { data: prev } = await supabaseAdmin
       .from("insurance_authorizations")
-      .update({
-        authorization_number: data.newNumber,
-        valid_until:          data.newValidUntil,
-        sessions_authorized:  data.newSessionsAuthorized,
-        sessions_used:        0,
-        status:               "ativa",
-        updated_at:           new Date().toISOString(),
-      })
+      .select("*")
+      .eq("id", data.authorizationId)
+      .eq("clinic_id", data.clinicId)
+      .maybeSingle();
+    if (!prev) return { ok: false, error: "Autorização não encontrada nesta clínica." };
+    const p = prev as Record<string, unknown>;
+    const todayIso = todayISODate();
+    if (data.newValidUntil < todayIso) {
+      return { ok: false, error: "A nova validade não pode estar no passado." };
+    }
+
+    const { error } = await supabaseAdmin.from("insurance_authorizations").insert({
+      clinic_id:            data.clinicId,
+      patient_profile_id:   p.patient_profile_id as string,
+      insurance_plan:       p.insurance_plan as string,
+      authorization_number: data.newNumber,
+      valid_from:           todayIso,
+      valid_until:          data.newValidUntil,
+      sessions_authorized:  data.newSessionsAuthorized,
+      status:               "ativa",
+      created_by:           userId,
+      // colunas da R3-51/R4-D (ainda fora do types.ts gerado)
+      ...({
+        specialty:   p.specialty ?? null,
+        coverage_id: p.coverage_id ?? null,
+        renewal_of:  data.authorizationId,
+        updated_by:  userId,
+      } as Record<string, unknown>),
+    } as never);
+    if (error) {
+      if ((error as { code?: string }).code === "23505") {
+        return { ok: false, error: "Já existe uma autorização com este número nesta clínica." };
+      }
+      return { ok: false, error: "Não conseguimos renovar agora. Nada foi alterado. Tente de novo." };
+    }
+
+    await supabaseAdmin
+      .from("insurance_authorizations")
+      .update({ status: "encerrada", updated_at: new Date().toISOString() })
       .eq("id", data.authorizationId)
       .eq("clinic_id", data.clinicId);
-
-    if (error) return { ok: false, error: error.message };
     return { ok: true };
   });
 
@@ -323,77 +357,50 @@ export const getAuthorizationAlertsServer = createServerFn({ method: "GET" })
       return { ok: false, error: "Acesso financeiro restrito a coordenadores" };
     }
 
-    const { data: rows, error } = await supabaseAdmin
-      .from("insurance_authorizations")
-      .select(`
-        id,
-        patient_profile_id,
-        insurance_plan,
-        authorization_number,
-        valid_until,
-        sessions_remaining,
-        status,
-        patient_profiles!inner(child_full_name)
-      `)
+    // R4-D (F1-07): este GET NÃO grava mais nada. Antes, cada carga da tela
+    // inseria um token e uma comunicação por autorização vencendo (alerta
+    // duplicado a cada abertura, apontado pela IA de Produto). As tarefas
+    // "Renovar" agora vêm do job generate_insurance_alerts e a lista nova está
+    // em getInsuranceAlertsServer (clinic-insurance.functions.ts).
+    // O saldo vem da view v_authorization_balance, não do contador legado.
+    const db = supabaseAdmin as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const { data: rows, error } = await db
+      .from("v_authorization_balance")
+      .select("authorization_id, patient_id, insurance_plan, valid_until, sessions_remaining, status, renewed_by")
       .eq("clinic_id", data.clinicId)
-      .not("status", "eq", "encerrada")
+      .not("status", "in", "(encerrada,negada,cancelada)")
       .order("valid_until", { ascending: true });
 
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: "Não conseguimos carregar os alertas. Tente de novo." };
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const list = ((rows ?? []) as Record<string, unknown>[]).filter((r) => !r.renewed_by);
+    const ids = list.map((r) => String(r.authorization_id));
+    const patientIds = [...new Set(list.map((r) => String(r.patient_id)))];
+    const [numbersRes, namesRes] = await Promise.all([
+      ids.length
+        ? supabaseAdmin.from("insurance_authorizations").select("id, authorization_number").in("id", ids).eq("clinic_id", data.clinicId)
+        : Promise.resolve({ data: [] as { id: string; authorization_number: string }[] }),
+      patientIds.length
+        ? supabaseAdmin.from("patient_profiles").select("id, child_full_name").in("id", patientIds)
+        : Promise.resolve({ data: [] as { id: string; child_full_name: string }[] }),
+    ]);
+    const numbers = new Map(((numbersRes.data ?? []) as { id: string; authorization_number: string }[]).map((n) => [n.id, n.authorization_number]));
+    const names = new Map(((namesRes.data ?? []) as { id: string; child_full_name: string }[]).map((n) => [n.id, n.child_full_name]));
+    const todayIso = todayISODate();
 
-    const alerts: AuthorizationAlert[] = (rows ?? []).map((r: Record<string, unknown>) => {
-      const validUntil = new Date(r.valid_until as string);
-      const diffMs = validUntil.getTime() - today.getTime();
-      const daysUntilExpiry = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-
+    const alerts: AuthorizationAlert[] = list.map((r) => {
+      const daysUntilExpiry = daysBetween(todayIso, String(r.valid_until));
       return {
-        authorizationId:    r.id as string,
-        patientProfileId:   r.patient_profile_id as string,
-        patientName:        (r.patient_profiles as { child_full_name: string } | null)?.child_full_name ?? "",
-        insurancePlan:      r.insurance_plan as string,
-        authorizationNumber: r.authorization_number as string,
+        authorizationId:     String(r.authorization_id),
+        patientProfileId:    String(r.patient_id),
+        patientName:         names.get(String(r.patient_id)) ?? "",
+        insurancePlan:       String(r.insurance_plan ?? ""),
+        authorizationNumber: numbers.get(String(r.authorization_id)) ?? "",
         daysUntilExpiry,
-        sessionsRemaining:  r.sessions_remaining as number ?? 0,
-        alertLevel:         getAlertLevel(daysUntilExpiry),
+        sessionsRemaining:   Number(r.sessions_remaining ?? 0),
+        alertLevel:          getAlertLevel(daysUntilExpiry),
       };
     }).filter((a) => a.daysUntilExpiry <= 60 || a.sessionsRemaining <= 10);
-
-    // Fase 6: registrar comunicação para autorizações vencendo em 30 dias
-    for (const alert of alerts) {
-      if (alert.daysUntilExpiry <= 30) {
-        const authDeadline = new Date();
-        authDeadline.setDate(authDeadline.getDate() + 5);
-        const { data: authTokenRow } = await supabaseAdmin
-          .from("clinic_form_tokens")
-          .insert({
-            clinic_id:  data.clinicId,
-            form_type:  "confirmacao_clinica",
-            payload: {
-              patient_name:         alert.patientName,
-              insurance_plan:       alert.insurancePlan,
-              authorization_number: alert.authorizationNumber,
-              valid_until:          "",
-              days_until_expiry:    alert.daysUntilExpiry,
-              authorization_id:     alert.authorizationId,
-            },
-            expires_at:  authDeadline.toISOString(),
-            created_by:  userId,
-          })
-          .select("id")
-          .single();
-        await supabaseAdmin.from("clinic_communications").insert({
-          clinic_id:          data.clinicId,
-          patient_profile_id: alert.patientProfileId,
-          comm_type:          "autorizacao_vencendo",
-          token_id:           (authTokenRow as { id: string } | null)?.id ?? null,
-          status:             "enviado",
-          response_deadline:  authDeadline.toISOString(),
-        });
-      }
-    }
 
     return { ok: true, alerts };
   });
