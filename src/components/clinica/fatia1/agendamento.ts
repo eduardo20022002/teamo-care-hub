@@ -43,7 +43,7 @@ export type PedidoAgendamento = {
   duracao: number; // minutos
   repetir: "uma" | "semanal";
   aPartirDe: string; // YYYY-MM-DD
-  semanas: number; // 1 a 26 (com "semanal")
+  semanas: number; // 1 a 12 (com "semanal")
   ateData?: string | null; // alternativa a "semanas"
 };
 
@@ -86,7 +86,8 @@ export function diaEData(iso: string): string {
 }
 
 export const SEMANAS_MIN = 1;
-export const SEMANAS_MAX = 26;
+/** O contrato da parte A (scheduleInput.weeks) aceita de 1 a 12 semanas. */
+export const SEMANAS_MAX = 12;
 
 /** Datas das sessões do pedido, no fuso de São Paulo (datas civis). */
 export function gerarDatas(
@@ -294,109 +295,5 @@ export function resumoDoAgendamento(p: PedidoAgendamento, datas: string[]): stri
   return `Vamos marcar ${datas.length} sessões: ${dia}, ${inicio} às ${fim}, de ${dataCurta(datas[0])} a ${dataCurta(datas[datas.length - 1])}${com}${onde}.`;
 }
 
-// ─── Cobertura do plano (DX-05) ─────────────────────────────────────────────
-
-export type AutorizacaoResumo = {
-  id: string;
-  plano: string;
-  /** Sessões que ainda podem ser usadas (saldo). */
-  restantes: number;
-  validaAte: string; // YYYY-MM-DD
-  especialidade?: string | null;
-};
-
-export type ResultadoCobertura =
-  | { tipo: "nao_se_aplica" }
-  | { tipo: "coberta"; autorizacao: AutorizacaoResumo }
-  | {
-      tipo: "parcial";
-      autorizacao: AutorizacaoResumo;
-      cobertas: string[];
-      descobertas: string[];
-      depoisDoVencimento: number;
-    }
-  | { tipo: "sem_autorizacao"; descobertas: string[] };
-
-/**
- * Pagamento por plano ou liminar: confere se a autorização cobre as datas.
- * Datas depois do vencimento e além do saldo ficam descobertas.
- */
-export function avaliarCobertura(
-  formaPagamento: string | null | undefined,
-  datas: string[],
-  autorizacao: AutorizacaoResumo | null,
-): ResultadoCobertura {
-  const usaPlano =
-    formaPagamento === "convenio" || formaPagamento === "liminar" || formaPagamento === "misto";
-  if (!usaPlano || datas.length === 0) return { tipo: "nao_se_aplica" };
-  if (!autorizacao) return { tipo: "sem_autorizacao", descobertas: [...datas] };
-  const dentroDaValidade = datas.filter((d) => d <= autorizacao.validaAte);
-  const cobertas = dentroDaValidade.slice(0, Math.max(0, autorizacao.restantes));
-  const descobertas = datas.filter((d) => !cobertas.includes(d));
-  if (descobertas.length === 0) return { tipo: "coberta", autorizacao };
-  return {
-    tipo: "parcial",
-    autorizacao,
-    cobertas,
-    descobertas,
-    depoisDoVencimento: datas.length - dentroDaValidade.length,
-  };
-}
-
-export type SaidaSemCobertura = "aguardando" | "so_cobertas" | "particular";
-
-export function textoSemCobertura(
-  r: ResultadoCobertura,
-  total: number,
-  especialidade?: string,
-): {
-  titulo: string;
-  texto: string;
-  permiteSoCobertas: boolean;
-} | null {
-  if (r.tipo === "nao_se_aplica" || r.tipo === "coberta") return null;
-  if (r.tipo === "sem_autorizacao") {
-    return {
-      titulo: "Esta criança não tem liberação do plano cadastrada",
-      texto: `Nenhuma das ${total} sessões tem liberação do plano. O que fazer com elas?`,
-      permiteSoCobertas: false,
-    };
-  }
-  const de = especialidade ? ` de ${especialidade}` : "";
-  const motivo =
-    r.depoisDoVencimento > 0
-      ? `Destas ${total}, ${r.depoisDoVencimento} ficam depois do vencimento.`
-      : `Destas ${total}, ${r.descobertas.length} passam do saldo liberado.`;
-  return {
-    titulo: "A liberação do plano não cobre todas as sessões",
-    texto: `O plano liberou ${r.autorizacao.restantes} sessões${de} até ${dataCurta(r.autorizacao.validaAte)}. ${motivo} O que fazer com elas?`,
-    permiteSoCobertas: r.cobertas.length > 0,
-  };
-}
-
-/** Datas a criar e a situação de cobertura de cada uma, conforme a saída escolhida. */
-export function planoDeCriacao(
-  datas: string[],
-  pular: string[],
-  cobertura: ResultadoCobertura,
-  saida: SaidaSemCobertura,
-): {
-  data: string;
-  cobertura: "coberta" | "pendente_autorizacao" | "particular" | "nao_verificada";
-}[] {
-  const livres = datas.filter((d) => !pular.includes(d));
-  if (cobertura.tipo === "nao_se_aplica")
-    return livres.map((data) => ({ data, cobertura: "nao_verificada" }));
-  if (cobertura.tipo === "coberta") return livres.map((data) => ({ data, cobertura: "coberta" }));
-  const descobertas = new Set(cobertura.descobertas);
-  return livres
-    .filter((d) => !(saida === "so_cobertas" && descobertas.has(d)))
-    .map((data) => ({
-      data,
-      cobertura: !descobertas.has(data)
-        ? "coberta"
-        : saida === "particular"
-          ? "particular"
-          : "pendente_autorizacao",
-    }));
-}
+// Cobertura do plano (DX-05): quem calcula é a parte D
+// (suggestSessionCoverageServer); o plano de criação está em novoAgendamentoRegras.ts.

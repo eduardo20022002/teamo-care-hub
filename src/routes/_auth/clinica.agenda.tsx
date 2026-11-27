@@ -8,7 +8,15 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, ChevronRight, Plus, UserMinus, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  MoreHorizontal,
+  Plus,
+  RotateCcw,
+  UserMinus,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -16,10 +24,9 @@ import { authHeaders } from "@/lib/auth-headers";
 import { addDaysISO } from "@/lib/date";
 import { useClinicPlan } from "@/services/subscription.service";
 import { useUpgrade } from "@/components/premium/PremiumGate";
-import {
-  registerTherapistAbsenceServer,
-  updateSessionStatusServer,
-} from "@/lib/clinic-agenda.functions";
+import { registerTherapistAbsenceServer } from "@/lib/clinic-agenda.functions";
+import { cancelSessionServer } from "@/lib/clinic-agenda-f1.functions";
+import type { AbsenceReason } from "@/types/fatia1";
 import type { AbsenceType } from "@/types/clinic-agenda";
 import { ABSENCE_TYPE_LABELS } from "@/types/clinic-agenda";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,8 +48,15 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useClinicaAtual } from "@/components/clinica/fatia1/useClinicaAtual";
 import {
+  nomeDoProfissional as nomeDoProfissionalDaSessao,
   useMembros,
   useSalas,
   useSessoesIntervalo,
@@ -53,6 +67,7 @@ import {
   EtiquetaSessao,
   etiquetasDaSessao,
   localDaSessao,
+  StatusDaSessao,
 } from "@/components/clinica/fatia1/LinhaSessao";
 import { PresencaAcoes, useAlterarStatus } from "@/components/clinica/fatia1/PresencaAcoes";
 import { ErroDeCarga } from "@/components/clinica/fatia1/SemPermissao";
@@ -64,16 +79,16 @@ import { dataCurta, diaDaSemanaISO, diaEData } from "@/components/clinica/fatia1
 import {
   DIAS_SEMANA_TITULO,
   ESPECIALIDADE_ROTULO,
-  STATUS_CLINICA,
   TIPO_SESSAO_ROTULO,
   type Especialidade,
-  type StatusSessao,
   type TipoSessao,
 } from "@/components/clinica/fatia1/glossario";
 import {
+  cabecalhoDoPainel,
   colunasDaAgenda,
+  linhaDaSala,
+  rotuloDoStatus,
   diasDaSemana,
-  faixaDeHorario,
   FILTRO_ROTULO,
   FILTROS_AGENDA,
   filtrarSessoesDaAgenda,
@@ -133,11 +148,16 @@ export default function ClinicAgendaPage() {
     therapistId: veTudo ? null : userId,
     habilitado: !!papel && (veTudo || !!userId),
   });
-  const membrosQ = useMembros(clinicId);
+  // A equipe só é listada para coordenação e recepção; os outros usam o nome que vem na sessão.
+  const membrosQ = useMembros(clinicId, { habilitado: veTudo });
   const salasQ = useSalas(clinicId);
 
-  const nomeDoProfissional = (id: string): string | null =>
-    membrosQ.data?.find((m) => m.userId === id)?.nome ?? null;
+  const nomesDaEquipe = useMemo(
+    () => new Map((membrosQ.data ?? []).map((m) => [m.userId, m.nome])),
+    [membrosQ.data],
+  );
+  const nomeDoProfissional = (s: SessaoClinica): string | null =>
+    nomeDoProfissionalDaSessao(s, nomesDaEquipe);
   const nomeDaSala = (id: string | null): string | null =>
     id ? (salasQ.data?.find((s) => s.id === id)?.name ?? null) : null;
 
@@ -182,7 +202,7 @@ export default function ClinicAgendaPage() {
   }, [todas, sessaoAberta]);
 
   const fimDaSemana = dias[dias.length - 1];
-  const rotuloSemana = `Semana de ${dataCurta(segunda)} a ${dataCurta(fimDaSemana)}`;
+  const rotuloSemana = `${dataCurta(segunda)} a ${dataCurta(fimDaSemana)}`;
 
   const tirarFiltro = () => void navigate({ search: {} });
   const usarFiltro = (f: FiltroAgenda | undefined) =>
@@ -197,7 +217,7 @@ export default function ClinicAgendaPage() {
       key={s.id}
       sessao={s}
       hoje={hoje}
-      profissional={nomeDoProfissional(s.therapist_user_id)}
+      profissional={nomeDoProfissional(s)}
       local={localDaSessao(s, nomeDaSala)}
       compacto={compacto}
       onAbrir={() => setSessaoAberta(s)}
@@ -208,42 +228,53 @@ export default function ClinicAgendaPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-4 px-4 py-6 sm:px-6">
-      {/* Cabeçalho */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      {/* Cabeçalho: compacto e sem estouro em 390 px (REVISAO-DESIGN item 3) */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
           <h1 className="text-2xl font-bold text-gray-900">Agenda</h1>
-          {!veTudo && papel && (
-            <p className="text-base text-gray-700">Mostrando só as suas sessões.</p>
-          )}
+          {!veTudo && papel && <p className="text-base text-[#5C636A]">Só as suas sessões</p>}
         </div>
         {podeAgendar && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                isClinicPremium ? setAusenciaAberta(true) : openUpgrade("clinica-sessoes")
-              }
-              className={BOTAO_CONTORNO}
-              style={{ border: `1px solid ${BORDA_CAMPO}` }}
-            >
-              <UserMinus size={18} aria-hidden="true" />
-              Registrar ausência
-            </button>
-            <Link
-              to="/clinica/agenda/reposicoes"
-              className={BOTAO_CONTORNO}
-              style={{ border: `1px solid ${BORDA_CAMPO}` }}
-            >
-              Reposições
-            </Link>
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <button
               type="button"
               onClick={() => setNovoAberto(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-base font-semibold text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-base font-semibold text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 sm:flex-none"
             >
               <Plus size={18} aria-hidden="true" />
               Novo agendamento
             </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Mais ações"
+                  title="Mais ações"
+                  className={`${BOTAO_CONTORNO} h-11 w-11 shrink-0 px-0 sm:w-auto sm:px-4`}
+                  style={{ border: `1px solid ${BORDA_CAMPO}` }}
+                >
+                  <MoreHorizontal size={18} aria-hidden="true" />
+                  <span className="hidden sm:inline">Mais ações</span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  className="min-h-11 gap-2 text-base"
+                  onSelect={() =>
+                    isClinicPremium ? setAusenciaAberta(true) : openUpgrade("clinica-sessoes")
+                  }
+                >
+                  <UserMinus size={18} aria-hidden="true" />
+                  Registrar ausência
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="min-h-11 gap-2 text-base">
+                  <Link to="/clinica/agenda/reposicoes">
+                    <RotateCcw size={18} aria-hidden="true" />
+                    Reposições
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )}
       </div>
@@ -253,7 +284,7 @@ export default function ClinicAgendaPage() {
         className="flex flex-col gap-3 rounded-xl bg-white px-3 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:px-4"
         style={{ border: "0.5px solid #E5E7EB" }}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-2">
           <button
             aria-label="Semana anterior"
             title="Semana anterior"
@@ -267,6 +298,7 @@ export default function ClinicAgendaPage() {
             className="min-w-0 flex-1 text-center text-base font-medium text-gray-900 sm:flex-none"
             aria-live="polite"
           >
+            <span className="sr-only sm:not-sr-only">Semana de </span>
             {rotuloSemana}
           </span>
           <button
@@ -292,9 +324,13 @@ export default function ClinicAgendaPage() {
         </div>
 
         {veTudo && !isMobile && (
-          <div className="flex items-center gap-2" role="group" aria-labelledby="ver-por-rotulo">
-            <span id="ver-por-rotulo" className="text-base font-medium text-gray-900">
-              Ver por:
+          <div
+            className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto"
+            role="group"
+            aria-labelledby="ver-por-rotulo"
+          >
+            <span id="ver-por-rotulo" className="sr-only">
+              Ver a agenda
             </span>
             {(["profissional", "sala"] as VerPor[]).map((modo) => (
               <button
@@ -303,14 +339,14 @@ export default function ClinicAgendaPage() {
                 aria-pressed={verPor === modo}
                 onClick={() => setVerPor(modo)}
                 className={[
-                  "inline-flex min-h-11 items-center rounded-lg px-4 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
+                  "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-4 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
                   verPor === modo
                     ? "bg-indigo-600 text-white"
                     : "bg-white text-gray-900 hover:bg-gray-50",
                 ].join(" ")}
                 style={verPor === modo ? undefined : { border: `1px solid ${BORDA_CAMPO}` }}
               >
-                {modo === "profissional" ? "Profissional" : "Sala"}
+                {modo === "profissional" ? "Por profissional" : "Por sala"}
               </button>
             ))}
           </div>
@@ -324,7 +360,7 @@ export default function ClinicAgendaPage() {
               usarFiltro(filtro === "aguardando_plano" ? undefined : "aguardando_plano")
             }
             className={[
-              "inline-flex min-h-11 items-center rounded-lg px-4 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
+              "inline-flex min-h-11 w-full items-center rounded-lg px-4 text-left text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 sm:w-auto",
               filtro === "aguardando_plano"
                 ? "bg-amber-50 text-[#B45309]"
                 : "bg-white text-gray-900 hover:bg-gray-50",
@@ -341,7 +377,7 @@ export default function ClinicAgendaPage() {
       {filtro && (
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-indigo-50 pl-4 pr-1 text-base font-medium text-indigo-800"
+            className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-full bg-indigo-50 pl-4 pr-1 text-base font-medium text-indigo-800"
             style={{ border: "1px solid #C7D2FE" }}
           >
             Filtro: {FILTRO_ROTULO[filtro]}
@@ -430,9 +466,9 @@ export default function ClinicAgendaPage() {
           sessao={sessaoAberta}
           hoje={hoje}
           ehDaPessoa={sessaoAberta.therapist_user_id === userId}
+          clinicId={clinicId}
           papel={papel}
-          profissional={nomeDoProfissional(sessaoAberta.therapist_user_id)}
-          local={localDaSessao(sessaoAberta, nomeDaSala)}
+          profissional={nomeDoProfissional(sessaoAberta)}
           lado={isMobile ? "bottom" : "right"}
           onFechar={() => setSessaoAberta(null)}
           onAlterada={() => void queryClient.invalidateQueries({ queryKey: ["clinicSessions"] })}
@@ -492,9 +528,8 @@ function BlocoSessao({
     : null;
   const etiquetas = etiquetasDaSessao(sessao, hoje);
   const cancelada =
-    sessao.status === "cancelada_clinica" || (sessao.status as string) === "cancelada_terapeuta";
+    sessao.status === "cancelada_clinica" || sessao.status === "cancelada_terapeuta";
   const reposicao = sessao.session_type === "reposicao";
-  const faixa = faixaDeHorario(sessao.start_time, sessao.duration_minutes);
   return (
     <button
       type="button"
@@ -507,12 +542,13 @@ function BlocoSessao({
           : `1px solid ${cancelada ? "#CED4DA" : "#A5B4FC"}`,
       }}
     >
-      <span className="text-sm font-semibold tabular-nums text-gray-900">{faixa}</span>
       <span
         className={`break-words text-base font-semibold ${cancelada ? "text-gray-700 line-through" : "text-gray-900"}`}
       >
         {sessao.patient_name}
       </span>
+      {/* Status em texto (REVISAO-DESIGN item 4): "08:00 · 50 min · Agendada". */}
+      <StatusDaSessao sessao={sessao} className="text-sm font-medium text-gray-900" />
       <span className="break-words text-sm text-gray-700">
         {[esp, compacto ? null : profissional, local].filter(Boolean).join(" · ")}
       </span>
@@ -608,7 +644,7 @@ function ListaPorDia({
         {diaAtivo === hoje ? " (hoje)" : ""}
       </h2>
       {lista.length === 0 ? (
-        <p className="text-base text-gray-700">Nenhuma sessão neste dia.</p>
+        <p className="text-base text-[#5C636A]">Nenhuma sessão neste dia.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {lista.map((s) => (
@@ -653,7 +689,7 @@ function GradeSemana({
             </h2>
             <ul className="flex min-h-[320px] flex-col gap-2 p-2">
               {(porDia.get(d) ?? []).length === 0 ? (
-                <li className="mt-4 text-center text-sm text-gray-700">Sem sessões</li>
+                <li className="mt-4 text-center text-sm text-[#5C636A]">Sem sessões</li>
               ) : (
                 (porDia.get(d) ?? []).map((s) => <li key={s.id}>{bloco(s)}</li>)
               )}
@@ -721,7 +757,7 @@ function GradePorColuna({
                 </h3>
                 <ul className="flex min-h-[240px] flex-col gap-2 p-2">
                   {c.sessoes.length === 0 ? (
-                    <li className="mt-4 text-center text-sm text-gray-700">Livre o dia todo</li>
+                    <li className="mt-4 text-center text-sm text-[#5C636A]">Livre o dia todo</li>
                   ) : (
                     c.sessoes.map((s) => <li key={s.id}>{bloco(s, verPor === "sala")}</li>)
                   )}
@@ -735,22 +771,23 @@ function GradePorColuna({
   );
 }
 
-// ─── Painel da sessão (Sheet) ───────────────────────────────────────────────
+// ─── Painel da sessão (Sheet: role="dialog" e aria-labelledby pelo SheetTitle) ─
 
-const MOTIVOS_CANCELAMENTO = [
-  { id: "profissional_ausente", rotulo: "Profissional ausente" },
+/** Motivos do cancelamento pela clínica (ABSENCE_REASONS do contrato). */
+const MOTIVOS_CANCELAMENTO: readonly { id: AbsenceReason; rotulo: string }[] = [
+  { id: "terapeuta_ausente", rotulo: "Profissional ausente" },
   { id: "feriado", rotulo: "Feriado" },
   { id: "pedido_familia", rotulo: "Pedido da família" },
-  { id: "outro", rotulo: "Outro" },
-] as const;
+  { id: "clinica_cancelou", rotulo: "Outro motivo da clínica" },
+];
 
 function PainelSessao({
   sessao,
   hoje,
   ehDaPessoa,
+  clinicId,
   papel,
   profissional,
-  local,
   lado,
   onFechar,
   onAlterada,
@@ -758,9 +795,9 @@ function PainelSessao({
   sessao: SessaoClinica;
   hoje: string;
   ehDaPessoa: boolean;
+  clinicId: string;
   papel: ReturnType<typeof useClinicaAtual>["papel"];
   profissional: string | null;
-  local: string;
   lado: "right" | "bottom";
   onFechar: () => void;
   onAlterada: () => void;
@@ -785,10 +822,16 @@ function PainelSessao({
         }
       >
         <SheetHeader className="pr-10 text-left">
-          <SheetTitle className="text-xl font-bold text-gray-900">{sessao.patient_name}</SheetTitle>
+          <SheetTitle className="break-words text-xl font-bold text-gray-900">
+            {cabecalhoDoPainel(
+              sessao.patient_name,
+              sessao.start_time,
+              sessao.duration_minutes,
+              profissional,
+            )}
+          </SheetTitle>
           <SheetDescription className="text-base text-gray-700">
-            {diaEData(sessao.session_date)},{" "}
-            {faixaDeHorario(sessao.start_time, sessao.duration_minutes)}
+            {diaEData(sessao.session_date)} · {linhaDaSala(sessao)}
           </SheetDescription>
         </SheetHeader>
 
@@ -798,14 +841,10 @@ function PainelSessao({
             valor={TIPO_SESSAO_ROTULO[sessao.session_type as TipoSessao] ?? "Sessão"}
           />
           {esp && <Linha rotulo="Especialidade" valor={esp} />}
-          <Linha rotulo="Profissional" valor={profissional ?? "Não conseguimos carregar o nome agora"} />
-          <Linha rotulo="Onde" valor={local} />
+          <Linha rotulo="Profissional" valor={profissional ?? "Nome não cadastrado"} />
+          <Linha rotulo="Onde" valor={localDaSessao(sessao)} />
           <Linha rotulo="Duração" valor={`${sessao.duration_minutes} minutos`} />
-          <Linha
-            rotulo="Situação"
-            valor={STATUS_CLINICA[sessao.status as StatusSessao] ?? "Agendada"}
-          />
-          {sessao.notes && <Linha rotulo="Observação" valor={sessao.notes} />}
+          <Linha rotulo="Situação" valor={rotuloDoStatus(sessao.status)} />
         </dl>
 
         {etiquetas.length > 0 && (
@@ -821,6 +860,7 @@ function PainelSessao({
             {podePresenca && (
               <PresencaAcoes
                 sessao={sessao}
+                papel={papel}
                 alterarStatus={alterarStatus}
                 onAlterada={onAlterada}
               />
@@ -841,6 +881,7 @@ function PainelSessao({
         {cancelando && (
           <CancelarSessao
             sessao={sessao}
+            clinicId={clinicId}
             onFechar={() => setCancelando(false)}
             onCancelada={() => {
               setCancelando(false);
@@ -865,15 +906,17 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
 
 function CancelarSessao({
   sessao,
+  clinicId,
   onFechar,
   onCancelada,
 }: {
   sessao: SessaoClinica;
+  clinicId: string;
   onFechar: () => void;
   onCancelada: () => void;
 }) {
-  const atualizar = useServerFn(updateSessionStatusServer);
-  const [motivo, setMotivo] = useState<string>("");
+  const cancelar = useServerFn(cancelSessionServer);
+  const [motivo, setMotivo] = useState<AbsenceReason | "">("");
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
@@ -887,26 +930,22 @@ function CancelarSessao({
     setSalvando(true);
     setErro(null);
     try {
-      // cancelReasonCode: descartado pelo validador atual; o contrato da parte A grava.
-      const entrada: Record<string, unknown> = {
-        sessionId: sessao.id,
-        status: "cancelada_clinica",
-        cancelReasonCode: motivo,
-      };
-      const res = await atualizar({
-        data: entrada as unknown as Parameters<typeof atualizar>[0] extends { data: infer D }
-          ? D
-          : never,
+      const res = await cancelar({
+        data: { clinicId, sessionId: sessao.id, scope: "esta", by: "clinica", reason: motivo },
         headers: await authHeaders(),
       });
       if (!res.ok) {
-        setErro("Não conseguimos cancelar. Tente de novo.");
+        setErro(
+          res.error === "erro_interno" || !res.message
+            ? "Não conseguimos cancelar. Nada foi alterado. Tente de novo."
+            : res.message,
+        );
         return;
       }
       toast.success("Sessão cancelada.");
       onCancelada();
     } catch {
-      setErro("Não conseguimos cancelar. Tente de novo.");
+      setErro("Não conseguimos cancelar. Nada foi alterado. Tente de novo.");
     } finally {
       setSalvando(false);
     }
@@ -929,7 +968,7 @@ function CancelarSessao({
           <RadioGroup
             value={motivo}
             onValueChange={(v) => {
-              setMotivo(v);
+              setMotivo(v as AbsenceReason);
               setErro(null);
             }}
             aria-describedby={erro ? "cancelar-erro" : undefined}

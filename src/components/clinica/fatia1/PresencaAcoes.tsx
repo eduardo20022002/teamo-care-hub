@@ -1,75 +1,130 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { authHeaders } from "@/lib/auth-headers";
-import { updateSessionStatusServer } from "@/lib/clinic-agenda.functions";
-import { STATUS_CLINICA, type StatusSessao } from "./glossario";
+import { markAttendanceServer } from "@/lib/clinic-agenda-f1.functions";
 import {
+  decideSessionCoverageServer,
+  getAuthorizationBalancesServer,
+  linkSessionAuthorizationServer,
+} from "@/lib/clinic-insurance.functions";
+import type { AttendanceInput, ClinicSessionView, Result } from "@/types/fatia1";
+import type { AuthorizationBalance } from "@/types/clinic-financial";
+import { AvisoCobertura } from "@/components/clinica/convenio/AvisoCobertura";
+import { STATUS_CLINICA, type StatusSessao } from "./glossario";
+import type { PapelClinica } from "./papeis";
+import {
+  avisoAntesDoVeio,
   avisoDaMarca,
+  decisaoDaEscolha,
   DESFAZER_MS,
-  motivoDaMarca,
+  entradaDaMarca,
+  entradaDoDesfazer,
+  ERRO_DESFAZER,
   MOTIVOS_FALTA_AVISADA,
-  type MotivoFalta,
   nomeAcessivelFaltou,
   nomeAcessivelVeio,
   statusDaMarca,
+  textoDoErroDePresenca,
+  type EscolhaDeCobertura,
   type MarcaPresenca,
+  type MotivoFalta,
 } from "./presenca";
 
 export type SessaoParaPresenca = {
   id: string;
+  clinic_id: string;
+  patient_id: string | null;
   patient_name: string;
+  session_date: string;
   start_time: string;
   status: string;
+  specialty: string | null;
+  coverage_status: string;
+  insurance_authorization_id: string | null;
 };
 
 type Fase =
   | { tipo: "pronto" }
+  | { tipo: "cobertura" }
   | { tipo: "perguntando" }
   | { tipo: "motivo" }
   | { tipo: "salvando"; marca: MarcaPresenca | "desfazer" }
   | { tipo: "marcado"; marca: MarcaPresenca; podeDesfazer: boolean };
 
-export type AlterarStatus = (input: {
-  sessionId: string;
-  status: StatusSessao;
-  absenceReasonCode?: string;
-  absenceNotifiedBy?: string | null;
-}) => Promise<{ ok: boolean; error?: string }>;
+/** Grava presença/falta (markAttendanceServer, parte A). Devolve o Result do servidor. */
+export type AlterarStatus = (input: AttendanceInput) => Promise<Result<ClinicSessionView>>;
 
-/** Liga o componente à ServerFn existente (updateSessionStatusServer). */
 export function useAlterarStatus(): AlterarStatus {
-  const update = useServerFn(updateSessionStatusServer);
-  return async (input) => {
-    // Os campos de motivo vão junto: hoje o validador da ServerFn os descarta;
-    // com a ServerFn da parte A eles passam a ser gravados (ver LEIA-ME).
-    const data = { ...input } as {
-      sessionId: string;
-      status: Exclude<StatusSessao, "cancelada_terapeuta">;
-    };
-    return update({ data, headers: await authHeaders() });
-  };
+  const mark = useServerFn(markAttendanceServer);
+  return async (input) => mark({ data: input, headers: await authHeaders() });
 }
+
+/** Chave do saldo por paciente (getAuthorizationBalancesServer, parte D). */
+export const chaveDoSaldo = (clinicId: string, patientId?: string | null) =>
+  patientId
+    ? (["clinic-insurance-balance", clinicId, patientId] as const)
+    : (["clinic-insurance-balance", clinicId] as const);
+
+/** Saldo e alertas do plano mudam na hora (view de D): recarrega os dois. */
+export function invalidarPlano(qc: ReturnType<typeof useQueryClient>, clinicId: string) {
+  void qc.invalidateQueries({ queryKey: ["clinic-insurance-alerts", clinicId] });
+  void qc.invalidateQueries({ queryKey: chaveDoSaldo(clinicId) });
+}
+
+const ehEquipeDeAgenda = (p: PapelClinica | null | undefined) =>
+  p === "coordinator" || p === "receptionist";
 
 /**
  * Presença em 1 toque e falta em 2, com "Desfazer" por 10 s (doc 52, T9).
  * Nunca mostra "Veio" sem ter salvo: a etiqueta só aparece depois da resposta
- * do servidor; se falhar, volta aos botões com a mensagem de erro.
+ * do servidor; se falhar, volta aos botões com a mensagem (nunca o erro cru).
+ * Sessão acima do autorizado (a "9ª de 8") pede confirmação com <AvisoCobertura/>.
  */
 export function PresencaAcoes({
   sessao,
+  papel,
   alterarStatus,
   onAlterada,
   desfazerMs = DESFAZER_MS,
 }: {
   sessao: SessaoParaPresenca;
+  papel?: PapelClinica | null;
   alterarStatus: AlterarStatus;
   onAlterada?: (status: StatusSessao) => void;
   desfazerMs?: number;
 }) {
+  const qc = useQueryClient();
+  const getSaldos = useServerFn(getAuthorizationBalancesServer);
+  const decidir = useServerFn(decideSessionCoverageServer);
+  const ligar = useServerFn(linkSessionAuthorizationServer);
   const [fase, setFase] = useState<Fase>({ tipo: "pronto" });
   const [anuncio, setAnuncio] = useState("");
   const [erro, setErro] = useState("");
+  const [aviso, setAviso] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clinicId = sessao.clinic_id;
+
+  // Saldo da senha ligada à sessão: decide se o "Veio" pede confirmação (9ª de 8).
+  const saldoQ = useQuery({
+    queryKey: chaveDoSaldo(clinicId, sessao.patient_id),
+    enabled:
+      !!clinicId &&
+      !!sessao.patient_id &&
+      !!sessao.insurance_authorization_id &&
+      sessao.status === "agendada",
+    retry: false,
+    staleTime: 30_000,
+    queryFn: async (): Promise<AuthorizationBalance[]> => {
+      const res = await getSaldos({
+        data: { clinicId, patientId: sessao.patient_id ?? undefined },
+        headers: await authHeaders(),
+      });
+      if (!res.ok) throw new Error(res.error);
+      return res.balances;
+    },
+  });
+  const avisoCobertura = avisoAntesDoVeio(sessao, saldoQ.data);
 
   useEffect(
     () => () => {
@@ -78,54 +133,112 @@ export function PresencaAcoes({
     [],
   );
 
-  const marcar = async (marca: MarcaPresenca, motivo?: MotivoFalta) => {
-    setErro("");
-    setFase({ tipo: "salvando", marca });
-    const status = statusDaMarca(marca);
-    let res: { ok: boolean; error?: string };
-    try {
-      res = await alterarStatus({
-        sessionId: sessao.id,
-        status,
-        ...(motivoDaMarca(marca, motivo) ?? {}),
-      });
-    } catch {
-      res = { ok: false };
-    }
-    if (!res.ok) {
-      setFase({ tipo: "pronto" });
-      setErro("Não conseguimos marcar. Tente de novo.");
-      setAnuncio("Não conseguimos marcar. Tente de novo.");
-      return;
-    }
-    setFase({ tipo: "marcado", marca, podeDesfazer: true });
-    setAnuncio(`${avisoDaMarca(marca)} ${sessao.patient_name}: ${STATUS_CLINICA[status]}.`);
+  const iniciarJanela = (status: StatusSessao) => {
+    if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       setFase((f) => (f.tipo === "marcado" ? { ...f, podeDesfazer: false } : f));
       onAlterada?.(status);
     }, desfazerMs);
   };
 
+  /** Grava a decisão do plano em D (só coordenação e recepção podem). */
+  const gravarDecisao = async (escolha: EscolhaDeCobertura): Promise<string | null> => {
+    const d = decisaoDaEscolha(escolha);
+    if (!d) return null;
+    if (!ehEquipeDeAgenda(papel)) {
+      return "A presença foi marcada. A decisão sobre o plano fica com a coordenação ou a recepção.";
+    }
+    try {
+      const headers = await authHeaders();
+      const res =
+        d.tipo === "ligar"
+          ? await ligar({
+              data: { clinicId, sessionId: sessao.id, authorizationId: d.authorizationId },
+              headers,
+            })
+          : await decidir({
+              data: {
+                clinicId,
+                sessionIds: [sessao.id],
+                choice: d.choice,
+                reason: d.reason,
+                familyAgreed: d.familyAgreed,
+              },
+              headers,
+            });
+      if (!res.ok)
+        return `A presença foi marcada, mas a decisão sobre o plano não foi gravada: ${res.error}`;
+      return null;
+    } catch {
+      return "A presença foi marcada, mas a decisão sobre o plano não foi gravada. Registre em Convênios.";
+    }
+  };
+
+  const marcar = async (
+    marca: MarcaPresenca,
+    motivo?: MotivoFalta,
+    escolha?: EscolhaDeCobertura,
+  ) => {
+    setErro("");
+    setAviso("");
+    setFase({ tipo: "salvando", marca });
+    const entrada = entradaDaMarca(clinicId, sessao.id, marca, motivo);
+    let res: Result<ClinicSessionView> | null;
+    try {
+      res = await alterarStatus(entrada);
+    } catch {
+      res = null;
+    }
+    if (!res || !res.ok) {
+      const texto = textoDoErroDePresenca(res && !res.ok ? res : null);
+      setFase({ tipo: "pronto" });
+      setErro(texto);
+      setAnuncio(texto);
+      return;
+    }
+    invalidarPlano(qc, clinicId);
+    if (escolha) {
+      const problema = await gravarDecisao(escolha);
+      if (problema) setAviso(problema);
+      invalidarPlano(qc, clinicId);
+    }
+    setFase({ tipo: "marcado", marca, podeDesfazer: true });
+    setAnuncio(`${avisoDaMarca(marca)} ${sessao.patient_name}: ${STATUS_CLINICA[entrada.status]}.`);
+    iniciarJanela(entrada.status);
+  };
+
   const desfazer = async () => {
     if (timer.current) clearTimeout(timer.current);
     const anterior = fase;
+    setErro("");
     setFase({ tipo: "salvando", marca: "desfazer" });
-    let res: { ok: boolean };
+    let res: Result<ClinicSessionView> | null;
     try {
-      res = await alterarStatus({ sessionId: sessao.id, status: "agendada" });
+      res = await alterarStatus(entradaDoDesfazer(clinicId, sessao.id));
     } catch {
-      res = { ok: false };
+      res = null;
     }
-    if (!res.ok) {
-      setFase(
-        anterior.tipo === "marcado" ? { ...anterior, podeDesfazer: false } : { tipo: "pronto" },
-      );
-      setErro("Não conseguimos desfazer. Abra a sessão e use Corrigir presença.");
+    if (!res || !res.ok) {
+      setFase(anterior.tipo === "marcado" ? anterior : { tipo: "pronto" });
+      setErro(textoDoErroDePresenca(res && !res.ok ? res : null, ERRO_DESFAZER));
+      if (anterior.tipo === "marcado") iniciarJanela(statusDaMarca(anterior.marca));
       return;
     }
+    // O saldo volta sozinho (a view de D só conta realizadas): basta recarregar.
+    invalidarPlano(qc, clinicId);
     setFase({ tipo: "pronto" });
+    setAviso("");
     setAnuncio(`Desfeito. ${sessao.patient_name} volta para Agendada.`);
     onAlterada?.("agendada");
+  };
+
+  const aoVeio = () => {
+    if (avisoCobertura) {
+      setErro("");
+      setFase({ tipo: "cobertura" });
+      return;
+    }
+    void marcar("veio");
   };
 
   const botao =
@@ -143,7 +256,7 @@ export function PresencaAcoes({
             type="button"
             className={`${botao} bg-indigo-600 text-white hover:bg-indigo-700`}
             aria-label={nomeAcessivelVeio(sessao.patient_name, sessao.start_time)}
-            onClick={() => void marcar("veio")}
+            onClick={aoVeio}
           >
             Veio
           </button>
@@ -152,11 +265,22 @@ export function PresencaAcoes({
             className={`${botao} bg-white text-gray-900 hover:bg-gray-50`}
             style={{ border: "1px solid #8A9199" }}
             aria-label={nomeAcessivelFaltou(sessao.patient_name, sessao.start_time)}
-            onClick={() => setFase({ tipo: "perguntando" })}
+            onClick={() => {
+              setErro("");
+              setFase({ tipo: "perguntando" });
+            }}
           >
             Faltou
           </button>
         </div>
+      )}
+
+      {fase.tipo === "cobertura" && avisoCobertura && (
+        <AvisoCobertura
+          warning={avisoCobertura}
+          onConfirm={(escolha) => void marcar("veio", undefined, escolha)}
+          onCancel={() => setFase({ tipo: "pronto" })}
+        />
       )}
 
       {fase.tipo === "perguntando" && (
@@ -247,6 +371,12 @@ export function PresencaAcoes({
             </button>
           )}
         </div>
+      )}
+
+      {aviso && (
+        <p role="status" className="text-sm font-medium" style={{ color: "#B45309" }}>
+          {aviso}
+        </p>
       )}
 
       {erro && (

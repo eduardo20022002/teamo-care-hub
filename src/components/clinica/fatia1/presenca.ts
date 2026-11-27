@@ -1,9 +1,20 @@
 // ─── Presença e falta: regras puras (doc 52, T9; DX-06) ──────────────────────
+// Sem React e sem rede. A entrada enviada segue attendanceInput (parte A).
 
+import { LABELS, type AbsenceReason, type AttendanceInput, type ErrorCode } from "@/types/fatia1";
+import type { AuthorizationBalance, InsuranceSpecialty } from "@/types/clinic-financial";
+import { formatDateBR, specialtyLabel } from "@/lib/clinic-insurance.rules";
 import { horaCurta } from "./agendamento";
 import type { StatusSessao } from "./glossario";
 
 export const DESFAZER_MS = 10_000;
+
+/** Motivo gravado quando a pessoa usa "Desfazer" (o servidor exige motivo para corrigir). */
+export const MOTIVO_DESFAZER = "Desfeito pelo botão Desfazer";
+
+export const ERRO_PRESENCA =
+  "Não conseguimos registrar a presença. Nada foi alterado. Tente de novo.";
+export const ERRO_DESFAZER = "Não conseguimos desfazer. Nada foi alterado. Tente de novo.";
 
 export type MarcaPresenca = "veio" | "faltou_avisou" | "faltou_sem_aviso";
 
@@ -15,28 +26,68 @@ export function statusDaMarca(m: MarcaPresenca): StatusSessao {
       : "falta_nao_justificada";
 }
 
-/** Motivos da falta avisada (códigos de absence_reason_code da parte A). */
-export const MOTIVOS_FALTA_AVISADA = [
-  { codigo: "doenca", rotulo: "Doença" },
-  { codigo: "consulta_medica", rotulo: "Consulta médica" },
-  { codigo: "compromisso_familiar", rotulo: "Compromisso da família" },
-  { codigo: "outro", rotulo: "Outro motivo" },
-] as const;
+/**
+ * Motivos que a família pode ter avisado (ABSENCE_REASONS, sem os que são da
+ * clínica: sem aviso, profissional ausente, clínica cancelou, feriado).
+ */
+const MOTIVOS_DA_FAMILIA = [
+  "doenca",
+  "consulta_medica",
+  "compromisso_familiar",
+  "imprevisto",
+  "transporte",
+  "clima",
+  "escola",
+  "pedido_familia",
+  "outro",
+] as const satisfies readonly AbsenceReason[];
 
-export type MotivoFalta = (typeof MOTIVOS_FALTA_AVISADA)[number]["codigo"];
+export type MotivoFalta = (typeof MOTIVOS_DA_FAMILIA)[number];
+
+export const MOTIVOS_FALTA_AVISADA: readonly { codigo: MotivoFalta; rotulo: string }[] =
+  MOTIVOS_DA_FAMILIA.map((codigo) => ({ codigo, rotulo: LABELS.absenceReason[codigo] }));
 
 /**
- * Motivo enviado junto com a falta. A migração da parte A (20261127100200)
- * exige absence_reason_code em toda falta nova (doc 65 item 1): "sem_aviso"
- * quando a família não avisou; o motivo escolhido quando avisou.
+ * Motivo enviado junto com a falta. O servidor exige absenceReason em toda
+ * falta: "sem_aviso" quando a família não avisou; o escolhido quando avisou.
  */
 export function motivoDaMarca(
   m: MarcaPresenca,
   motivo: MotivoFalta = "outro",
-): { absenceReasonCode: string; absenceNotifiedBy: string | null } | null {
+): { absenceReason: AbsenceReason; notifiedBy: "familia" | null } | null {
   if (m === "veio") return null;
-  if (m === "faltou_sem_aviso") return { absenceReasonCode: "sem_aviso", absenceNotifiedBy: null };
-  return { absenceReasonCode: motivo, absenceNotifiedBy: "familia" };
+  if (m === "faltou_sem_aviso") return { absenceReason: "sem_aviso", notifiedBy: null };
+  return { absenceReason: motivo, notifiedBy: "familia" };
+}
+
+/** Entrada de markAttendanceServer para a marca escolhida. */
+export function entradaDaMarca(
+  clinicId: string,
+  sessionId: string,
+  m: MarcaPresenca,
+  motivo?: MotivoFalta,
+): AttendanceInput {
+  const falta = motivoDaMarca(m, motivo);
+  return {
+    clinicId,
+    sessionId,
+    status: statusDaMarca(m),
+    ...(falta ? { absenceReason: falta.absenceReason, notifiedBy: falta.notifiedBy } : {}),
+  };
+}
+
+/** Entrada do "Desfazer": volta para agendada, com o motivo que o servidor exige. */
+export function entradaDoDesfazer(clinicId: string, sessionId: string): AttendanceInput {
+  return { clinicId, sessionId, status: "agendada", changeReason: MOTIVO_DESFAZER };
+}
+
+/** Texto do erro: a mensagem do Result (já em PT-BR simples) ou o texto padrão. Nunca cru. */
+export function textoDoErroDePresenca(
+  res: { error?: ErrorCode | string; message?: string } | null | undefined,
+  padrao: string = ERRO_PRESENCA,
+): string {
+  if (!res || !res.message || res.error === "erro_interno") return padrao;
+  return res.message;
 }
 
 /** Os botões só aparecem em sessão de hoje ou do passado, ainda agendada. */
@@ -67,4 +118,97 @@ export function nomeAcessivelVeio(crianca: string, inicio: string): string {
 
 export function nomeAcessivelFaltou(crianca: string, inicio: string): string {
   return `Marcar que ${crianca} faltou à sessão das ${horaCurta(inicio)}`;
+}
+
+// ─── Sessão acima do autorizado (a "9ª de 8", doc 46 §5.3 caso 4) ────────────
+
+export type AvisoDePresenca = {
+  title: string;
+  text: string;
+  uncoveredDates: string[];
+  coveredCount: number;
+};
+
+export type SessaoComCobertura = {
+  session_date: string;
+  status: string;
+  specialty: string | null;
+  coverage_status: string;
+  insurance_authorization_id: string | null;
+};
+
+/**
+ * Ao marcar "Veio": a sessão está sem cobertura (coverage_status) ou a senha
+ * ligada a ela já não tem saldo (v_authorization_balance, parte D)? Então pede
+ * confirmação antes de gravar. Particular nunca pede.
+ */
+export function avisoAntesDoVeio(
+  s: SessaoComCobertura,
+  saldos: AuthorizationBalance[] | null | undefined,
+): AvisoDePresenca | null {
+  if (s.status !== "agendada" || s.coverage_status === "particular") return null;
+  const saldo = s.insurance_authorization_id
+    ? (saldos ?? []).find((b) => b.authorizationId === s.insurance_authorization_id)
+    : undefined;
+  const esgotada = !!saldo && saldo.sessionsRemaining <= 0;
+  if (s.coverage_status !== "sem_cobertura" && !esgotada) return null;
+  const terapia = specialtyLabel((saldo?.specialty ?? s.specialty) as InsuranceSpecialty | null);
+  const n = saldo?.sessionsAuthorized ?? 0;
+  const text = saldo
+    ? `O plano liberou ${n} ${n === 1 ? "sessão" : "sessões"} de ${terapia}, válida até ${formatDateBR(saldo.validUntil)}, e ${n === 1 ? "ela já foi usada" : "todas já foram usadas"}. Esta sessão fica sem cobertura e não pode ser cobrada do plano. O que fazer?`
+    : "Esta sessão está sem cobertura do plano e não pode ser cobrada dele. O que fazer?";
+  return {
+    title: "Esta sessão passa do que o plano liberou",
+    text,
+    uncoveredDates: [s.session_date],
+    coveredCount: 0,
+  };
+}
+
+// ─── Escolha do aviso -> chamada de D (decideSessionCoverageServer / link) ───
+
+/** Mesmo formato de AvisoCoberturaEscolha (components/clinica/convenio/AvisoCobertura). */
+export type EscolhaDeCobertura =
+  | { choice: "pendente_autorizacao"; note?: string }
+  | { choice: "so_cobertas" }
+  | { choice: "outra_autorizacao"; authorizationId: string }
+  | { choice: "sem_cobertura"; reason: string }
+  | { choice: "particular"; agreedBy: string; agreedAt: string; note?: string };
+
+export type DecisaoDeCobertura =
+  | {
+      tipo: "decidir";
+      choice: "pendente_autorizacao" | "sem_cobertura" | "particular";
+      reason?: string;
+      familyAgreed?: boolean;
+    }
+  | { tipo: "ligar"; authorizationId: string };
+
+/**
+ * O que gravar em D depois da escolha. "particular": o nome de quem concordou
+ * não vai para o banco (não há coluna para o aceite, LEIA-ME de D); grava só
+ * a data do aceite no motivo.
+ */
+export function decisaoDaEscolha(e: EscolhaDeCobertura): DecisaoDeCobertura | null {
+  switch (e.choice) {
+    case "pendente_autorizacao":
+      return { tipo: "decidir", choice: "pendente_autorizacao", reason: e.note || undefined };
+    case "sem_cobertura":
+      return { tipo: "decidir", choice: "sem_cobertura", reason: e.reason };
+    case "particular":
+      return {
+        tipo: "decidir",
+        choice: "particular",
+        familyAgreed: true,
+        reason:
+          e.note ||
+          (e.agreedAt
+            ? `Responsável concordou com particular em ${formatDateBR(e.agreedAt)}`
+            : "Responsável concordou com particular"),
+      };
+    case "outra_autorizacao":
+      return { tipo: "ligar", authorizationId: e.authorizationId };
+    default:
+      return null;
+  }
 }

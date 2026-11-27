@@ -5,24 +5,32 @@ import { describe, it, expect } from "vitest";
 import {
   blocosDeCriacao,
   diasNoIntervalo,
+  entradaDoBloco,
   errosDoPasso,
-  escolherAutorizacao,
   filtrarPorNome,
   formularioInicial,
-  motivoParaNaoContinuar,
+  opcoesParaEscolher,
   pedidoDoFormulario,
+  planoDeCriacao,
   primeiroCampoComErro,
-  semanasAteOFim,
   temDataEHora,
   textoDeSucesso,
+  textoDoConflito,
   textoDoErroAoSalvar,
+  usaPlano,
   validarFormulario,
   ERRO_AO_SALVAR,
+  type ItemDoPlano,
+  type ResultadoDaData,
 } from "./novoAgendamentoRegras";
+import { scheduleInput } from "@/types/fatia1";
 import {
+  cabecalhoDoPainel,
   colunasDaAgenda,
   COLUNA_FORA_DA_CLINICA,
   faixaDeHorario,
+  linhaDaSala,
+  linhaDeStatus,
   filtrarSessoesDaAgenda,
   segundaDaSemana,
 } from "./agendaVisao";
@@ -35,6 +43,7 @@ describe("validarFormulario", () => {
     const e = validarFormulario(formularioInicial(HOJE), HOJE);
     expect(Object.keys(e)).toEqual([
       "patientId",
+      "especialidade",
       "therapistId",
       "roomId",
       "diaDaSemana",
@@ -48,6 +57,7 @@ describe("validarFormulario", () => {
     const base = {
       ...formularioInicial(HOJE),
       patientId: "p",
+      especialidade: "fono" as const,
       therapistId: "t",
       diaDaSemana: "5",
       horario: "09:00",
@@ -61,10 +71,11 @@ describe("validarFormulario", () => {
     });
   });
 
-  it("data no passado e semanas fora de 1 a 26", () => {
+  it("data no passado e semanas fora de 1 a 12 (contrato da parte A)", () => {
     const f = {
       ...formularioInicial(HOJE),
       patientId: "p",
+      especialidade: "fono" as const,
       therapistId: "t",
       roomId: "r",
       diaDaSemana: "5",
@@ -73,16 +84,17 @@ describe("validarFormulario", () => {
     expect(validarFormulario({ ...f, aPartirDe: "2026-11-26" }, HOJE).aPartirDe).toBe(
       "Escolha uma data de hoje em diante.",
     );
-    expect(validarFormulario({ ...f, semanas: 27 }, HOJE).semanas).toBe(
-      "Escolha de 1 a 26 semanas.",
+    expect(validarFormulario({ ...f, semanas: 13 }, HOJE).semanas).toBe(
+      "Escolha de 1 a 12 semanas.",
     );
+    expect(validarFormulario({ ...f, semanas: 12 }, HOJE)).toEqual({});
     expect(validarFormulario({ ...f, semanas: Number.NaN }, HOJE).semanas).toBeDefined();
     expect(validarFormulario({ ...f, repetir: "uma", semanas: 0 }, HOJE)).toEqual({});
   });
 
   it("erros por passo do celular", () => {
     const e = validarFormulario(formularioInicial(HOJE), HOJE);
-    expect(Object.keys(errosDoPasso(e, 1))).toEqual(["patientId", "therapistId"]);
+    expect(Object.keys(errosDoPasso(e, 1))).toEqual(["patientId", "especialidade", "therapistId"]);
     expect(Object.keys(errosDoPasso(e, 2))).toEqual(["roomId", "diaDaSemana", "horario"]);
     expect(errosDoPasso(e, 3)).toEqual({});
   });
@@ -139,95 +151,206 @@ describe("filtrarPorNome", () => {
   });
 });
 
-describe("criação no servidor atual", () => {
+const CLINIC = "a0000000-0000-4000-b000-000000000001";
+const PAC = "b2000000-0000-4000-b000-000000000001";
+const PROF = "11111111-1111-4111-8111-111111111111";
+const SALA = "b1000000-0000-4000-b000-000000000001";
+const AUT = "d0000000-0000-4000-b000-000000000001";
+const AUT2 = "d0000000-0000-4000-b000-000000000002";
+const RESP = "e0000000-0000-4000-b000-000000000001";
+const auto = { status: "auto" } as const;
+const item = (data: string, cobertura: ItemDoPlano["cobertura"] = auto): ItemDoPlano => ({
+  data,
+  cobertura,
+  depois: null,
+});
+
+describe("criação com scheduleSessionsServer (parte A)", () => {
   it("datas seguidas com a mesma cobertura viram um bloco; pulo de semana abre outro", () => {
+    const sem = { status: "sem_cobertura" as const, reason: "Renovação pedida" };
     const blocos = blocosDeCriacao([
-      { data: "2026-12-04", cobertura: "coberta" },
-      { data: "2026-12-25", cobertura: "coberta" },
-      { data: "2027-01-01", cobertura: "coberta" },
-      { data: "2027-01-15", cobertura: "pendente_autorizacao" },
-      { data: "2026-12-11", cobertura: "coberta" },
-      { data: "2027-01-22", cobertura: "pendente_autorizacao" },
-      { data: "2027-01-08", cobertura: "particular" },
+      item("2026-12-04"),
+      item("2026-12-25"),
+      item("2027-01-01"),
+      item("2027-01-15", sem),
+      item("2026-12-11"),
+      item("2027-01-22", sem),
+      item("2027-01-08", { status: "particular", agreedGuardianId: RESP }),
     ]);
-    expect(blocos.map((b) => [b.inicio, b.fim, b.cobertura, b.datas.length])).toEqual([
-      ["2026-12-04", "2026-12-11", "coberta", 2],
-      ["2026-12-25", "2027-01-01", "coberta", 2],
+    expect(blocos.map((b) => [b.inicio, b.fim, b.cobertura.status, b.datas.length])).toEqual([
+      ["2026-12-04", "2026-12-11", "auto", 2],
+      ["2026-12-25", "2027-01-01", "auto", 2],
       ["2027-01-08", "2027-01-08", "particular", 1],
-      ["2027-01-15", "2027-01-22", "pendente_autorizacao", 2],
+      ["2027-01-15", "2027-01-22", "sem_cobertura", 2],
     ]);
   });
 
-  it("weeksAhead alcança o fim do bloco contando de hoje", () => {
-    expect(semanasAteOFim("2026-11-27", "2026-11-27")).toBe(2);
-    expect(semanasAteOFim("2026-11-27", "2027-01-22")).toBe(10);
-    expect(semanasAteOFim("2026-11-27", "2028-12-31")).toBe(52);
-    expect(diasNoIntervalo("2026-12-04", "2027-01-22")).toBe(50);
+  it("entrada do bloco passa no scheduleInput: weekdays 1=seg..7=dom e weeks = datas do bloco", () => {
+    const f = {
+      ...formularioInicial(HOJE),
+      patientId: PAC,
+      especialidade: "fono" as const,
+      therapistId: PROF,
+      roomId: SALA,
+      diaDaSemana: "5",
+      horario: "09:00",
+    };
+    const [b] = blocosDeCriacao([item("2026-12-04"), item("2026-12-11"), item("2026-12-18")]);
+    const e = entradaDoBloco(CLINIC, f, b);
+    expect(e).toMatchObject({ startsOn: "2026-12-04", weekdays: [5], weeks: 3, roomId: SALA });
+    expect(scheduleInput.safeParse(e).success).toBe(true);
+    // Domingo vira 7; sessão avulsa vai sem weekdays.
+    const [dom] = blocosDeCriacao([item("2026-12-06")]);
+    expect(entradaDoBloco(CLINIC, f, dom).weekdays).toEqual([7]);
+    expect(entradaDoBloco(CLINIC, { ...f, repetir: "uma" }, dom)).toMatchObject({
+      weekdays: [],
+      weeks: 1,
+    });
   });
 
-  it("textos de sucesso e de erro", () => {
+  it("fora da clínica vai sem sala e com o endereço em locationNote", () => {
+    const f = {
+      ...formularioInicial(HOJE),
+      patientId: PAC,
+      especialidade: "aba" as const,
+      therapistId: PROF,
+      roomId: SALA,
+      local: "domicilio" as const,
+      endereco: "Rua das Flores, 10",
+      diaDaSemana: "1",
+      horario: "10:00",
+    };
+    const [b] = blocosDeCriacao([item("2026-11-30")]);
+    const e = entradaDoBloco(CLINIC, f, b);
+    expect(e.roomId).toBeNull();
+    expect(e.locationNote).toBe("Rua das Flores, 10");
+    expect(scheduleInput.safeParse(e).success).toBe(true);
+  });
+
+  it("textos de sucesso, de erro e de conflito (nunca cru)", () => {
     expect(textoDeSucesso(8)).toBe("8 sessões marcadas.");
     expect(textoDeSucesso(1)).toBe("1 sessão marcada.");
     expect(textoDoErroAoSalvar("duplicate key value")).toBe(ERRO_AO_SALVAR);
-    expect(textoDoErroAoSalvar("PREMIUM_REQUIRED:clinica-sessoes")).toContain("plano Premium");
-    expect(textoDoErroAoSalvar("PREMIUM_REQUIRED:clinica-sessoes")).not.toContain(
-      "PREMIUM_REQUIRED",
+    expect(textoDoErroAoSalvar({ error: "erro_interno", message: "x" })).toBe(ERRO_AO_SALVAR);
+    expect(textoDoErroAoSalvar({ error: "dados_invalidos", message: "Escolha a sala." })).toBe(
+      "Escolha a sala.",
     );
-  });
-});
-
-describe("particular exige concordância", () => {
-  it("Continuar fica bloqueado com motivo até marcar a caixa e dizer quem e quando", () => {
     expect(
-      motivoParaNaoContinuar("aguardando", { concordou: false, quem: "", quando: "" }),
-    ).toBeNull();
-    expect(
-      motivoParaNaoContinuar("particular", { concordou: false, quem: "Mãe", quando: HOJE }),
-    ).toContain("marque a caixa");
-    expect(
-      motivoParaNaoContinuar("particular", { concordou: true, quem: " ", quando: HOJE }),
-    ).toContain("quem concordou");
-    expect(
-      motivoParaNaoContinuar("particular", {
-        concordou: true,
-        quem: "Pessoa responsável",
-        quando: HOJE,
+      textoDoConflito({
+        kind: "terapeuta",
+        date: "2026-12-04",
+        startTime: "09:00",
+        suggestion: { date: "2026-12-04", startTime: "10:00" },
       }),
-    ).toBeNull();
+    ).toBe("O profissional já tem sessão na sexta, 04/12, às 9h. Próximo horário livre: 10h.");
+    expect(
+      textoDoConflito({ kind: "sala", date: "2026-12-04", startTime: "09:00", suggestion: null }),
+    ).toContain("Não há horário livre");
   });
 });
 
-describe("escolherAutorizacao", () => {
-  const base = {
-    patient_profile_id: "p1",
-    insurance_plan: "Plano",
-    sessions_remaining: 10,
-    status: "ativa",
-  };
-  it("pega a ativa da criança com vencimento mais distante", () => {
-    const a = escolherAutorizacao(
-      [
-        { ...base, id: "a", valid_until: "2027-01-15" },
-        { ...base, id: "b", valid_until: "2027-03-01", sessions_remaining: 4 },
-        { ...base, id: "c", valid_until: "2027-06-01", status: "vencida" },
-        { ...base, id: "d", valid_until: "2027-09-01", patient_profile_id: "p2" },
-        { ...base, id: "e", valid_until: "2027-12-01", archived: true },
-      ],
-      "p1",
-      HOJE,
+describe("cobertura pela parte D (suggestSessionCoverageServer)", () => {
+  const DATAS = ["2026-12-04", "2026-12-11", "2026-12-18"];
+  const results: ResultadoDaData[] = [
+    {
+      date: "2026-12-04",
+      pick: { kind: "coberta", authorizationId: AUT, remainingBefore: 2, authorized: 8 },
+    },
+    {
+      date: "2026-12-11",
+      pick: { kind: "coberta", authorizationId: AUT, remainingBefore: 1, authorized: 8 },
+    },
+    {
+      date: "2026-12-18",
+      pick: { kind: "acima_do_autorizado", authorizationId: AUT, authorized: 8 },
+    },
+  ];
+
+  it("só convênio, liminar e misto perguntam ao plano", () => {
+    expect(usaPlano("convenio")).toBe(true);
+    expect(usaPlano("misto")).toBe(true);
+    expect(usaPlano("particular")).toBe(false);
+    expect(usaPlano(null)).toBe(false);
+  });
+
+  it("cobertas: auto + ligar à senha; sem resposta de D: só auto", () => {
+    const p = planoDeCriacao(DATAS, results, null, null);
+    expect(p[0]).toEqual({
+      data: "2026-12-04",
+      cobertura: auto,
+      depois: { tipo: "ligar", authorizationId: AUT },
+    });
+    expect(planoDeCriacao(DATAS, null, null, null).every((i) => i.depois === null)).toBe(true);
+  });
+
+  it("aguardando liberação: a descoberta vira pendente_autorizacao em D", () => {
+    const p = planoDeCriacao(
+      DATAS,
+      results,
+      { choice: "pendente_autorizacao", note: "pedida" },
+      null,
     );
-    expect(a).toEqual({
-      id: "b",
-      plano: "Plano",
-      restantes: 4,
-      validaAte: "2027-03-01",
-      especialidade: null,
+    expect(p[2].depois).toEqual({
+      tipo: "decidir",
+      choice: "pendente_autorizacao",
+      reason: "pedida",
     });
   });
-  it("nenhuma ativa: null", () => {
-    expect(
-      escolherAutorizacao([{ ...base, id: "a", valid_until: "2026-11-01" }], "p1", HOJE),
-    ).toBeNull();
+
+  it("só as cobertas: a descoberta não é criada", () => {
+    expect(planoDeCriacao(DATAS, results, { choice: "so_cobertas" }, null)).toHaveLength(2);
+  });
+
+  it("sem cobertura com motivo vai no coverage do scheduleInput", () => {
+    const p = planoDeCriacao(
+      DATAS,
+      results,
+      { choice: "sem_cobertura", reason: "Renovação" },
+      null,
+    );
+    expect(p[2].cobertura).toEqual({ status: "sem_cobertura", reason: "Renovação" });
+    expect(p[2].depois).toBeNull();
+  });
+
+  it("particular: responsável da criança vira agreedGuardianId; senão, decisão em D", () => {
+    const esc = { choice: "particular" as const, agreedBy: RESP, agreedAt: HOJE };
+    expect(planoDeCriacao(DATAS, results, esc, null, [{ id: RESP }])[2].cobertura).toEqual({
+      status: "particular",
+      agreedGuardianId: RESP,
+    });
+    const semResp = planoDeCriacao(DATAS, results, { ...esc, agreedBy: "Mãe" }, null, []);
+    expect(semResp[2].cobertura).toEqual(auto);
+    expect(semResp[2].depois).toMatchObject({
+      tipo: "decidir",
+      choice: "particular",
+      familyAgreed: true,
+    });
+  });
+
+  it("outra autorização e senha escolhida entre duas", () => {
+    const p = planoDeCriacao(
+      DATAS,
+      results,
+      { choice: "outra_autorizacao", authorizationId: AUT2 },
+      null,
+    );
+    expect(p[2].depois).toEqual({ tipo: "ligar", authorizationId: AUT2 });
+    const opt = {
+      authorizationId: AUT2,
+      specialty: "fono" as const,
+      validFrom: "2026-11-01",
+      validUntil: "2027-02-01",
+      sessionsRemaining: 5,
+      sessionsAuthorized: 8,
+    };
+    const duas: ResultadoDaData[] = [
+      { date: "2026-12-04", pick: { kind: "escolher", options: [opt] } },
+    ];
+    expect(opcoesParaEscolher(duas)).toEqual([opt]);
+    expect(planoDeCriacao(["2026-12-04"], duas, null, AUT2)[0].depois).toEqual({
+      tipo: "ligar",
+      authorizationId: AUT2,
+    });
   });
 });
 
@@ -240,6 +363,22 @@ describe("agenda (T7)", () => {
 
   it("faixa de horário", () => {
     expect(faixaDeHorario("09:00:00", 50)).toBe("9h às 9h50");
+  });
+
+  it("status escrito na linha e painel sem UUID (REVISAO-DESIGN itens 1 e 4)", () => {
+    expect(linhaDeStatus("08:00", 50, "agendada")).toBe("08:00 · 50 min · Agendada");
+    expect(linhaDeStatus("08:00", 50, "falta_nao_justificada")).toBe(
+      "08:00 · 50 min · Falta sem aviso",
+    );
+    expect(cabecalhoDoPainel("Criança QA Ana", "08:00", 50, "Terapeuta QA 1")).toBe(
+      "Criança QA Ana · 08:00-08:50 · Terapeuta QA 1",
+    );
+    expect(cabecalhoDoPainel("Criança QA Ana", "08:00", 50, null)).toBe(
+      "Criança QA Ana · 08:00-08:50",
+    );
+    expect(linhaDaSala({ location: "clinica", room_name: "Sala 2" })).toBe("Sala: Sala 2");
+    expect(linhaDaSala({ location: "clinica", room_name: null })).toBe("Sala não informada");
+    expect(linhaDaSala({ location: "domicilio", room_name: null })).toBe("Em casa");
   });
 
   it("filtros vindos do Hoje", () => {

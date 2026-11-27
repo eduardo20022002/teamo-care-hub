@@ -1,18 +1,19 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo } from "react";
-import { AlertCircle, ChevronRight } from "lucide-react";
+import { AlertTriangle, ChevronRight } from "lucide-react";
 import { authHeaders } from "@/lib/auth-headers";
 import { addDaysISO } from "@/lib/date";
 import { listQueueEntriesServer } from "@/lib/queue.functions";
 import { listClinicReplacementsServer } from "@/lib/clinic-agenda.functions";
-import { getAuthorizationAlertsServer } from "@/lib/clinic-financial.functions";
+import { getProfile } from "@/services/profile.service";
+import { AlertasConvenioBlock } from "@/components/clinica/convenio/AlertasConvenioBlock";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useClinicaAtual } from "@/components/clinica/fatia1/useClinicaAtual";
 import {
+  nomeDoProfissional,
   useMembros,
-  useSalas,
   useSessoesIntervalo,
 } from "@/components/clinica/fatia1/dadosDaClinica";
 import { LinhaSessao } from "@/components/clinica/fatia1/LinhaSessao";
@@ -21,10 +22,12 @@ import { ErroDeCarga } from "@/components/clinica/fatia1/SemPermissao";
 import {
   agoraHHMM,
   contarHoje,
+  dataPorExtenso,
   hojeISO,
   nomeDaContagem,
+  resumoDoDia,
+  saudacao,
   sessoesDoDia,
-  tituloDoHoje,
 } from "@/components/clinica/fatia1/hoje";
 import { pode } from "@/components/clinica/fatia1/papeis";
 
@@ -37,7 +40,8 @@ export const Route = createFileRoute("/_auth/clinica/")({
 
 // "Hoje" por papel (doc 52, T1):
 // - Recepção e Coordenação: contagens + "Agenda de hoje" de toda a clínica;
-// - Coordenação: mais o bloco "Requer atenção" (convênio);
+// - Coordenação (e faturamento, se abrir o Hoje): "Requer atenção" PRIMEIRO, em âmbar,
+//   com os alertas do plano da parte D (<AlertasConvenioBlock/>);
 // - Terapeuta e AT: "Minha agenda de hoje", só com as próprias sessões.
 /** Unidade dita pelo leitor de tela depois do número ("3 sessões", "1 pessoa"). */
 function unidadeDoCartao(rotulo: string, n: number): string {
@@ -57,7 +61,17 @@ function ClinicaHoje() {
   const hoje = hojeISO();
   const agora = agoraHHMM();
   const veTudo = pode.verAgendaToda(papel);
-  const ehCoordenacao = pode.verRequerAtencao(papel);
+  const ehCoordenacao = pode.verRequerAtencao(papel) || papel === "billing";
+  const navigate = useNavigate();
+
+  // Saudação com o nome do perfil (profiles.full_name); nunca o e-mail.
+  const perfilQuery = useQuery({
+    queryKey: ["profile", userId],
+    enabled: !!userId,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: () => getProfile(userId),
+  });
 
   // Últimos 7 dias + hoje: presença atrasada também entra na contagem (T9).
   const inicio = addDaysISO(hoje, -7);
@@ -65,12 +79,10 @@ function ClinicaHoje() {
     therapistId: veTudo ? null : userId,
     habilitado: !!papel,
   });
-  const membrosQuery = useMembros(clinicId);
-  const salasQuery = useSalas(clinicId);
+  const membrosQuery = useMembros(clinicId, { habilitado: veTudo });
 
   const listQueue = useServerFn(listQueueEntriesServer);
   const listReplacements = useServerFn(listClinicReplacementsServer);
-  const getAlerts = useServerFn(getAuthorizationAlertsServer);
 
   const filaQuery = useQuery({
     queryKey: ["hojeFila", clinicId],
@@ -88,15 +100,6 @@ function ClinicaHoje() {
       listReplacements({ data: { clinicId, status: "pendente" }, headers: await authHeaders() }),
   });
 
-  // encaixe D: quando <AlertasConvenioBlock/> chegar (parte D), ele substitui
-  // esta leitura e o bloco "Requer atenção" abaixo.
-  const alertasQuery = useQuery({
-    queryKey: ["authorizationAlerts", clinicId],
-    enabled: !!clinicId && ehCoordenacao,
-    staleTime: 60_000,
-    queryFn: async () => getAlerts({ data: { clinicId }, headers: await authHeaders() }),
-  });
-
   const sessoes = sessoesQuery.data ?? [];
   const minhas = veTudo ? sessoes : sessoes.filter((s) => s.therapist_user_id === userId);
   const deHoje = sessoesDoDia(minhas, hoje);
@@ -106,11 +109,6 @@ function ClinicaHoje() {
     () => new Map((membrosQuery.data ?? []).map((m) => [m.userId, m.nome])),
     [membrosQuery.data],
   );
-  const salas = useMemo(
-    () => new Map((salasQuery.data ?? []).map((s) => [s.id, s.name])),
-    [salasQuery.data],
-  );
-  const nomeDaSala = (id: string | null) => (id ? (salas.get(id) ?? null) : null);
 
   const atualizar = () => void queryClient.invalidateQueries({ queryKey: ["clinicSessions"] });
 
@@ -156,18 +154,51 @@ function ClinicaHoje() {
         },
       ];
 
-  const alertas = alertasQuery.data?.ok
-    ? alertasQuery.data.alerts.filter((a) => a.daysUntilExpiry <= 30 || a.sessionsRemaining <= 3)
-    : [];
-
   return (
     <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-5 px-4 py-5 md:px-6">
       <header>
-        <h1 className="text-2xl font-bold text-gray-900">{tituloDoHoje(hoje)}</h1>
+        <h1 className="text-2xl font-bold text-gray-900">
+          {saudacao(perfilQuery.data?.full_name, agora)}
+        </h1>
         <p className="mt-0.5 text-base" style={{ color: "#5C636A" }}>
-          {clinica.name}
+          {dataPorExtenso(hoje)} · {clinica.name}
         </p>
       </header>
+
+      {/* Requer atenção: primeiro bloco, em âmbar (REVISAO-DESIGN item 6) */}
+      {ehCoordenacao && (
+        <section
+          aria-labelledby="requer-atencao"
+          className="flex flex-col gap-3 rounded-xl p-4"
+          style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}
+        >
+          <h2
+            id="requer-atencao"
+            className="flex items-center gap-2 text-lg font-semibold"
+            style={{ color: "#B45309" }}
+          >
+            <AlertTriangle size={18} aria-hidden="true" />
+            Requer atenção
+          </h2>
+          {contagens.aguardandoPlano > 0 && (
+            <Link
+              to="/clinica/agenda"
+              search={{ filtro: "aguardando_plano" } as never}
+              className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-white px-3 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+              style={{ color: "#B45309", border: "1px solid #FDE68A" }}
+            >
+              {nomeDaContagem("Aguardando liberação do plano", contagens.aguardandoPlano)}
+              <ChevronRight size={16} aria-hidden="true" />
+            </Link>
+          )}
+          {/* encaixe D: alertas do plano (vencimento 30/15/7, saldo, sessão sem senha) */}
+          <AlertasConvenioBlock
+            clinicId={clinicId}
+            onAction={() => void navigate({ to: "/clinica/financeiro" })}
+            onSeeAll={() => void navigate({ to: "/clinica/financeiro" })}
+          />
+        </section>
+      )}
 
       {/* Contagens: cada cartão abre a agenda filtrada */}
       <section aria-label="Resumo do dia">
@@ -195,63 +226,6 @@ function ClinicaHoje() {
         </ul>
       </section>
 
-      {/* Requer atenção (coordenação) */}
-      {ehCoordenacao && (
-        <section
-          aria-labelledby="requer-atencao"
-          className="flex flex-col gap-3 rounded-xl bg-white p-4"
-          style={{ border: "0.5px solid #E5E7EB" }}
-        >
-          <h2 id="requer-atencao" className="text-lg font-semibold text-gray-900">
-            Requer atenção
-          </h2>
-          {/* encaixe D: <AlertasConvenioBlock clinicId={clinicId} /> */}
-          <ul className="flex flex-col gap-2">
-            {contagens.aguardandoPlano > 0 && (
-              <li
-                className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2"
-                style={{ background: "#FFFBEB" }}
-              >
-                <AlertCircle size={18} color="#B45309" aria-hidden="true" />
-                <Link
-                  to="/clinica/agenda"
-                  search={{ filtro: "aguardando_plano" } as never}
-                  className="flex-1 text-base font-medium"
-                  style={{ color: "#B45309" }}
-                >
-                  {nomeDaContagem("Aguardando liberação do plano", contagens.aguardandoPlano)}
-                </Link>
-              </li>
-            )}
-            {alertas.slice(0, 5).map((a) => (
-              <li
-                key={a.authorizationId}
-                className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2"
-                style={{ background: "#FFFBEB" }}
-              >
-                <AlertCircle size={18} color="#B45309" aria-hidden="true" />
-                <p className="flex-1 text-base" style={{ color: "#92400E" }}>
-                  {a.patientName}: liberação do plano{" "}
-                  {a.daysUntilExpiry < 0
-                    ? "vencida"
-                    : `vence em ${a.daysUntilExpiry} ${a.daysUntilExpiry === 1 ? "dia" : "dias"}`}
-                  {a.sessionsRemaining <= 3 ? `, restam ${a.sessionsRemaining} sessões` : ""}
-                </p>
-                <Link
-                  to="/clinica/financeiro"
-                  className="inline-flex min-h-11 items-center gap-1 text-base font-semibold text-indigo-700"
-                >
-                  Ver <ChevronRight size={16} aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-            {contagens.aguardandoPlano === 0 && alertas.length === 0 && !alertasQuery.isLoading && (
-              <li className="text-base text-gray-700">Nada pede atenção agora.</li>
-            )}
-          </ul>
-        </section>
-      )}
-
       {/* Agenda de hoje */}
       <section
         aria-labelledby="agenda-hoje"
@@ -259,9 +233,14 @@ function ClinicaHoje() {
         style={{ border: "0.5px solid #E5E7EB" }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="agenda-hoje" className="text-lg font-semibold text-gray-900">
-            {veTudo ? "Agenda de hoje" : "Minha agenda de hoje"}
-          </h2>
+          <div>
+            <h2 id="agenda-hoje" className="text-lg font-semibold text-gray-900">
+              {veTudo ? "Agenda de hoje" : "Minha agenda de hoje"}
+            </h2>
+            <p className="text-base" style={{ color: "#5C636A" }}>
+              {resumoDoDia(minhas, hoje)}
+            </p>
+          </div>
           <Link
             to="/clinica/agenda"
             className="inline-flex min-h-11 items-center gap-1 text-base font-semibold text-indigo-700"
@@ -290,9 +269,9 @@ function ClinicaHoje() {
                 key={s.id}
                 sessao={s}
                 hoje={hoje}
-                nomeProfissional={veTudo ? (nomes.get(s.therapist_user_id) ?? null) : null}
-                nomeDaSala={nomeDaSala}
+                nomeProfissional={veTudo ? nomeDoProfissional(s, nomes) : null}
                 podePresenca={pode.marcarPresenca(papel, s.therapist_user_id === userId)}
+                papel={papel}
                 alterarStatus={alterarStatus}
                 onAlterada={atualizar}
               />

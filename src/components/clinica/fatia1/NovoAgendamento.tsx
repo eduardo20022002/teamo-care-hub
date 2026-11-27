@@ -1,6 +1,9 @@
 // ─── Novo agendamento (doc 52, T8; DX-04 conflito e DX-05 sem cobertura) ─────
 // Dialog no desktop e Drawer de tela cheia em 3 passos no celular, com o mesmo
 // conteúdo. As regras puras ficam em agendamento.ts e novoAgendamentoRegras.ts.
+// Salvar: scheduleSessionsServer (parte A). Cobertura: parte D
+// (suggestSessionCoverageServer, <SaldoAutorizacao/>, <AvisoCobertura/>,
+// linkSessionAuthorizationServer e decideSessionCoverageServer).
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,12 +13,18 @@ import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { authHeaders } from "@/lib/auth-headers";
 import { todayISODate } from "@/lib/date";
+import { createClinicRoomServer } from "@/lib/clinic-agenda.functions";
+import { listSessionsServer, scheduleSessionsServer } from "@/lib/clinic-agenda-f1.functions";
+import { getPatientServer, listPatientsServer } from "@/lib/clinic-patients.functions";
 import {
-  createClinicRoomServer,
-  createRecurringScheduleServer,
-  generateSessionsServer,
-} from "@/lib/clinic-agenda.functions";
-import { listClinicPatientsServer } from "@/lib/clinic-financial.functions";
+  decideSessionCoverageServer,
+  linkSessionAuthorizationServer,
+  suggestSessionCoverageServer,
+} from "@/lib/clinic-insurance.functions";
+import type { PayerType, SlotConflict, Specialty } from "@/types/fatia1";
+import type { AuthorizationOption } from "@/types/clinic-financial";
+import { AvisoCobertura } from "@/components/clinica/convenio/AvisoCobertura";
+import { SaldoAutorizacao } from "@/components/clinica/convenio/SaldoAutorizacao";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -28,10 +37,8 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Checkbox } from "@/components/ui/checkbox";
+import { formatDateBR, formatSaldo, specialtyLabel } from "@/lib/clinic-insurance.rules";
 import {
-  avaliarCobertura,
-  dataCurta,
   datasComConflito,
   diaEData,
   encontrarConflitos,
@@ -39,12 +46,9 @@ import {
   horaCurta,
   listaDeDatas,
   mensagensDeConflito,
-  planoDeCriacao,
   resumoDoAgendamento,
-  textoSemCobertura,
-  type AutorizacaoResumo,
+  SEMANAS_MAX,
   type Conflito,
-  type SaidaSemCobertura,
   type SessaoExistente,
 } from "./agendamento";
 import {
@@ -62,47 +66,50 @@ import {
   LOCAL_ROTULO,
   TIPO_SESSAO_ROTULO,
   type Especialidade,
-  type FormaPagamento,
   type LocalSessao,
   type TipoSessao,
 } from "./glossario";
 import { pode, type PapelClinica } from "./papeis";
+import { chaveDoSaldo, invalidarPlano } from "./PresencaAcoes";
+import type { EscolhaDeCobertura } from "./presenca";
 import { ErroDeCarga } from "./SemPermissao";
-import { useCoberturaDoPaciente } from "./useCoberturaDoPaciente";
 import {
-  AVISO_FORA_DA_CLINICA,
   blocosDeCriacao,
   CAMPOS_DO_PASSO,
   diasNoIntervalo,
+  entradaDoBloco,
+  ENDERECO_MAX,
   ERRO_CONFLITO,
   errosDoPasso,
   filtrarPorNome,
   formularioInicial,
-  motivoParaNaoContinuar,
+  opcoesParaEscolher,
   PAPEIS_QUE_ATENDEM,
   pedidoDoFormulario,
+  planoDeCriacao,
   primeiroCampoComErro,
   salasAtivas,
-  semanasAteOFim,
   temDataEHora,
   textoDeSucesso,
+  textoDoConflito,
   textoDoErroAoSalvar,
+  usaPlano,
   validarFormulario,
+  type BlocoDeCriacao,
   type CampoAgendamento,
-  type ConsentimentoParticular,
   type ErrosDoFormulario,
   type FormularioAgendamento,
+  type ResultadoDaData,
 } from "./novoAgendamentoRegras";
 
 // Reexporta as regras puras que outras telas e os testes usam.
 export {
   blocosDeCriacao,
-  escolherAutorizacao,
+  entradaDoBloco,
   filtrarPorNome,
   formularioInicial,
-  motivoParaNaoContinuar,
   pedidoDoFormulario,
-  semanasAteOFim,
+  planoDeCriacao,
   textoDeSucesso,
   textoDoErroAoSalvar,
   validarFormulario,
@@ -120,6 +127,7 @@ const COR_ERRO = { color: "#B91C1C" } as const;
 
 const ID: Record<CampoAgendamento, string> = {
   patientId: "na-crianca",
+  especialidade: "na-especialidade",
   therapistId: "na-profissional",
   roomId: "na-sala",
   endereco: "na-endereco",
@@ -133,10 +141,6 @@ function passoDoCampo(c: CampoAgendamento): 1 | 2 | 3 {
   return (([1, 2, 3] as const).find((p) => CAMPOS_DO_PASSO[p].includes(c)) ?? 1) as 1 | 2 | 3;
 }
 
-type EntradaAgenda = Parameters<typeof createRecurringScheduleServer>[0] extends { data: infer D }
-  ? D
-  : never;
-
 // ─── Componente ─────────────────────────────────────────────────────────────
 
 export type NovoAgendamentoProps = {
@@ -146,12 +150,6 @@ export type NovoAgendamentoProps = {
   onOpenChange: (open: boolean) => void;
   /** Criança já escolhida (ex.: vindo da ficha do paciente). */
   patientIdInicial?: string;
-  /**
-   * Cobertura do plano. Quando informados (mesmo null), substituem a leitura
-   * provisória de useCoberturaDoPaciente (parte D).
-   */
-  formaPagamento?: FormaPagamento | null;
-  autorizacao?: AutorizacaoResumo | null;
   onMarcado?: (quantidade: number) => void;
 };
 
@@ -176,21 +174,56 @@ export function NovoAgendamento(props: NovoAgendamentoProps) {
   );
 }
 
-type Paciente = { id: string; name: string };
+type Paciente = {
+  id: string;
+  name: string;
+  payerType: PayerType | null;
+  specialties: Specialty[];
+};
 
 function usePacientes(clinicId: string, habilitado: boolean) {
-  const list = useServerFn(listClinicPatientsServer);
+  const list = useServerFn(listPatientsServer);
   return useQuery({
-    queryKey: ["clinicPatientsFatia1", clinicId],
+    queryKey: ["clinicPatientsFatia1Agenda", clinicId],
     enabled: !!clinicId && habilitado,
     staleTime: 60_000,
     queryFn: async (): Promise<Paciente[]> => {
       const res = await list({ data: { clinicId }, headers: await authHeaders() });
-      if (!res.ok) throw new Error(res.error);
-      return res.patients;
+      if (!res.ok) throw new Error(res.message);
+      return res.data
+        .filter((p) => !p.archived && p.careStatus !== "alta")
+        .map((p) => ({
+          id: p.id,
+          name: p.fullName,
+          payerType: p.payerType,
+          specialties: p.specialties,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     },
   });
 }
+
+/** Responsáveis financeiros da criança (aceite do "particular"). */
+function useResponsaveis(clinicId: string, patientId: string, habilitado: boolean) {
+  const get = useServerFn(getPatientServer);
+  return useQuery({
+    queryKey: ["clinicPatientGuardiansFatia1", clinicId, patientId],
+    enabled: !!clinicId && !!patientId && habilitado,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async (): Promise<{ id: string; name: string }[]> => {
+      const res = await get({ data: { clinicId, patientId }, headers: await authHeaders() });
+      if (!res.ok) throw new Error(res.message);
+      const financeiros = res.data.guardians.filter((g) => g.isFinancialGuardian);
+      return (financeiros.length ? financeiros : res.data.guardians).map((g) => ({
+        id: g.id,
+        name: g.fullName,
+      }));
+    },
+  });
+}
+
+type ConflitoDoServidor = { texto: string; conflito: SlotConflict | null };
 
 function FormularioNovoAgendamento({
   clinicId,
@@ -198,16 +231,17 @@ function FormularioNovoAgendamento({
   open,
   onOpenChange,
   patientIdInicial,
-  formaPagamento: formaPagamentoProp,
-  autorizacao: autorizacaoProp,
   onMarcado,
   variante,
 }: NovoAgendamentoProps & { variante: "dialog" | "drawer" }) {
   const hoje = todayISODate();
   const emPassos = variante === "drawer";
   const queryClient = useQueryClient();
-  const criarRegra = useServerFn(createRecurringScheduleServer);
-  const gerarSessoes = useServerFn(generateSessionsServer);
+  const agendar = useServerFn(scheduleSessionsServer);
+  const listarSessoes = useServerFn(listSessionsServer);
+  const sugerir = useServerFn(suggestSessionCoverageServer);
+  const ligar = useServerFn(linkSessionAuthorizationServer);
+  const decidir = useServerFn(decideSessionCoverageServer);
 
   const [f, setF] = useState<FormularioAgendamento>(() =>
     formularioInicial(hoje, patientIdInicial ?? ""),
@@ -217,13 +251,8 @@ function FormularioNovoAgendamento({
   const [fase, setFase] = useState<"formulario" | "cobertura">("formulario");
   const [pular, setPular] = useState<{ chave: string; datas: string[] }>({ chave: "", datas: [] });
   const [verConflitos, setVerConflitos] = useState(false);
-  const [saida, setSaida] = useState<SaidaSemCobertura>("aguardando");
-  const [consentimento, setConsentimento] = useState<ConsentimentoParticular>({
-    concordou: false,
-    quem: "",
-    quando: hoje,
-  });
-  const [observacao, setObservacao] = useState("");
+  const [senhaEscolhida, setSenhaEscolhida] = useState("");
+  const [conflitoServidor, setConflitoServidor] = useState<ConflitoDoServidor | null>(null);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [focar, setFocar] = useState<string | null>(null);
@@ -260,6 +289,12 @@ function FormularioNovoAgendamento({
   const profissional = (membrosQ.data ?? []).find((m) => m.userId === f.therapistId) ?? null;
   const sala = salas.find((s) => s.id === f.roomId) ?? null;
 
+  // Criança com uma só especialidade no cadastro: já vem escolhida.
+  useEffect(() => {
+    if (crianca && !f.especialidade && crianca.specialties.length === 1)
+      setF((v) => ({ ...v, especialidade: crianca.specialties[0] as Especialidade }));
+  }, [crianca, f.especialidade]);
+
   const pedido = pedidoDoFormulario(f, {
     crianca: crianca?.name ?? "",
     profissional: profissional?.nome ?? "",
@@ -294,7 +329,7 @@ function FormularioNovoAgendamento({
     { habilitado: open && datas.length > 0 },
   );
   const existentesDe = (lista: typeof sessoesQ.data): SessaoExistente[] =>
-    (lista ?? []).map((s) => ({ ...paraSessaoExistente(s), especialidade: s.specialty ?? null }));
+    (lista ?? []).map(paraSessaoExistente);
   const existentes = existentesDe(sessoesQ.data);
 
   const prontoParaConflito = datas.length > 0 && !!f.therapistId && !!sessoesQ.data;
@@ -307,26 +342,67 @@ function FormularioNovoAgendamento({
   const datasConflito = datasComConflito(conflitos);
   const livres = datasAtivas.length - datasConflito.length;
 
-  // ─── Cobertura (DX-05) ────────────────────────────────────────────────────
-  const coberturaPadrao = useCoberturaDoPaciente(clinicId, papel, f.patientId, hoje);
-  const formaPagamento =
-    formaPagamentoProp !== undefined ? formaPagamentoProp : coberturaPadrao.formaPagamento;
-  const autorizacao = autorizacaoProp !== undefined ? autorizacaoProp : coberturaPadrao.autorizacao;
-  const cobertura = avaliarCobertura(formaPagamento, datasAtivas, autorizacao);
-  const espRotulo = f.especialidade
-    ? ESPECIALIDADE_ROTULO[f.especialidade]
-    : autorizacao?.especialidade
-      ? (ESPECIALIDADE_ROTULO[autorizacao.especialidade as Especialidade] ?? undefined)
-      : undefined;
-  const alertaCobertura = textoSemCobertura(cobertura, datasAtivas.length, espRotulo);
-  const motivoContinuar = motivoParaNaoContinuar(saida, consentimento);
+  // ─── Cobertura (parte D) ──────────────────────────────────────────────────
+  // encaixe D: suggestSessionCoverageServer antes de salvar; <SaldoAutorizacao/>
+  // no resumo e <AvisoCobertura/> quando alguma data fica sem cobertura.
+  const perguntaAoPlano =
+    open &&
+    usaPlano(crianca?.payerType) &&
+    !!f.especialidade &&
+    datasAtivas.length > 0 &&
+    (papel === "coordinator" || papel === "receptionist");
+  const sugestaoQ = useQuery({
+    queryKey: [
+      "clinic-insurance-suggest",
+      clinicId,
+      f.patientId,
+      f.especialidade,
+      datasAtivas.join(","),
+    ],
+    enabled: perguntaAoPlano,
+    retry: false,
+    staleTime: 15_000,
+    queryFn: async () => {
+      const res = await sugerir({
+        data: {
+          clinicId,
+          patientId: f.patientId,
+          specialty: f.especialidade as Specialty,
+          dates: datasAtivas,
+        },
+        headers: await authHeaders(),
+      });
+      if (!res.ok) throw new Error(res.error);
+      return res;
+    },
+  });
+  const sugestao = perguntaAoPlano ? (sugestaoQ.data ?? null) : null;
+  const opcoesEscolher = opcoesParaEscolher(sugestao?.results);
+  const responsaveisQ = useResponsaveis(clinicId, f.patientId, fase === "cobertura");
+  const outrasSenhas: AuthorizationOption[] = useMemo(() => {
+    if (!sugestao?.warning) return [];
+    const descobertas = sugestao.warning.uncoveredDates;
+    const primeira = descobertas[0] ?? "";
+    const ultima = descobertas[descobertas.length - 1] ?? "";
+    return sugestao.balances
+      .filter(
+        (b) =>
+          !b.renewedBy &&
+          b.sessionsRemaining > 0 &&
+          b.validFrom <= ultima &&
+          b.validUntil >= primeira,
+      )
+      .map((b) => ({
+        authorizationId: b.authorizationId,
+        specialty: b.specialty,
+        validFrom: b.validFrom,
+        validUntil: b.validUntil,
+        sessionsRemaining: b.sessionsRemaining,
+        sessionsAuthorized: b.sessionsAuthorized,
+      }));
+  }, [sugestao]);
 
   const resumo = resumoDoAgendamento(pedido, datasAtivas);
-  const linhaDoPlano = autorizacao
-    ? `Plano de saúde: ${autorizacao.restantes} ${autorizacao.restantes === 1 ? "sessão liberada" : "sessões liberadas"}${espRotulo ? ` de ${espRotulo}` : ""} até ${dataCurta(autorizacao.validaAte)}.`
-    : null;
-
-  const foraDaClinica = f.local !== "clinica";
 
   // ─── Ações ────────────────────────────────────────────────────────────────
   const mudar = <K extends keyof FormularioAgendamento>(
@@ -335,6 +411,7 @@ function FormularioNovoAgendamento({
   ) => {
     setF((v) => ({ ...v, [campo]: valor }));
     setErroGeral(null);
+    setConflitoServidor(null);
     if (campo in ID) setErros((e) => ({ ...e, [campo]: undefined }));
   };
 
@@ -379,45 +456,134 @@ function FormularioNovoAgendamento({
     return true;
   };
 
+  /** Pergunta a D de novo (dados frescos). null = não usa plano ou D não respondeu. */
+  const sugestaoFresca = async () => {
+    if (!perguntaAoPlano) return null;
+    const r = await sugestaoQ.refetch();
+    return r.data ?? null;
+  };
+
   const aoMarcar = async () => {
     if (salvando) return;
     setErroGeral(null);
+    setConflitoServidor(null);
     const e = validarFormulario(f, hoje);
     if (Object.keys(e).length) {
       mostrarErros(e);
       return;
     }
-    if (foraDaClinica) {
-      setFocar("na-fora-da-clinica");
+    setSalvando(true);
+    try {
+      if (!(await verificar())) return;
+      const s = await sugestaoFresca();
+      if (s && (s.warning || opcoesParaEscolher(s.results).length > 0)) {
+        setFase("cobertura");
+        setFocar("na-cobertura-titulo");
+        return;
+      }
+      await criar(s?.results ?? null, null);
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  /** Continuar depois do aviso (ou da escolha da senha). */
+  const aoContinuar = async (escolha: EscolhaDeCobertura | null) => {
+    if (salvando) return;
+    if (opcoesEscolher.length > 0 && !senhaEscolhida) {
+      setFocar("na-senha");
       return;
     }
     setSalvando(true);
     try {
       if (!(await verificar())) return;
-      if (alertaCobertura && fase === "formulario") {
-        setFase("cobertura");
-        setFocar("na-cobertura-titulo");
-        return;
+      await criar(sugestao?.results ?? null, escolha);
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  /** Liga as sessões criadas à senha ou grava a decisão (parte D). Devolve quantas falharam. */
+  const depoisDeCriar = async (
+    bloco: BlocoDeCriacao,
+    headers: Awaited<ReturnType<typeof authHeaders>>,
+  ): Promise<number> => {
+    const pendentes = bloco.itens.filter((i) => i.depois);
+    if (pendentes.length === 0) return 0;
+    const lista = await listarSessoes({
+      data: {
+        clinicId,
+        from: bloco.inicio,
+        to: bloco.fim,
+        patientId: f.patientId,
+        therapistUserId: f.therapistId,
+      },
+      headers,
+    });
+    if (!lista.ok) return pendentes.length;
+    const idDaData = new Map(
+      lista.data
+        .filter((s) => s.status === "agendada" && s.startTime.slice(0, 5) === f.horario)
+        .map((s) => [s.date, s.id]),
+    );
+    let falhas = 0;
+    const decisoes = new Map<
+      string,
+      { ids: string[]; d: NonNullable<(typeof pendentes)[0]["depois"]> }
+    >();
+    for (const item of pendentes) {
+      const id = idDaData.get(item.data);
+      const d = item.depois!;
+      if (!id) {
+        falhas++;
+        continue;
       }
-      await criar();
-    } finally {
-      setSalvando(false);
+      if (d.tipo === "ligar") {
+        try {
+          const r = await ligar({
+            data: { clinicId, sessionId: id, authorizationId: d.authorizationId },
+            headers,
+          });
+          if (!r.ok) falhas++;
+        } catch {
+          falhas++;
+        }
+      } else {
+        const k = JSON.stringify(d);
+        const atual = decisoes.get(k) ?? { ids: [], d };
+        atual.ids.push(id);
+        decisoes.set(k, atual);
+      }
     }
+    for (const { ids, d } of decisoes.values()) {
+      if (d.tipo !== "decidir") continue;
+      try {
+        const r = await decidir({
+          data: {
+            clinicId,
+            sessionIds: ids,
+            choice: d.choice,
+            reason: d.reason,
+            familyAgreed: d.familyAgreed,
+          },
+          headers,
+        });
+        if (!r.ok) falhas += ids.length;
+      } catch {
+        falhas += ids.length;
+      }
+    }
+    return falhas;
   };
 
-  const aoContinuar = async () => {
-    if (salvando || motivoContinuar) return;
-    setSalvando(true);
-    try {
-      if (!(await verificar())) return;
-      await criar();
-    } finally {
-      setSalvando(false);
-    }
-  };
-
-  const criar = async () => {
-    const plano = planoDeCriacao(datas, pularEfetivo, cobertura, saida);
+  const criar = async (results: ResultadoDaData[] | null, escolha: EscolhaDeCobertura | null) => {
+    const plano = planoDeCriacao(
+      datasAtivas,
+      results,
+      escolha,
+      senhaEscolhida || null,
+      responsaveisQ.data ?? [],
+    );
     if (plano.length === 0) {
       falhar("Com essas escolhas, nenhuma sessão fica para marcar. Volte e mude a opção.");
       return;
@@ -425,70 +591,63 @@ function FormularioNovoAgendamento({
     const blocos = blocosDeCriacao(plano);
     const headers = await authHeaders();
     let criadas = 0;
+    let semPlano = 0;
     const feitas: string[] = [];
     let erro: string | null = null;
-    try {
-      for (const b of blocos) {
-        // Campos extras: o validador atual descarta; o contrato da parte A passa a gravar.
-        const entrada: Record<string, unknown> = {
-          clinicId,
-          therapistUserId: f.therapistId,
-          roomId: f.roomId,
-          patientName: crianca?.name ?? "",
-          dayOfWeek: Number(f.diaDaSemana),
-          startTime: f.horario,
-          durationMinutes: f.duracao,
-          sessionType: f.tipo,
-          startsOn: b.inicio,
-          endsOn: b.fim,
-          patientId: f.patientId,
-          location: f.local,
-          specialty: f.especialidade || null,
-          address: f.local === "domicilio" || f.local === "escola" ? f.endereco.trim() : null,
-          coverageStatus: b.cobertura,
-          insuranceAuthorizationId: b.cobertura === "coberta" ? (autorizacao?.id ?? null) : null,
-          privatePayConsent:
-            b.cobertura === "particular"
-              ? { agreedBy: consentimento.quem.trim(), agreedOn: consentimento.quando }
-              : null,
-          coverageNote: observacao.trim() || null,
-          skipDates: pularEfetivo,
-        };
-        const res = await criarRegra({ data: entrada as unknown as EntradaAgenda, headers });
+    for (const b of blocos) {
+      try {
+        const res = await agendar({ data: entradaDoBloco(clinicId, f, b), headers });
         if (!res.ok) {
-          erro = res.error;
+          if (res.error === "conflito_horario") {
+            setConflitoServidor({
+              texto: res.conflict ? textoDoConflito(res.conflict) : res.message,
+              conflito: res.conflict ?? null,
+            });
+            erro = "conflito";
+          } else {
+            erro = textoDoErroAoSalvar(res);
+          }
           break;
         }
-        const gen = await gerarSessoes({
-          data: { scheduleId: res.scheduleId, weeksAhead: semanasAteOFim(hoje, b.fim) },
-          headers,
-        });
-        if (!gen.ok) {
-          erro = gen.error;
-          break;
-        }
-        criadas += gen.count;
+        criadas += res.data.created;
         feitas.push(...b.datas);
+        semPlano += await depoisDeCriar(b, headers).catch(() => b.itens.length);
+      } catch {
+        erro = textoDoErroAoSalvar(null);
+        break;
       }
-    } catch (err) {
-      erro = err instanceof Error ? err.message : "erro";
     }
 
-    if (feitas.length > 0) void queryClient.invalidateQueries({ queryKey: ["clinicSessions"] });
+    if (feitas.length > 0) {
+      void queryClient.invalidateQueries({ queryKey: ["clinicSessions"] });
+      invalidarPlano(queryClient, clinicId);
+      void queryClient.invalidateQueries({ queryKey: chaveDoSaldo(clinicId) });
+    }
 
     if (erro !== null) {
+      setFase("formulario");
+      if (emPassos) setPasso(3);
       if (feitas.length > 0) {
         const faltam = plano.map((p) => p.data).filter((d) => !feitas.includes(d));
         falhar(
           `${textoDeSucesso(criadas)} Não conseguimos marcar ${faltam.length === 1 ? "a de" : "as de"} ${listaDeDatas(faltam)}. Tente de novo para ${faltam.length === 1 ? "essa data" : "essas datas"}.`,
         );
+      } else if (erro === "conflito") {
+        setFocar("na-conflitos");
       } else {
-        falhar(textoDoErroAoSalvar(erro));
+        falhar(erro);
       }
       return;
     }
 
     toast.success(textoDeSucesso(criadas));
+    if (semPlano > 0) {
+      toast.warning(
+        semPlano === 1
+          ? "1 sessão foi marcada, mas não conseguimos ligá-la ao plano. Confira em Convênios."
+          : `${semPlano} sessões foram marcadas, mas não conseguimos ligá-las ao plano. Confira em Convênios.`,
+      );
+    }
     onMarcado?.(criadas);
     // Limpa para o próximo agendamento e fecha.
     setF(formularioInicial(hoje));
@@ -496,9 +655,8 @@ function FormularioNovoAgendamento({
     setPasso(1);
     setFase("formulario");
     setPular({ chave: "", datas: [] });
-    setSaida("aguardando");
-    setConsentimento({ concordou: false, quem: "", quando: hoje });
-    setObservacao("");
+    setSenhaEscolhida("");
+    setConflitoServidor(null);
     onOpenChange(false);
   };
 
@@ -520,7 +678,10 @@ function FormularioNovoAgendamento({
             valor={f.patientId}
             chave={(p) => p.id}
             nome={(p) => p.name}
-            onEscolher={(id) => mudar("patientId", id)}
+            onEscolher={(id) => {
+              mudar("patientId", id);
+              mudar("especialidade", "");
+            }}
             carregando={pacientesQ.isLoading}
             vazio="Nenhum paciente em atendimento. Cadastre em Pacientes."
             {...erroProps("patientId")}
@@ -528,9 +689,9 @@ function FormularioNovoAgendamento({
         )}
       </Campo>
 
-      <Campo id="na-especialidade" rotulo="Especialidade">
+      <Campo id={ID.especialidade} rotulo="Especialidade" erro={erros.especialidade}>
         <select
-          id="na-especialidade"
+          id={ID.especialidade}
           className={CAMPO}
           value={f.especialidade}
           onChange={(e) => {
@@ -540,8 +701,9 @@ function FormularioNovoAgendamento({
             if (esp && profissional?.especialidade && profissional.especialidade !== esp)
               mudar("therapistId", "");
           }}
+          {...erroProps("especialidade")}
         >
-          <option value="">Escolher (opcional)</option>
+          <option value="">Escolher</option>
           {ESPECIALIDADES.map((esp) => (
             <option key={esp} value={esp}>
               {ESPECIALIDADE_ROTULO[esp]}
@@ -562,14 +724,14 @@ function FormularioNovoAgendamento({
             nome={(m) => m.nome}
             apoio={(m) =>
               m.especialidade
-                ? (ESPECIALIDADE_ROTULO[m.especialidade as Especialidade] ?? m.especialidade)
+                ? (ESPECIALIDADE_ROTULO[m.especialidade as Especialidade] ?? null)
                 : null
             }
             onEscolher={(id) => mudar("therapistId", id)}
             carregando={membrosQ.isLoading}
             vazio={
               f.especialidade
-                ? "Ninguém da equipe atende essa especialidade. Escolha outra especialidade ou deixe em branco."
+                ? "Ninguém da equipe atende essa especialidade. Escolha outra especialidade."
                 : "Ninguém da equipe atende ainda. A coordenação cadastra em Equipe."
             }
             {...erroProps("therapistId")}
@@ -647,30 +809,20 @@ function FormularioNovoAgendamento({
           )}
         </Campo>
       ) : (
-        <>
-          {(f.local === "domicilio" || f.local === "escola") && (
-            <Campo id={ID.endereco} rotulo="Endereço" erro={erros.endereco}>
-              <input
-                id={ID.endereco}
-                type="text"
-                autoComplete="street-address"
-                className={CAMPO}
-                value={f.endereco}
-                onChange={(e) => mudar("endereco", e.target.value)}
-                {...erroProps("endereco")}
-              />
-            </Campo>
-          )}
-          <div
-            id="na-fora-da-clinica"
-            tabIndex={-1}
-            role="note"
-            className="rounded-lg px-4 py-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
-            style={{ background: "#FFFBEB", border: "1px solid #FDE68A", color: "#B45309" }}
-          >
-            {AVISO_FORA_DA_CLINICA}
-          </div>
-        </>
+        (f.local === "domicilio" || f.local === "escola") && (
+          <Campo id={ID.endereco} rotulo="Endereço" erro={erros.endereco}>
+            <input
+              id={ID.endereco}
+              type="text"
+              autoComplete="street-address"
+              maxLength={ENDERECO_MAX}
+              className={CAMPO}
+              value={f.endereco}
+              onChange={(e) => mudar("endereco", e.target.value)}
+              {...erroProps("endereco")}
+            />
+          </Campo>
+        )
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -755,13 +907,17 @@ function FormularioNovoAgendamento({
           />
         </Campo>
         {f.repetir === "semanal" && (
-          <Campo id={ID.semanas} rotulo="Por quantas semanas" erro={erros.semanas}>
+          <Campo
+            id={ID.semanas}
+            rotulo={`Por quantas semanas (até ${SEMANAS_MAX})`}
+            erro={erros.semanas}
+          >
             <input
               id={ID.semanas}
               type="number"
               inputMode="numeric"
               min={1}
-              max={26}
+              max={SEMANAS_MAX}
               className={CAMPO}
               value={Number.isFinite(f.semanas) ? f.semanas : ""}
               onChange={(e) =>
@@ -782,7 +938,16 @@ function FormularioNovoAgendamento({
         <p className="text-base font-medium text-gray-900">
           {resumo || "Escolha o dia, o horário e a data para ver o resumo."}
         </p>
-        {linhaDoPlano && <p className="text-base text-gray-900">{linhaDoPlano}</p>}
+        {/* encaixe D: saldo da senha da terapia escolhida */}
+        {sugestao?.balances.map((b) => (
+          <SaldoAutorizacao key={b.authorizationId} balance={b} variant="linha" today={hoje} />
+        ))}
+        {perguntaAoPlano && sugestaoQ.isError && (
+          <p className="text-base text-gray-900">
+            Não conseguimos conferir o plano agora. Dá para marcar assim mesmo: a cobertura fica
+            como não verificada.
+          </p>
+        )}
         {pularEfetivo.length > 0 && (
           <p className="text-base text-gray-900">
             {pularEfetivo.length === 1 ? "Fica de fora" : "Ficam de fora"}:{" "}
@@ -798,7 +963,7 @@ function FormularioNovoAgendamento({
         )}
       </div>
 
-      {mensagens.length > 0 && (
+      {(mensagens.length > 0 || conflitoServidor) && (
         <div
           id="na-conflitos"
           tabIndex={-1}
@@ -807,6 +972,22 @@ function FormularioNovoAgendamento({
           className="flex flex-col gap-2 rounded-lg px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
           style={{ background: "#FEF2F2", border: "1px solid #FCA5A5" }}
         >
+          {conflitoServidor && (
+            <div className="flex flex-col gap-2">
+              <p className="text-base" style={COR_ERRO}>
+                {conflitoServidor.texto} Nada foi marcado.
+              </p>
+              {conflitoServidor.conflito?.suggestion && (
+                <button
+                  type="button"
+                  className={`${BOTAO_SECUNDARIO} w-fit`}
+                  onClick={() => mudar("horario", conflitoServidor.conflito!.suggestion!.startTime)}
+                >
+                  Usar {horaCurta(conflitoServidor.conflito.suggestion.startTime)}
+                </button>
+              )}
+            </div>
+          )}
           {mensagens.map((m) => (
             <div key={m.texto} className="flex flex-col gap-2">
               <p className="text-base" style={COR_ERRO}>
@@ -823,7 +1004,7 @@ function FormularioNovoAgendamento({
               )}
             </div>
           ))}
-          {datasAtivas.length > 1 && livres > 0 && (
+          {mensagens.length > 0 && datasAtivas.length > 1 && livres > 0 && (
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -843,7 +1024,7 @@ function FormularioNovoAgendamento({
               </button>
             </div>
           )}
-          {verConflitos && (
+          {verConflitos && mensagens.length > 0 && (
             <ul id="na-lista-conflitos" className="flex flex-col gap-1 text-base text-gray-900">
               {datasConflito.map((d) => (
                 <li key={d}>
@@ -857,108 +1038,48 @@ function FormularioNovoAgendamento({
     </Secao>
   );
 
-  const secaoCobertura = alertaCobertura && (
+  // encaixe D: <AvisoCobertura/> com as saídas; a escolha vira o coverage do scheduleInput.
+  const secaoCobertura = (
     <section aria-labelledby="na-cobertura-titulo" className="flex flex-col gap-4">
-      <div
-        className="flex flex-col gap-1 rounded-lg px-4 py-3"
-        style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}
+      <h3
+        id="na-cobertura-titulo"
+        tabIndex={-1}
+        className="text-lg font-semibold text-gray-900 focus-visible:outline-none"
       >
-        <h3
-          id="na-cobertura-titulo"
-          tabIndex={-1}
-          className="text-lg font-semibold focus-visible:outline-none"
-          style={{ color: "#92400E" }}
-        >
-          {alertaCobertura.titulo}
-        </h3>
-        <p className="text-base" style={{ color: "#92400E" }}>
-          {alertaCobertura.texto}
-        </p>
-      </div>
-      {/* encaixe D: <AvisoCobertura/> e <SaldoAutorizacao/> */}
-      <RadioGroup
-        value={saida}
-        onValueChange={(v) => setSaida(v as SaidaSemCobertura)}
-        aria-labelledby="na-cobertura-titulo"
-        className="flex flex-col gap-2"
-      >
-        <CartaoOpcao
-          id="na-saida-aguardando"
-          valor="aguardando"
-          marcado={saida === "aguardando"}
-          rotulo="Marcar como aguardando liberação do plano"
-          apoio="Ficam na agenda com aviso. Quando a renovação for cadastrada, elas passam a contar nela."
-        />
-        {alertaCobertura.permiteSoCobertas && cobertura.tipo === "parcial" && (
-          <CartaoOpcao
-            id="na-saida-so-cobertas"
-            valor="so_cobertas"
-            marcado={saida === "so_cobertas"}
-            rotulo={`Marcar só as ${cobertura.cobertas.length} cobertas`}
-          />
-        )}
-        <CartaoOpcao
-          id="na-saida-particular"
-          valor="particular"
-          marcado={saida === "particular"}
-          rotulo="Marcar como particular"
-        />
-      </RadioGroup>
-
-      {saida === "particular" && (
-        <div className="flex flex-col gap-4 rounded-lg border border-[#8A9199] px-4 py-3">
-          <div className="flex min-h-11 items-start gap-3">
-            <Checkbox
-              id="na-concordou"
-              checked={consentimento.concordou}
-              onCheckedChange={(v) => setConsentimento((c) => ({ ...c, concordou: v === true }))}
-              className="mt-1 h-6 w-6 border-[#8A9199]"
-              aria-required="true"
-            />
-            <label htmlFor="na-concordou" className="text-base text-gray-900">
-              O responsável financeiro concordou em pagar estas sessões como particular
-            </label>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Campo id="na-quem-concordou" rotulo="Quem concordou">
-              <input
-                id="na-quem-concordou"
-                type="text"
-                className={CAMPO}
-                value={consentimento.quem}
-                onChange={(e) => setConsentimento((c) => ({ ...c, quem: e.target.value }))}
-              />
-            </Campo>
-            <Campo id="na-quando-concordou" rotulo="Quando">
-              <input
-                id="na-quando-concordou"
-                type="date"
-                max={hoje}
-                className={CAMPO}
-                value={consentimento.quando}
-                onChange={(e) => setConsentimento((c) => ({ ...c, quando: e.target.value }))}
-              />
-            </Campo>
-          </div>
-        </div>
+        Plano de saúde
+      </h3>
+      {sugestao?.balances.map((b) => (
+        <SaldoAutorizacao key={b.authorizationId} balance={b} variant="linha" today={hoje} />
+      ))}
+      {opcoesEscolher.length > 0 && (
+        <Campo id="na-senha" rotulo="Mais de uma liberação vale para estas datas. Qual usar?">
+          <select
+            id="na-senha"
+            className={CAMPO}
+            value={senhaEscolhida}
+            onChange={(e) => setSenhaEscolhida(e.target.value)}
+          >
+            <option value="">Escolher</option>
+            {opcoesEscolher.map((o) => (
+              <option key={o.authorizationId} value={o.authorizationId}>
+                {specialtyLabel(o.specialty)}:{" "}
+                {formatSaldo(o.sessionsRemaining, o.sessionsAuthorized)}, até{" "}
+                {formatDateBR(o.validUntil)}
+              </option>
+            ))}
+          </select>
+        </Campo>
       )}
-
-      <Campo id="na-observacao" rotulo="Observação (opcional)">
-        <textarea
-          id="na-observacao"
-          rows={2}
-          placeholder="Renovação pedida em 20/11"
-          className="w-full rounded-lg border border-[#8A9199] bg-white px-3 py-2 text-base text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
-          value={observacao}
-          onChange={(e) => setObservacao(e.target.value)}
+      {sugestao?.warning ? (
+        <AvisoCobertura
+          warning={sugestao.warning}
+          options={outrasSenhas}
+          guardians={responsaveisQ.data ?? []}
+          busy={salvando}
+          onConfirm={(escolha) => void aoContinuar(escolha)}
+          onCancel={() => setFase("formulario")}
         />
-      </Campo>
-
-      {motivoContinuar && (
-        <p id="na-motivo-continuar" className="text-base text-gray-900">
-          {motivoContinuar}
-        </p>
-      )}
+      ) : null}
     </section>
   );
 
@@ -984,13 +1105,11 @@ function FormularioNovoAgendamento({
     </div>
   );
 
-  const motivoMarcar = foraDaClinica ? "na-fora-da-clinica" : undefined;
   const botaoMarcar = (
     <button
       type="button"
       className={BOTAO_PRIMARIO}
-      aria-disabled={foraDaClinica || salvando || undefined}
-      aria-describedby={motivoMarcar}
+      aria-disabled={salvando || undefined}
       onClick={() => void aoMarcar()}
     >
       {salvando ? "Verificando e marcando..." : "Marcar sessões"}
@@ -1001,7 +1120,12 @@ function FormularioNovoAgendamento({
   let rodape: ReactNode;
   if (fase === "cobertura") {
     corpo = secaoCobertura;
-    rodape = (
+    // Com aviso, os botões são os do <AvisoCobertura/>; só a escolha de senha tem os daqui.
+    rodape = sugestao?.warning ? (
+      <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setFase("formulario")}>
+        Voltar ao formulário
+      </button>
+    ) : (
       <>
         <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setFase("formulario")}>
           Voltar
@@ -1009,9 +1133,8 @@ function FormularioNovoAgendamento({
         <button
           type="button"
           className={BOTAO_PRIMARIO}
-          aria-disabled={!!motivoContinuar || salvando || undefined}
-          aria-describedby={motivoContinuar ? "na-motivo-continuar" : undefined}
-          onClick={() => void aoContinuar()}
+          aria-disabled={salvando || !senhaEscolhida || undefined}
+          onClick={() => void aoContinuar(null)}
         >
           {salvando ? "Marcando..." : "Continuar"}
         </button>

@@ -1,17 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
-  avaliarCobertura,
   datasComConflito,
   diaDaSemanaISO,
   encontrarConflitos,
   gerarDatas,
   mensagensDeConflito,
-  planoDeCriacao,
   proximoHorarioLivre,
   resumoDoAgendamento,
   salasLivres,
-  textoSemCobertura,
-  type AutorizacaoResumo,
   type PedidoAgendamento,
   type Sala,
   type SessaoExistente,
@@ -109,8 +105,8 @@ describe("gerarDatas", () => {
     ]);
   });
 
-  it("limita a quantidade de semanas entre 1 e 26", () => {
-    expect(gerarDatas(pedido({ semanas: 40 }))).toHaveLength(26);
+  it("limita a quantidade de semanas entre 1 e 12 (contrato da parte A)", () => {
+    expect(gerarDatas(pedido({ semanas: 40 }))).toHaveLength(12);
     expect(gerarDatas(pedido({ semanas: 0 }))).toHaveLength(1);
   });
 
@@ -330,102 +326,5 @@ describe("resumoDoAgendamento", () => {
 
   it("sem datas, vazio", () => {
     expect(resumoDoAgendamento(pedido(), [])).toBe("");
-  });
-});
-
-describe("cobertura do plano (DX-05)", () => {
-  const AUT: AutorizacaoResumo = {
-    id: "aut-1",
-    plano: "Plano QA",
-    restantes: 12,
-    validaAte: "2027-01-15",
-    especialidade: "fono",
-  };
-  // 8 sextas a partir de 11/12: as duas últimas (22/01 e 29/01) ficam depois de 15/01.
-  const DATAS = gerarDatas(pedido({ aPartirDe: "2026-12-11" }));
-
-  it("12 sessões até 15/01, 8 datas e 2 depois do vencimento: texto do doc 52", () => {
-    const r = avaliarCobertura("convenio", DATAS, AUT);
-    expect(r.tipo).toBe("parcial");
-    if (r.tipo !== "parcial") return;
-    expect(r.cobertas).toHaveLength(6);
-    expect(r.descobertas).toEqual(["2027-01-22", "2027-01-29"]);
-    expect(r.depoisDoVencimento).toBe(2);
-    expect(textoSemCobertura(r, DATAS.length, "Fono")).toEqual({
-      titulo: "A liberação do plano não cobre todas as sessões",
-      texto:
-        "O plano liberou 12 sessões de Fono até 15/01. Destas 8, 2 ficam depois do vencimento. O que fazer com elas?",
-      permiteSoCobertas: true,
-    });
-  });
-
-  it("saldo menor que as datas: as do fim passam do saldo", () => {
-    const r = avaliarCobertura("convenio", OITO_SEXTAS, {
-      ...AUT,
-      restantes: 6,
-      validaAte: "2027-06-30",
-    });
-    expect(r.tipo).toBe("parcial");
-    if (r.tipo !== "parcial") return;
-    expect(r.descobertas).toEqual(["2027-01-15", "2027-01-22"]);
-    expect(textoSemCobertura(r, 8)?.texto).toContain("Destas 8, 2 passam do saldo liberado.");
-  });
-
-  it("tudo coberto não mostra alerta", () => {
-    const r = avaliarCobertura("convenio", OITO_SEXTAS, { ...AUT, validaAte: "2027-06-30" });
-    expect(r.tipo).toBe("coberta");
-    expect(textoSemCobertura(r, 8)).toBeNull();
-  });
-
-  it("particular ou forma desconhecida: não se aplica", () => {
-    expect(avaliarCobertura("particular", OITO_SEXTAS, null).tipo).toBe("nao_se_aplica");
-    expect(avaliarCobertura(null, OITO_SEXTAS, null).tipo).toBe("nao_se_aplica");
-  });
-
-  it("plano sem autorização: título próprio e sem 'Marcar só as cobertas'", () => {
-    const r = avaliarCobertura("convenio", OITO_SEXTAS, null);
-    expect(r.tipo).toBe("sem_autorizacao");
-    const t = textoSemCobertura(r, 8);
-    expect(t?.titulo).toBe("Esta criança não tem liberação do plano cadastrada");
-    expect(t?.permiteSoCobertas).toBe(false);
-  });
-
-  describe("planoDeCriacao", () => {
-    const r = avaliarCobertura("convenio", DATAS, AUT);
-
-    it("aguardando: as descobertas ficam pendentes", () => {
-      const p = planoDeCriacao(DATAS, [], r, "aguardando");
-      expect(p).toHaveLength(8);
-      expect(p.filter((x) => x.cobertura === "coberta")).toHaveLength(6);
-      expect(p.filter((x) => x.cobertura === "pendente_autorizacao").map((x) => x.data)).toEqual([
-        "2027-01-22",
-        "2027-01-29",
-      ]);
-    });
-
-    it("só as cobertas: 6 sessões", () => {
-      const p = planoDeCriacao(DATAS, [], r, "so_cobertas");
-      expect(p).toHaveLength(6);
-      expect(p.every((x) => x.cobertura === "coberta")).toBe(true);
-    });
-
-    it("particular: as descobertas ficam particular", () => {
-      const p = planoDeCriacao(DATAS, [], r, "particular");
-      expect(p.filter((x) => x.cobertura === "particular").map((x) => x.data)).toEqual([
-        "2027-01-22",
-        "2027-01-29",
-      ]);
-    });
-
-    it("datas puladas por conflito não entram", () => {
-      const p = planoDeCriacao(DATAS, ["2026-12-18"], r, "aguardando");
-      expect(p).toHaveLength(7);
-      expect(p.map((x) => x.data)).not.toContain("2026-12-18");
-    });
-
-    it("sem cobertura a avaliar: nao_verificada", () => {
-      const p = planoDeCriacao(DATAS, [], { tipo: "nao_se_aplica" }, "aguardando");
-      expect(p.every((x) => x.cobertura === "nao_verificada")).toBe(true);
-    });
   });
 });

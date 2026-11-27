@@ -26,6 +26,70 @@ export function hojeISO(agora: Date = new Date()): string {
   return isoDateInTimeZone(agora);
 }
 
+/** Saudação pela hora de São Paulo: "Bom dia" (até 11h59), "Boa tarde" (até 17h59), "Boa noite". */
+export function saudacaoDaHora(agora: string): string {
+  const h = Number(agora.slice(0, 2));
+  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+}
+
+/**
+ * "Bom dia, Coordenação QA." com o nome do perfil (profiles.full_name).
+ * Sem nome: "Bom dia." Nunca usa o e-mail (REVISAO-DESIGN item 5).
+ */
+export function saudacao(nomeDoPerfil: string | null | undefined, agora: string): string {
+  const nome = (nomeDoPerfil ?? "").trim();
+  const base = saudacaoDaHora(agora);
+  // Nome que parece e-mail ou começo de e-mail ("qa-coordenacao") não vira saudação.
+  if (!nome || nome.includes("@")) return `${base}.`;
+  return `${base}, ${nome}.`;
+}
+
+const MESES = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+] as const;
+const DIAS_EXTENSO = [
+  "domingo",
+  "segunda-feira",
+  "terça-feira",
+  "quarta-feira",
+  "quinta-feira",
+  "sexta-feira",
+  "sábado",
+] as const;
+
+/** "Sexta-feira, 27 de novembro de 2026" (só a primeira letra maiúscula). */
+export function dataPorExtenso(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const texto = `${DIAS_EXTENSO[diaDaSemanaISO(iso)]}, ${d} de ${MESES[m - 1]} de ${y}`;
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
+/** "1 realizada · 0 faltas" (singular e plural certos). */
+export function resumoDoDia(
+  sessoes: { session_date: string; status: string }[],
+  dia: string,
+): string {
+  let realizadas = 0;
+  let faltas = 0;
+  for (const s of sessoes) {
+    if (s.session_date !== dia) continue;
+    if (s.status === "realizada") realizadas++;
+    if (s.status === "falta_justificada" || s.status === "falta_nao_justificada") faltas++;
+  }
+  return `${realizadas} ${realizadas === 1 ? "realizada" : "realizadas"} · ${faltas} ${faltas === 1 ? "falta" : "faltas"}`;
+}
+
 /** "Hoje, sexta, 27/11". */
 export function tituloDoHoje(hoje: string): string {
   return `Hoje, ${DIAS_SEMANA[diaDaSemanaISO(hoje)]}, ${dataCurta(hoje)}`;

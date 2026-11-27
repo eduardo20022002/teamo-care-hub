@@ -1,6 +1,7 @@
 // ─── Agenda da clínica: regras puras de visão (doc 52, T7) ──────────────────
 
 import { addDaysISO } from "@/lib/date";
+import { LABELS, type SessionStatus } from "@/types/fatia1";
 import { deMinutos, diaDaSemanaISO, horaCurta, paraMinutos, type Sala } from "./agendamento";
 
 export const FILTROS_AGENDA = ["sem_confirmacao", "presenca", "aguardando_plano"] as const;
@@ -63,11 +64,50 @@ export function faixaDeHorario(inicio: string, duracao: number): string {
   return `${horaCurta(inicio)} às ${horaCurta(deMinutos(paraMinutos(inicio) + duracao))}`;
 }
 
+/** "08:00-08:50" (cabeçalho do painel da sessão, REVISAO-DESIGN item 1). */
+export function faixaHHMM(inicio: string, duracao: number): string {
+  return `${inicio.slice(0, 5)}-${deMinutos(paraMinutos(inicio) + duracao)}`;
+}
+
+/** Status escrito (glossário da clínica do contrato); nunca só a cor. */
+export function rotuloDoStatus(status: string): string {
+  return LABELS.sessionStatusClinic[status as SessionStatus] ?? "Agendada";
+}
+
+/** "08:00 · 50 min · Agendada" (REVISAO-DESIGN item 4). */
+export function linhaDeStatus(inicio: string, duracao: number, status: string): string {
+  return `${inicio.slice(0, 5)} · ${duracao} min · ${rotuloDoStatus(status)}`;
+}
+
+/** Cabeçalho do painel: "Criança QA Ana · 08:00-08:50 · Terapeuta QA 1". */
+export function cabecalhoDoPainel(
+  crianca: string,
+  inicio: string,
+  duracao: number,
+  profissional: string | null,
+): string {
+  return [crianca, faixaHHMM(inicio, duracao), profissional?.trim() || null]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** "Sala: Sala 2", "Sala não informada" ou o local fora da clínica. Nunca o ID. */
+export function linhaDaSala(s: { location?: string | null; room_name?: string | null }): string {
+  const local = s.location ?? "clinica";
+  if (local !== "clinica") {
+    const rotulo = LABELS.location[local as keyof typeof LABELS.location];
+    return rotulo ?? "Fora da clínica";
+  }
+  return s.room_name?.trim() ? `Sala: ${s.room_name.trim()}` : "Sala não informada";
+}
+
 type SessaoAgrupavel = {
   id: string;
   start_time: string;
   therapist_user_id: string;
   room_id: string | null;
+  room_name?: string | null;
+  therapist_name?: string;
   location?: string;
 };
 
@@ -95,7 +135,7 @@ export function colunasDaAgenda<T extends SessaoAgrupavel>(
       if (!colunas.has(s.therapist_user_id)) {
         colunas.set(s.therapist_user_id, {
           id: s.therapist_user_id,
-          titulo: "Profissional fora da equipe",
+          titulo: s.therapist_name?.trim() || "Profissional fora da equipe",
           sessoes: [],
         });
       }
@@ -120,7 +160,7 @@ export function colunasDaAgenda<T extends SessaoAgrupavel>(
       const sala = ref.salas.find((x) => x.id === s.room_id);
       colunas.set(s.room_id, {
         id: s.room_id,
-        titulo: sala?.name ?? "Sala desativada",
+        titulo: sala?.name ?? (s.room_name?.trim() || "Sala desativada"),
         sessoes: [],
       });
     }

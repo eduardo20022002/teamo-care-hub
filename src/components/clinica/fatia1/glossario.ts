@@ -1,6 +1,8 @@
 // ─── Glossário de tela da clínica (doc 52, seção 2.5) ────────────────────────
 // Textos finais (DX-17). Mudança de texto passa por Design e Produto.
 
+import { SESSION_DURATIONS } from "@/types/fatia1";
+
 export type StatusSessao =
   | "agendada"
   | "realizada"
@@ -91,7 +93,8 @@ export const FORMA_PAGAMENTO_ROTULO: Record<FormaPagamento, string> = {
   misto: "Misto",
 };
 
-export const DURACOES_MIN = [30, 40, 45, 50, 60, 90, 120, 180] as const;
+/** Durações aceitas pelo contrato da parte A (SESSION_DURATIONS). */
+export const DURACOES_MIN = SESSION_DURATIONS;
 
 export const DIAS_SEMANA = [
   "domingo",
