@@ -270,7 +270,7 @@ function RegistrosPage() {
       <div className="mb-5">
         <Link
           to="/dashboard"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="relative tap-area inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
           Voltar ao início
@@ -298,7 +298,7 @@ function RegistrosPage() {
             <button
               type="button"
               aria-label="Buscar registros"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#EEF0F4] bg-white text-muted-foreground hover:bg-[#F6F7FB]"
+              className="relative tap-area flex h-9 w-9 items-center justify-center rounded-full border border-[#EEF0F4] bg-white text-muted-foreground hover:bg-[#F6F7FB]"
             >
               <Search className="h-4 w-4" strokeWidth={1.75} />
             </button>
@@ -307,7 +307,7 @@ function RegistrosPage() {
             <button
               type="button"
               onClick={handleNewRecord}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white"
+              className="relative tap-area flex h-9 w-9 items-center justify-center rounded-full text-white"
               style={{ background: BRAND_GRADIENT, boxShadow: BRAND_SHADOW }}
               aria-label="Novo registro"
             >

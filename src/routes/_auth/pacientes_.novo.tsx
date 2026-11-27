@@ -295,9 +295,10 @@ function NovoPackientePage() {
                     </span>
                     {guardians.length > 1 && (
                       <button
+                        aria-label={`Remover responsável ${idx + 1}`}
                         type="button"
                         onClick={() => removeGuardian(g.id)}
-                        className="flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-white"
+                        className="relative tap-area flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-white"
                       >
                         <X size={13} color={TEAL} />
                       </button>

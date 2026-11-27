@@ -337,7 +337,8 @@ function S2Responsaveis({ guardians, setGuardians }: {
             <span className="text-sm font-medium text-gray-700">Responsável {i + 1}</span>
             {i > 0 && (
               <button onClick={() => setGuardians(guardians.filter((_, j) => j !== i))}
-                className="text-red-400"><Trash2 size={14} /></button>
+                aria-label={`Remover responsável ${i + 1}`}
+                className="relative tap-area text-red-400"><Trash2 size={14} /></button>
             )}
           </div>
 
@@ -439,7 +440,8 @@ function S4Emergencia({ emergencyContacts, setEmergencyContacts }: {
             <span className="text-sm font-medium text-gray-700">Contato {i + 1}</span>
             {i > 0 && (
               <button onClick={() => setEmergencyContacts(emergencyContacts.filter((_, j) => j !== i))}
-                className="text-red-400"><Trash2 size={14} /></button>
+                aria-label={`Remover contato ${i + 1}`}
+                className="relative tap-area text-red-400"><Trash2 size={14} /></button>
             )}
           </div>
           <input
@@ -671,7 +673,8 @@ function S7Equipe({ currentProfessionals, setCurrentProfessionals }: {
           <div className="flex justify-between items-center">
             <span className="text-sm font-medium text-gray-700">Profissional {i + 1}</span>
             <button onClick={() => setCurrentProfessionals(currentProfessionals.filter((_, j) => j !== i))}
-              className="text-red-400"><Trash2 size={14} /></button>
+              aria-label={`Remover profissional ${i + 1}`}
+              className="relative tap-area text-red-400"><Trash2 size={14} /></button>
           </div>
           <input
             value={p.nome}
@@ -777,7 +780,8 @@ function S9OutrosProfissionais({ otherProfessionals, setOtherProfessionals }: {
           <div className="flex justify-between items-center">
             <span className="text-sm font-medium text-gray-700">Profissional {i + 1}</span>
             <button onClick={() => setOtherProfessionals(otherProfessionals.filter((_, j) => j !== i))}
-              className="text-red-400"><Trash2 size={14} /></button>
+              aria-label={`Remover profissional ${i + 1}`}
+              className="relative tap-area text-red-400"><Trash2 size={14} /></button>
           </div>
           <input
             value={p.nome}

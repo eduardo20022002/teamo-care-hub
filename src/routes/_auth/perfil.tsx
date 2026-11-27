@@ -218,7 +218,7 @@ function PerfilPage() {
           <button
             type="button"
             onClick={() => window.history.back()}
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+            className="relative tap-area inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
             Voltar
@@ -248,7 +248,7 @@ function PerfilPage() {
             <button
               type="button"
               onClick={() => toast("Em breve: foto de perfil.")}
-              className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-white shadow"
+              className="tap-area absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-white shadow"
               aria-label="Alterar foto"
             >
               <Camera className="h-3.5 w-3.5 text-primary" strokeWidth={2} />

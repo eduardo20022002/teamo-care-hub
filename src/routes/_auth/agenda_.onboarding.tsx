@@ -606,7 +606,7 @@ const FREQ_OPTIONS: Array<{
   { value: "monthly", label: "Mensal", showDays: false },
   { value: "daily", label: "Diária", showDays: false },
 ];
-const DAY_LABELS = ["D", "S", "T", "Q", "Q", "S", "S"] as const;
+const DAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
 
 function RoutineExpandedCard({
   suggestion,
@@ -670,7 +670,7 @@ function RoutineExpandedCard({
           type="button"
           onClick={onCollapse}
           aria-label="Desativar"
-          className="flex h-[26px] w-[26px] flex-shrink-0 items-center justify-center rounded-full"
+          className="relative tap-area flex h-[26px] w-[26px] flex-shrink-0 items-center justify-center rounded-full"
           style={{ background: AGENDA_BRAND.col }}
         >
           <svg
@@ -738,7 +738,8 @@ function RoutineExpandedCard({
                     key={`day-${i}`}
                     type="button"
                     onClick={() => toggleDay(i)}
-                    className="flex h-[34px] flex-1 items-center justify-center rounded-[9px] text-[12px] font-extrabold transition-colors"
+                    aria-pressed={on}
+                    className="relative tap-area flex h-[34px] flex-1 items-center justify-center rounded-[9px] text-[12px] font-extrabold transition-colors"
                     style={{
                       background: on ? AGENDA_BRAND.col : "#F6F7FB",
                       border: `1px solid ${on ? AGENDA_BRAND.col : "#E5E7EB"}`,
@@ -940,13 +941,14 @@ function StepReminders({
                 </div>
               </div>
               <button
+                aria-label={it.title}
                 type="button"
                 role="switch"
                 aria-checked={on}
                 onClick={() =>
                   setPrefs((prev) => ({ ...prev, [it.key]: !prev[it.key] }))
                 }
-                className="relative h-6 w-10 flex-shrink-0 rounded-full transition-colors"
+                className="tap-area relative h-6 w-10 flex-shrink-0 rounded-full transition-colors"
                 style={{
                   background: on ? AGENDA_BRAND.col : "#E5E7EB",
                 }}

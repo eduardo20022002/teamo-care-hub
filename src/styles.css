@@ -95,6 +95,22 @@
   --brand-shadow-btn:   0 10px 24px -8px rgba(79,70,229,0.5), 0 4px 12px -4px rgba(236,72,153,0.3);
 }
 
+/* ── Área de toque mínima (44x44 px, WCAG 2.5.5) ─────────────────────
+   Pseudo-elemento invisível centrado no elemento: amplia a área clicável
+   para no mínimo 44x44 px sem alterar tamanho visível, cor ou layout.
+   O elemento precisa estar posicionado (relative/absolute/fixed). */
+@utility tap-area {
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
 @layer components {
   /* ── Auth Input ───────────────────────────────────────────────────
      Substitui o <style> dinâmico injetado em cada instância de AuthInput.

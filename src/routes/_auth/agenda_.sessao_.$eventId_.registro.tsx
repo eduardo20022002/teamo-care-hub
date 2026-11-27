@@ -100,7 +100,7 @@ function SessionPickerSheet({
       <div className="relative z-10 w-full max-w-[500px] bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[80vh] overflow-y-auto">
         <div className="sticky top-0 flex items-center justify-between px-5 py-4 border-b border-[#F1F5F9] bg-white rounded-t-3xl sm:rounded-t-2xl">
           <h2 className="text-[16px] font-bold text-[#0F172A]">Escolha a sessão</h2>
-          <button type="button" onClick={onClose} className="p-2 rounded-xl hover:bg-[#F1F5F9] transition-colors">
+          <button aria-label="Fechar" type="button" onClick={onClose} className="relative tap-area p-2 rounded-xl hover:bg-[#F1F5F9] transition-colors">
             <X size={18} color="#6B7280" />
           </button>
         </div>
@@ -167,7 +167,7 @@ function ParentPreviewSheet({
             <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9CA3AF]">Preview</p>
             <h2 className="text-[16px] font-bold text-[#0F172A]">Como os responsáveis verão</h2>
           </div>
-          <button type="button" onClick={onClose} className="p-2 rounded-xl hover:bg-[#F1F5F9] transition-colors">
+          <button aria-label="Fechar prévia" type="button" onClick={onClose} className="relative tap-area p-2 rounded-xl hover:bg-[#F1F5F9] transition-colors">
             <X size={18} color="#6B7280" />
           </button>
         </div>
@@ -719,9 +719,10 @@ function SessionRecordPage() {
                         className="h-9 flex-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 text-sm text-[#374151] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
                       />
                       <button
+                        aria-label="Remover comportamento"
                         type="button"
                         onClick={() => removeBehavior(b.id)}
-                        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#9CA3AF] hover:text-[#DC2626] transition-colors"
+                        className="relative tap-area flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#9CA3AF] hover:text-[#DC2626] transition-colors"
                       >
                         <Trash2 size={13} strokeWidth={1.8} />
                       </button>
@@ -781,9 +782,10 @@ function SessionRecordPage() {
                           className="h-9 flex-1 rounded-lg border border-[#E5E7EB] bg-white px-2.5 text-sm text-[#374151] placeholder:text-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
                         />
                         <button
+                          aria-label="Remover observação do profissional"
                           type="button"
                           onClick={() => removeProfObservation(p.id)}
-                          className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#9CA3AF] hover:text-[#DC2626] transition-colors"
+                          className="relative tap-area flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#9CA3AF] hover:text-[#DC2626] transition-colors"
                         >
                           <Trash2 size={13} strokeWidth={1.8} />
                         </button>
@@ -895,7 +897,7 @@ function SessionRecordPage() {
                   <button
                     type="button"
                     onClick={() => setNextSessionEventId(undefined)}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-[#9CA3AF] hover:text-[#DC2626] transition-colors"
+                    className="relative tap-area flex h-7 w-7 items-center justify-center rounded-lg text-[#9CA3AF] hover:text-[#DC2626] transition-colors"
                     aria-label="Desvincular sessão"
                   >
                     <X size={14} />

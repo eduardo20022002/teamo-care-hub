@@ -679,7 +679,7 @@ function CondicoesBlock({
           <div className="mt-3">
             <FieldLabel>Quantas horas por semana?</FieldLabel>
             <div className="flex items-center gap-3">
-              <button type="button" onClick={() => setHoras(Math.max(1, horas - 1))} className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ border: "1.5px solid #E5E7EB" }}>
+              <button aria-label="Diminuir horas por semana" type="button" onClick={() => setHoras(Math.max(1, horas - 1))} className="relative tap-area w-10 h-10 rounded-lg flex items-center justify-center" style={{ border: "1.5px solid #E5E7EB" }}>
                 <Minus size={16} />
               </button>
               <input
@@ -691,7 +691,7 @@ function CondicoesBlock({
                 className="w-16 text-center py-2 rounded-lg text-sm outline-none"
                 style={{ border: "1.5px solid #E5E7EB" }}
               />
-              <button type="button" onClick={() => setHoras(Math.min(60, horas + 1))} className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ border: "1.5px solid #E5E7EB" }}>
+              <button aria-label="Aumentar horas por semana" type="button" onClick={() => setHoras(Math.min(60, horas + 1))} className="relative tap-area w-10 h-10 rounded-lg flex items-center justify-center" style={{ border: "1.5px solid #E5E7EB" }}>
                 <Plus size={16} />
               </button>
             </div>
@@ -828,10 +828,12 @@ function DisponibilidadeBlock({
                     return (
                       <td key={d.value} className="p-1">
                         <button
+                          aria-label={`${d.label}, ${turno.label}`}
+                          aria-pressed={sel}
                           type="button"
                           disabled={disabled}
                           onClick={() => toggleCelula(d.value, turno.value)}
-                          className="w-full aspect-square min-w-[36px] rounded-md flex items-center justify-center transition-colors disabled:opacity-30"
+                          className="relative tap-area w-full aspect-square min-w-[36px] rounded-md flex items-center justify-center transition-colors disabled:opacity-30"
                           style={{
                             border: `1.5px solid ${sel ? "#4F46E5" : "#E5E7EB"}`,
                             background: sel ? "#EEF2FF" : "white",
@@ -867,7 +869,7 @@ function DisponibilidadeBlock({
                     <span className="text-sm font-medium text-gray-800">{d.label}</span>
                   </label>
                   {ativo && (
-                    <button type="button" onClick={() => toggleDia(d.value)} className="text-gray-400 hover:text-red-500">
+                    <button aria-label={`Remover horário de ${d.label}`} type="button" onClick={() => toggleDia(d.value)} className="relative tap-area text-gray-400 hover:text-red-500">
                       <X size={15} />
                     </button>
                   )}

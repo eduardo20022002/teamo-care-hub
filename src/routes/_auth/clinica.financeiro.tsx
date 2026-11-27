@@ -162,7 +162,11 @@ function NewAuthModal({ clinicId, onSuccess, onClose }: NewAuthModalProps) {
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="text-base font-semibold text-gray-900">Nova autorização</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <button
+            aria-label="Fechar"
+            onClick={onClose}
+            className="relative tap-area text-gray-400 hover:text-gray-600"
+          >
             <X size={18} />
           </button>
         </div>
@@ -173,9 +177,10 @@ function NewAuthModal({ clinicId, onSuccess, onClose }: NewAuthModalProps) {
               <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-indigo-300 bg-indigo-50 text-sm">
                 <span className="font-medium text-indigo-700">{form.patientName}</span>
                 <button
+                  aria-label="Remover paciente selecionado"
                   type="button"
                   onClick={() => { setForm((f) => ({ ...f, patientProfileId: "", patientName: "" })); setPatientSearch(""); }}
-                  className="text-indigo-400 hover:text-indigo-600 ml-2"
+                  className="relative tap-area text-indigo-400 hover:text-indigo-600 ml-2"
                 >
                   <X size={14} />
                 </button>
@@ -351,7 +356,13 @@ function CompleteRenewalModal({ clinicId, authorizationId, onSuccess, onClose }:
       <div className="bg-white rounded-xl w-full max-w-sm flex flex-col" style={{ border: "0.5px solid #E5E7EB" }}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <h2 className="text-base font-semibold text-gray-900">Concluir renovação</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X size={18} /></button>
+          <button
+            aria-label="Fechar"
+            onClick={onClose}
+            className="relative tap-area text-gray-400 hover:text-gray-600"
+          >
+            <X size={18} />
+          </button>
         </div>
         <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
           <div className="flex flex-col gap-1">

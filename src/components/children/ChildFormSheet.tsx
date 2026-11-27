@@ -132,7 +132,7 @@ export function ChildFormSheet({ open, onOpenChange, onSubmit, submitting }: Pro
                 onClick={() => setStep(1)}
                 disabled={submitting}
                 aria-label="Voltar"
-                className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
+                className="relative tap-area flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
               >
                 <ArrowLeft size={16} strokeWidth={2} />
               </button>
@@ -149,7 +149,7 @@ export function ChildFormSheet({ open, onOpenChange, onSubmit, submitting }: Pro
             type="button"
             onClick={handleClose}
             disabled={submitting}
-            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
+            className="relative tap-area flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
             aria-label="Fechar"
           >
             <X size={18} strokeWidth={2} />

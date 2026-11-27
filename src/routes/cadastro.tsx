@@ -282,7 +282,7 @@ function SignupPage() {
               <p className="text-sm leading-snug" style={{ color: "#92400E" }}>{linkNotice}</p>
               <Link
                 to="/login"
-                className="text-sm font-semibold underline"
+                className="relative tap-area text-sm font-semibold underline"
                 style={{ color: "#0D9488" }}
               >
                 Ir para o login
@@ -348,7 +348,7 @@ function SignupPage() {
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  className="relative tap-area text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -379,7 +379,7 @@ function SignupPage() {
                   type="button"
                   onClick={() => setShowConfirm((v) => !v)}
                   aria-label={showConfirm ? "Ocultar senha" : "Mostrar senha"}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  className="relative tap-area text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {showConfirm ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -492,7 +492,7 @@ function SignupPage() {
           <Link
             to="/login"
             search={invite ? { invite } : therapistInvite ? { therapistInvite } : {}}
-            className="font-semibold text-primary hover:underline"
+            className="relative tap-area font-semibold text-primary hover:underline"
           >
             Entrar
           </Link>

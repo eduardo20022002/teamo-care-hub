@@ -24,7 +24,7 @@ const STEP1_OPTIONS: { value: Step1Choice; label: string }[] = [
   { value: "once", label: "Avulso" },
 ];
 
-const WEEK_LABELS = ["D", "S", "T", "Q", "Q", "S", "S"] as const;
+const WEEK_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
 const WEEK_NAMES = [
   "domingo",
   "segunda-feira",
@@ -217,7 +217,8 @@ export function TerapiaRecurrence({ value, onChange, disabled }: Props) {
                           }
                         }}
                         disabled={disabled}
-                        className="flex h-9 w-9 items-center justify-center rounded-[9px] text-[12px] font-extrabold transition-colors"
+                        aria-pressed={checked}
+                        className="relative tap-area flex h-9 w-9 items-center justify-center rounded-[9px] text-[12px] font-extrabold transition-colors"
                         style={{
                           background: checked ? color : "#F6F7FB",
                           border: `1px solid ${checked ? color : "#E5E7EB"}`,
@@ -486,7 +487,7 @@ function PausesField({
                   onClick={() => onChange(pauses.filter((_, i) => i !== idx))}
                   disabled={disabled}
                   aria-label="Remover pausa"
-                  className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
+                  className="relative tap-area flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
                 >
                   <X size={14} strokeWidth={2} />
                 </button>

@@ -54,7 +54,7 @@ export function TimeMultiPicker({
               onClick={() => remove(idx)}
               disabled={disabled}
               aria-label="Remover horário"
-              className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
+              className="relative tap-area flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
             >
               <X size={16} strokeWidth={2} />
             </button>

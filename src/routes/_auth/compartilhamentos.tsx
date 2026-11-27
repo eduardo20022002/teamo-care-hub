@@ -216,7 +216,7 @@ function ShareCard({
                 <button
                   type="button"
                   aria-label="Revogar acesso"
-                  className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#EEF0F4] bg-[#F6F7FB] text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500 hover:border-red-200"
+                  className="relative tap-area flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#EEF0F4] bg-[#F6F7FB] text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500 hover:border-red-200"
                 >
                   <ShieldOff className="h-4 w-4" strokeWidth={1.75} />
                 </button>
@@ -566,7 +566,7 @@ function SharesPage() {
       <div className="mb-5">
         <Link
           to="/dashboard"
-          className="relative inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground after:absolute after:-inset-x-2 after:-inset-y-3"
+          className="relative tap-area inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
           Voltar ao início
@@ -593,9 +593,10 @@ function SharesPage() {
         </div>
         {hasAny && activeTab === "links" && (
           <button
+            aria-label="Novo compartilhamento"
             type="button"
             onClick={() => setShareOpen(true)}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-4 text-sm font-semibold text-white"
+            className="relative tap-area flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-4 text-sm font-semibold text-white"
             style={{ background: BRAND_GRADIENT, boxShadow: BRAND_SHADOW }}
           >
             <Plus className="h-4 w-4" strokeWidth={2.5} />

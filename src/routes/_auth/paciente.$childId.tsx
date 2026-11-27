@@ -105,9 +105,10 @@ function InviteRow({
       </div>
       {invite.status === "pending" && (
         <button
+          aria-label="Cancelar convite"
           type="button"
           onClick={() => onCancel(invite.id)}
-          className="flex-shrink-0 flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[#FEF2F2]"
+          className="relative tap-area flex-shrink-0 flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[#FEF2F2]"
           title="Cancelar convite"
         >
           <X size={15} color="#DC2626" strokeWidth={2} />
@@ -315,9 +316,10 @@ function PatientDetailPage() {
         {/* Header */}
         <div className="flex items-center gap-3 mb-5">
           <button
+            aria-label="Voltar ao início"
             type="button"
             onClick={() => void navigate({ to: "/dashboard" })}
-            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] text-[#6B7280] hover:bg-[#F3F4F6] transition-colors"
+            className="relative tap-area flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] text-[#6B7280] hover:bg-[#F3F4F6] transition-colors"
           >
             <ArrowLeft size={18} />
           </button>
@@ -335,10 +337,12 @@ function PatientDetailPage() {
         <div className="flex gap-1 rounded-xl p-1 mb-5" style={{ background: "#F3F4F6" }}>
           {TABS.map(({ id, icon: Icon, label }) => (
             <button
+              aria-label={label}
+              aria-pressed={activeTab === id}
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-semibold transition-all"
+              className="relative tap-area flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-semibold transition-all"
               style={{
                 background: activeTab === id ? "#fff" : "transparent",
                 color:      activeTab === id ? "#0F172A" : "#6B7280",

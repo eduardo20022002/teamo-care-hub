@@ -37,7 +37,7 @@ const MONTH_LABELS_PT = [
   "Dezembro",
 ];
 
-const WEEKDAY_HEADERS = ["D", "S", "T", "Q", "Q", "S", "S"] as const;
+const WEEKDAY_HEADERS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
 
 function buildCalendarDays(year: number, month: number): Date[] {
   const first = new Date(year, month, 1);
@@ -91,7 +91,7 @@ export function MonthGrid({
           type="button"
           onClick={onPrevMonth}
           aria-label="Mês anterior"
-          className="flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[#F4F5FA]"
+          className="relative tap-area flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[#F4F5FA]"
         >
           <ChevronLeft size={16} strokeWidth={2} color="#6B7280" />
         </button>
@@ -105,7 +105,7 @@ export function MonthGrid({
           type="button"
           onClick={onNextMonth}
           aria-label="Próximo mês"
-          className="flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[#F4F5FA]"
+          className="relative tap-area flex h-7 w-7 items-center justify-center rounded-full transition-colors hover:bg-[#F4F5FA]"
         >
           <ChevronRight size={16} strokeWidth={2} color="#6B7280" />
         </button>

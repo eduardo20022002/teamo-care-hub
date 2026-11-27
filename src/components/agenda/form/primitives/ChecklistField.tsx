@@ -37,7 +37,7 @@ export function ChecklistField({
             onClick={() => toggleDone(it.id)}
             disabled={disabled}
             aria-label={it.done ? "Desmarcar item" : "Marcar item"}
-            className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[7px] border transition-colors disabled:opacity-50"
+            className="relative tap-area flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[7px] border transition-colors disabled:opacity-50"
             style={{
               background: it.done ? "#4F46E5" : "#F6F7FB",
               borderColor: it.done ? "#4F46E5" : "#E5E7EB",
@@ -64,7 +64,7 @@ export function ChecklistField({
             onClick={() => remove(it.id)}
             disabled={disabled}
             aria-label="Remover item"
-            className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[7px] text-[#9CA3AF] transition-colors hover:bg-[#F4F5FA] hover:text-[#6B7280] disabled:opacity-50"
+            className="relative tap-area flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[7px] text-[#9CA3AF] transition-colors hover:bg-[#F4F5FA] hover:text-[#6B7280] disabled:opacity-50"
           >
             <X size={14} strokeWidth={2} />
           </button>

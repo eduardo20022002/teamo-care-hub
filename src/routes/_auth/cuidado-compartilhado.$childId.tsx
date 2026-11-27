@@ -490,7 +490,7 @@ function ManageCarePage() {
         <div className="mb-5">
           <Link
             to="/dashboard"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+            className="relative tap-area inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
             Voltar ao início
@@ -506,9 +506,10 @@ function ManageCarePage() {
             )}
           </div>
           <button
+            aria-label="Convidar co-cuidador"
             type="button"
             onClick={() => setSheetOpen(true)}
-            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white"
+            className="relative tap-area flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white"
             style={{ background: TEAL }}
           >
             <Plus size={20} strokeWidth={2.2} />

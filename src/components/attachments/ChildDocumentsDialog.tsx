@@ -121,6 +121,7 @@ export function ChildDocumentsDialog({ open, onOpenChange, child }: Props) {
           <button
             type="button"
             onClick={() => onOpenChange(false)}
+            className="relative tap-area"
             style={{
               width: 32,
               height: 32,

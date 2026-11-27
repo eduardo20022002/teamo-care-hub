@@ -153,7 +153,7 @@ function CelebrationScreen({
         type="button"
         onClick={onViewAll}
         aria-label="Fechar"
-        className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-[#6B7280] transition-colors hover:bg-[#F4F5FA]"
+        className="tap-area absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-[#6B7280] transition-colors hover:bg-[#F4F5FA]"
         style={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
       >
         <X size={20} strokeWidth={2} />
@@ -395,7 +395,7 @@ function EditSheet({
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#E5E7EB]" />
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-[18px] font-extrabold" style={{ color: "#0F172A" }}>Editar marco</h2>
-          <button type="button" onClick={onClose} className="h-8 w-8 flex items-center justify-center rounded-xl hover:bg-[#F3F4F6]">
+          <button aria-label="Fechar" type="button" onClick={onClose} className="relative tap-area h-8 w-8 flex items-center justify-center rounded-xl hover:bg-[#F3F4F6]">
             <X size={18} color="#6B7280" />
           </button>
         </div>
@@ -434,7 +434,7 @@ function EditSheet({
             className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#0D9488]" />
         </div>
 
-        <button type="button" onClick={() => setShared((v) => !v)}
+        <button type="button" role="switch" aria-checked={shared} onClick={() => setShared((v) => !v)}
           className="flex w-full items-center gap-3 rounded-xl border px-4 py-3 mb-4"
           style={shared ? { borderColor: TEAL_BORDER, background: TEAL_SOFT } : { borderColor: "#E5E7EB", background: "#FAFAFA" }}>
           <div className="flex-1">
@@ -509,7 +509,7 @@ function GoalFormSheet({
           <h2 className="text-[18px] font-extrabold" style={{ color: "#0F172A" }}>
             {editGoal ? "Editar meta" : "Nova meta"}
           </h2>
-          <button type="button" onClick={onClose} className="h-8 w-8 flex items-center justify-center rounded-xl hover:bg-[#F3F4F6]">
+          <button aria-label="Fechar" type="button" onClick={onClose} className="relative tap-area h-8 w-8 flex items-center justify-center rounded-xl hover:bg-[#F3F4F6]">
             <X size={18} color="#6B7280" />
           </button>
         </div>
@@ -694,7 +694,7 @@ function MilestoneDetailPage() {
         <button
           type="button"
           onClick={() => navigate({ to: "/paciente/$childId/marcos" as any, params: { childId } as any })}
-          className="-ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
+          className="relative tap-area -ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
           style={{ color: "#6B7280" }}
         >
           <ArrowLeft size={18} strokeWidth={1.8} />
@@ -732,9 +732,11 @@ function MilestoneDetailPage() {
             {/* Menu de opções */}
             <div className="relative flex-shrink-0">
               <button
+                aria-label="Mais opções do marco"
+                aria-expanded={showOptions}
                 type="button"
                 onClick={() => setShowOptions((v) => !v)}
-                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-black/10"
+                className="relative tap-area flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-black/10"
               >
                 <MoreHorizontal size={18} color="#6B7280" />
               </button>
@@ -813,9 +815,10 @@ function MilestoneDetailPage() {
               </h2>
             </div>
             <button
+              aria-label="Nova meta"
               type="button"
               onClick={() => { setEditingGoal(null); setGoalFormOpen(true); }}
-              className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-[#F3F4F6]"
+              className="relative tap-area flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-[#F3F4F6]"
               style={{ border: "1.5px solid #E5E7EB" }}
             >
               <Plus size={16} strokeWidth={2} color={TEAL} />
@@ -875,16 +878,18 @@ function MilestoneDetailPage() {
 
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <button
+                        aria-label={`Editar meta ${goal.title}`}
                         type="button"
                         onClick={() => { setEditingGoal(goal); setGoalFormOpen(true); }}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[#F3F4F6]"
+                        className="relative tap-area after:w-full flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[#F3F4F6]"
                       >
                         <History size={13} color="#6B7280" />
                       </button>
                       <button
+                        aria-label={`Excluir meta ${goal.title}`}
                         type="button"
                         onClick={() => void handleDeleteGoal(goal.id)}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[#FEE2E2]"
+                        className="relative tap-area after:w-full flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[#FEE2E2]"
                         disabled={deleteGoalMutation.isPending}
                       >
                         <Trash2 size={13} color="#DC2626" />

@@ -127,7 +127,7 @@ function AcompanhamentoDetailPage() {
         <div className="mb-5">
           <Link
             to="/acompanhamentos"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+            className="relative tap-area inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
             Acompanhamentos
@@ -314,12 +314,13 @@ function AcompanhamentoDetailPage() {
                 className="flex-1 resize-none rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm focus:border-[#0D9488] focus:outline-none focus:ring-1 focus:ring-[#0D9488]"
               />
               <button
+                aria-label="Enviar recado"
                 type="button"
                 onClick={() => {
                   if (messageText.trim()) sendMessage.mutate(messageText.trim());
                 }}
                 disabled={!messageText.trim() || sendMessage.isPending}
-                className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white disabled:opacity-40"
+                className="relative tap-area flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-white disabled:opacity-40"
                 style={{ background: TEAL }}
               >
                 {sendMessage.isPending ? (

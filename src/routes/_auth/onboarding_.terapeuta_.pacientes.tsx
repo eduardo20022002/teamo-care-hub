@@ -177,7 +177,7 @@ function TherapistPacientesPage() {
                   type="button"
                   onClick={() => removePatient(p.id)}
                   aria-label="Remover paciente"
-                  className="flex-shrink-0 p-1.5 rounded-lg text-[#9CA3AF] hover:text-[#DC2626] hover:bg-red-50 transition-colors"
+                  className="relative tap-area flex-shrink-0 p-1.5 rounded-lg text-[#9CA3AF] hover:text-[#DC2626] hover:bg-red-50 transition-colors"
                 >
                   <X size={15} strokeWidth={2} />
                 </button>
@@ -228,6 +228,7 @@ function TherapistPacientesPage() {
                     />
                     {guardians.length > 1 && (
                       <button
+                        aria-label={`Remover responsável ${i + 1}`}
                         type="button"
                         onClick={() => removeGuardian(i)}
                         className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-[#9CA3AF] hover:text-[#DC2626] hover:border-red-200 transition-colors"

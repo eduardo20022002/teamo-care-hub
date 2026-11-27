@@ -272,6 +272,7 @@ function ClinicAvaliacoesEntryPage() {
         <div className="flex items-center gap-1.5 sm:gap-2 mb-3">
           {SECTIONS.map((s, i) => (
             <button
+              aria-label={`${i + 1}. ${s}`}
               key={i}
               onClick={() => { if (i <= section || reportId) setSection(i); }}
               className={`flex-1 text-xs py-1.5 rounded font-medium transition-colors truncate px-1 ${
@@ -495,7 +496,8 @@ function Section1({ evaluationDates, setEvaluationDates, instruments, setInstrum
               />
               {i > 0 && (
                 <button onClick={() => setEvaluationDates(evaluationDates.filter((_, j) => j !== i))}
-                  className="text-red-400 hover:text-red-600">
+                  aria-label={`Remover data de avaliação ${i + 1}`}
+                  className="relative tap-area text-red-400 hover:text-red-600">
                   <Trash2 size={14} />
                 </button>
               )}
@@ -741,7 +743,8 @@ function Section4({ behaviorChallenges, setBehaviorChallenges, fbaConducted, set
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-gray-700">Comportamento {i + 1}</span>
             <button onClick={() => setBehaviorChallenges(behaviorChallenges.filter((_, j) => j !== i))}
-              className="text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
+              aria-label={`Remover comportamento ${i + 1}`}
+              className="relative tap-area text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
           </div>
           <textarea
             value={bc.descricao}
@@ -937,7 +940,8 @@ function Section6({ goals, setGoals }: {
             <span className="text-sm font-semibold text-gray-700">Meta {i + 1}</span>
             {i > 0 && (
               <button onClick={() => setGoals(goals.filter((_, j) => j !== i))}
-                className="text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
+                aria-label={`Remover meta ${i + 1}`}
+                className="relative tap-area text-red-400 hover:text-red-600"><Trash2 size={14} /></button>
             )}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

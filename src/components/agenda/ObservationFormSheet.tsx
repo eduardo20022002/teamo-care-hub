@@ -147,7 +147,7 @@ export function ObservationFormSheet({
             onClick={handleClose}
             disabled={submitting}
             aria-label="Fechar"
-            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
+            className="relative tap-area flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
           >
             <X size={18} strokeWidth={2} />
           </button>
@@ -292,7 +292,7 @@ export function ObservationFormSheet({
                     type="button"
                     onClick={() => removeFile(idx)}
                     aria-label="Remover anexo"
-                    className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[#E5E7EB]"
+                    className="relative tap-area flex h-7 w-7 items-center justify-center rounded-full hover:bg-[#E5E7EB]"
                   >
                     <X size={14} strokeWidth={2} color="#6B7280" />
                   </button>
@@ -324,12 +324,13 @@ export function ObservationFormSheet({
                 </div>
               </div>
               <button
+                aria-label="Lembrar de mencionar"
                 type="button"
                 role="switch"
                 aria-checked={reminderEnabled}
                 aria-labelledby={`${fieldId}-reminder`}
                 onClick={() => setReminderEnabled((v) => !v)}
-                className="relative h-6 w-10 flex-shrink-0 rounded-full transition-colors"
+                className="tap-area relative h-6 w-10 flex-shrink-0 rounded-full transition-colors"
                 style={{
                   background: reminderEnabled ? ALERT_TONE.ctaColor : "#E5E7EB",
                 }}

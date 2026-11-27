@@ -181,7 +181,7 @@ function DocumentosPage() {
       <div className="mb-5">
         <Link
           to="/dashboard"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="relative tap-area inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
           Voltar ao início
@@ -207,9 +207,10 @@ function DocumentosPage() {
         </div>
         {hasChildren && (
           <button
+            aria-label="Adicionar documento"
             type="button"
             onClick={handleAddDoc}
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-4 text-sm font-semibold text-white"
+            className="relative tap-area flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-4 text-sm font-semibold text-white"
             style={{ background: BRAND_GRADIENT, boxShadow: BRAND_SHADOW }}
           >
             <Plus className="h-4 w-4" strokeWidth={2.5} />

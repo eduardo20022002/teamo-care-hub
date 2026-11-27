@@ -91,7 +91,7 @@ export function WeekGrid({
             type="button"
             onClick={onPrev}
             aria-label="Semana anterior"
-            className="flex h-[26px] w-[26px] items-center justify-center rounded-full transition-colors hover:bg-[#F4F5FA]"
+            className="relative tap-area after:w-full flex h-[26px] w-[26px] items-center justify-center rounded-full transition-colors hover:bg-[#F4F5FA]"
           >
             <ChevronLeft size={14} strokeWidth={2} color="#6B7280" />
           </button>
@@ -99,7 +99,7 @@ export function WeekGrid({
             type="button"
             onClick={onNext}
             aria-label="Próxima semana"
-            className="flex h-[26px] w-[26px] items-center justify-center rounded-full transition-colors hover:bg-[#F4F5FA]"
+            className="relative tap-area after:w-full flex h-[26px] w-[26px] items-center justify-center rounded-full transition-colors hover:bg-[#F4F5FA]"
           >
             <ChevronRight size={14} strokeWidth={2} color="#6B7280" />
           </button>

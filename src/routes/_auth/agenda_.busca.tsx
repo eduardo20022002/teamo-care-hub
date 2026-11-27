@@ -178,7 +178,7 @@ function AgendaSearchPage() {
         <button
           type="button"
           onClick={() => navigate({ to: "/agenda" })}
-          className="-ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
+          className="relative tap-area -ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
           style={{ color: "#6B7280" }}
         >
           <ArrowLeft size={18} strokeWidth={1.8} />
@@ -217,7 +217,7 @@ function AgendaSearchPage() {
                   type="button"
                   aria-label="Limpar"
                   onClick={() => setQ("")}
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E5E7EB]"
+                  className="relative tap-area flex h-6 w-6 items-center justify-center rounded-full bg-[#E5E7EB]"
                 >
                   <X size={14} strokeWidth={2} color="#6B7280" />
                 </button>

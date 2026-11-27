@@ -125,7 +125,7 @@ export function AppShell({
                 type="button"
                 aria-label="Voltar"
                 onClick={onBack}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-foreground transition-colors hover:bg-muted -ml-1 after:absolute after:-inset-1"
+                className="relative tap-area inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-foreground transition-colors hover:bg-muted -ml-1"
               >
                 <ArrowLeft className="h-5 w-5" strokeWidth={1.9} />
               </button>
@@ -153,7 +153,7 @@ export function AppShell({
                 type="button"
                 aria-label="Notificações"
                 onClick={openNotifications}
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-foreground transition-colors hover:bg-muted"
+                className="tap-area relative inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-foreground transition-colors hover:bg-muted"
               >
                 <Bell className="h-[18px] w-[18px]" strokeWidth={1.7} />
                 {hasUnread && (
