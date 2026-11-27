@@ -200,10 +200,12 @@ function IntensityWaves({
             const size = 18 + n; // 19, 20, 21, 22, 23 px
             return (
               <button
+                aria-label={`Intensidade ${n} de 5`}
+                aria-pressed={n === value}
                 key={n}
                 type="button"
                 onClick={() => onChange(n)}
-                className="flex items-center justify-center rounded-[9px] border-[1.5px] transition-colors"
+                className="relative tap-area flex items-center justify-center rounded-[9px] border-[1.5px] transition-colors"
                 style={{
                   width: 40,
                   height: 38,
@@ -258,10 +260,12 @@ function MoonScale({
             const fillOpacity = active ? n * 0.18 : 0;
             return (
               <button
+                aria-label={`Qualidade do sono ${n} de 5`}
+                aria-pressed={n === value}
                 key={n}
                 type="button"
                 onClick={() => onChange(n)}
-                className="flex items-center justify-center rounded-[9px] border-[1.5px] transition-colors"
+                className="relative tap-area flex items-center justify-center rounded-[9px] border-[1.5px] transition-colors"
                 style={{
                   width: 40,
                   height: 44,

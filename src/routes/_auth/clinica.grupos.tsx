@@ -431,10 +431,13 @@ function ClinicGruposPage() {
                     <span className="text-[10px] text-gray-400">Comportamento-desafio grave presente</span>
                   </div>
                   <button
+                    role="switch"
+                    aria-checked={form.allowFactorB}
+                    aria-label="Permitir Fator B ativo"
                     type="button"
                     onClick={() => setForm((f) => ({ ...f, allowFactorB: !f.allowFactorB }))}
                     className={[
-                      "relative w-10 h-5 rounded-full transition-colors",
+                      "relative tap-area w-10 h-5 rounded-full transition-colors",
                       form.allowFactorB ? "bg-indigo-600" : "bg-gray-200",
                     ].join(" ")}
                   >

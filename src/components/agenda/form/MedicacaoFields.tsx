@@ -390,7 +390,7 @@ function Toggle({
       aria-labelledby={labelledBy}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="relative h-6 w-11 flex-shrink-0 rounded-full transition-colors disabled:opacity-50"
+      className="tap-area relative h-6 w-11 flex-shrink-0 rounded-full transition-colors disabled:opacity-50"
       style={{ background: checked ? color : "#E5E7EB" }}
     >
       <span

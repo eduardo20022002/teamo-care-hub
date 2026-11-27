@@ -91,7 +91,7 @@ function ResetPasswordPage() {
           </p>
           <Link
             to="/recuperar-senha"
-            className="inline-block text-sm font-medium text-primary hover:underline"
+            className="relative tap-area inline-block text-sm font-medium text-primary hover:underline"
           >
             Solicitar novo link
           </Link>

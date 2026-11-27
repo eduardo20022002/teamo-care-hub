@@ -247,7 +247,7 @@ function ChildRow({
             type="button"
             onClick={() => onOpenDocs(child)}
             aria-label={`Documentos de ${child.name}`}
-            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-[#E5E7EB]"
+            className="relative tap-area flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-[#E5E7EB]"
             style={{ background: "#F4F5FA" }}
           >
             <FolderOpen size={17} strokeWidth={1.7} color="#4F46E5" />

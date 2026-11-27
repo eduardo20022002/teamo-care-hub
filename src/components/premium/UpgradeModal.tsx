@@ -63,7 +63,7 @@ export function UpgradeModal({ open, feature, onClose }: UpgradeModalProps) {
                   type="button"
                   onClick={onClose}
                   aria-label="Fechar"
-                  className="rounded-full p-1.5 text-muted-foreground hover:bg-muted"
+                  className="relative tap-area rounded-full p-1.5 text-muted-foreground hover:bg-muted"
                 >
                   <X className="h-5 w-5" />
                 </button>

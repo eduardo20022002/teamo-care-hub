@@ -200,17 +200,19 @@ export default function ClinicAgendaPage() {
         {/* Week navigation */}
         <div className="flex items-center gap-2">
           <button
+            aria-label="Semana anterior"
             type="button"
             onClick={() => setWeekStart((w) => addDays(w, -7))}
-            className="p-1.5 rounded hover:bg-gray-100 transition-colors"
+            className="relative tap-area p-1.5 rounded hover:bg-gray-100 transition-colors"
           >
             <ChevronLeft size={16} />
           </button>
           <span className="text-sm font-medium text-gray-700 whitespace-nowrap">{weekLabel}</span>
           <button
+            aria-label="Próxima semana"
             type="button"
             onClick={() => setWeekStart((w) => addDays(w, 7))}
-            className="p-1.5 rounded hover:bg-gray-100 transition-colors"
+            className="relative tap-area p-1.5 rounded hover:bg-gray-100 transition-colors"
           >
             <ChevronRight size={16} />
           </button>
@@ -541,7 +543,12 @@ function SessionPanel({
             {SESSION_TYPE_LABELS[session.session_type]} · {DAY_NAMES_FULL[new Date(session.session_date + "T00:00:00").getDay()]}
           </p>
         </div>
-        <button type="button" onClick={onClose} className="p-1 hover:bg-gray-100 rounded">
+        <button
+          aria-label="Fechar"
+          type="button"
+          onClick={onClose}
+          className="relative tap-area p-1 hover:bg-gray-100 rounded"
+        >
           <X size={16} />
         </button>
       </div>
@@ -654,7 +661,12 @@ function AbsenceModal({
           <h2 className="text-base font-bold text-gray-900">
             Registrar ausência{therapistName ? ` — ${therapistName}` : ""}
           </h2>
-          <button type="button" onClick={onClose} className="p-1 hover:bg-gray-100 rounded">
+          <button
+            aria-label="Fechar"
+            type="button"
+            onClick={onClose}
+            className="relative tap-area p-1 hover:bg-gray-100 rounded"
+          >
             <X size={16} />
           </button>
         </div>

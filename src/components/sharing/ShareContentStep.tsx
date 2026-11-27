@@ -67,9 +67,10 @@ function MonthCalendar({
       {/* Header */}
       <div className="mb-2 flex items-center justify-between">
         <button
+          aria-label="Mês anterior"
           type="button"
           onClick={() => setCalMonth(new Date(year, month - 1, 1))}
-          className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[#F3F4F8]"
+          className="relative tap-area flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[#F3F4F8]"
         >
           <ChevronLeft size={14} strokeWidth={2.5} />
         </button>
@@ -77,9 +78,10 @@ function MonthCalendar({
           {monthLabel}
         </span>
         <button
+          aria-label="Próximo mês"
           type="button"
           onClick={() => setCalMonth(new Date(year, month + 1, 1))}
-          className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[#F3F4F8]"
+          className="relative tap-area flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[#F3F4F8]"
         >
           <ChevronRight size={14} strokeWidth={2.5} />
         </button>
@@ -87,7 +89,7 @@ function MonthCalendar({
 
       {/* Day-of-week headers */}
       <div className="mb-1 grid grid-cols-7">
-        {["D", "S", "T", "Q", "Q", "S", "S"].map((d, i) => (
+        {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((d, i) => (
           <span
             key={i}
             className="py-1 text-center text-[10px] font-semibold text-muted-foreground"
@@ -192,6 +194,7 @@ function RecordRow({
       <Checkbox
         checked={checked}
         onCheckedChange={onToggle}
+        aria-label={`Incluir registro ${displayTitle}`}
         className="ml-3 shrink-0"
       />
       <div
@@ -218,9 +221,10 @@ function RecordRow({
         </p>
       </div>
       <button
+        aria-label={`Ver detalhes do registro ${displayTitle}`}
         type="button"
         onClick={onPreview}
-        className="mr-3 flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-[#F3F4F8]"
+        className="relative tap-area mr-3 flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-[#F3F4F8]"
         title="Ver detalhes"
       >
         <Eye size={14} strokeWidth={1.75} className="text-muted-foreground" />
@@ -419,9 +423,11 @@ export function ShareContentStep({
               style={{ background: "#F1F5F9" }}
             >
               <button
+                aria-label="Visão lista"
+                aria-pressed={recordViewMode === "lista"}
                 type="button"
                 onClick={() => setRecordViewMode("lista")}
-                className="flex h-7 w-7 items-center justify-center rounded-[6px] transition-all"
+                className="relative tap-area after:w-full flex h-7 w-7 items-center justify-center rounded-[6px] transition-all"
                 style={
                   recordViewMode === "lista"
                     ? { background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.10)" }
@@ -436,9 +442,11 @@ export function ShareContentStep({
                 />
               </button>
               <button
+                aria-label="Visão calendário"
+                aria-pressed={recordViewMode === "calendario"}
                 type="button"
                 onClick={() => setRecordViewMode("calendario")}
-                className="flex h-7 w-7 items-center justify-center rounded-[6px] transition-all"
+                className="relative tap-area after:w-full flex h-7 w-7 items-center justify-center rounded-[6px] transition-all"
                 style={
                   recordViewMode === "calendario"
                     ? { background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.10)" }
@@ -595,6 +603,7 @@ export function ShareContentStep({
                     <Checkbox
                       checked={checked}
                       onCheckedChange={() => onToggleDoc(d)}
+                      aria-label={`Incluir documento ${d.file_name}`}
                       className="ml-1 shrink-0"
                     />
                     {/* Icon */}
@@ -630,9 +639,10 @@ export function ShareContentStep({
                     </div>
                     {/* Preview button */}
                     <button
+                      aria-label={`Ver documento ${d.file_name}`}
                       type="button"
                       onClick={() => setPreviewDoc(d)}
-                      className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-[#F3F4F8]"
+                      className="relative tap-area mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-[#F3F4F8]"
                       title="Ver documento"
                     >
                       <Eye size={14} strokeWidth={1.75} className="text-muted-foreground" />

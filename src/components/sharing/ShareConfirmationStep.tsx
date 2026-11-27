@@ -180,9 +180,10 @@ export function ShareConfirmationStep({
                   Convidar para o TEAmo
                 </p>
                 <button
+                  aria-label="Convidar para o TEAmo"
                   type="button"
                   onClick={() => setInviteEnabled((v) => !v)}
-                  className="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none"
+                  className="tap-area relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none"
                   style={{ background: inviteEnabled ? "#0D9488" : "#D1D5DB" }}
                   aria-checked={inviteEnabled}
                   role="switch"

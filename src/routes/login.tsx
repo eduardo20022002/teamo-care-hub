@@ -205,7 +205,7 @@ function LoginPage() {
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  className="relative tap-area text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -222,7 +222,7 @@ function LoginPage() {
               to="/recuperar-senha"
               search={{ email }}
               rel="noreferrer"
-              className="text-sm font-medium text-primary hover:underline"
+              className="relative tap-area text-sm font-medium text-primary hover:underline"
             >
               Esqueci minha senha
             </Link>
@@ -298,7 +298,7 @@ function LoginPage() {
             to="/cadastro"
             search={invite ? { invite } : {}}
             rel="noreferrer"
-            className="font-semibold text-primary hover:underline"
+            className="relative tap-area font-semibold text-primary hover:underline"
           >
             Cadastre-se
           </Link>

@@ -389,7 +389,7 @@ function MilestoneCelebrationOverlay({
         type="button"
         onClick={onClose}
         aria-label="Fechar"
-        className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-[#6B7280] transition-colors hover:bg-[#F4F5FA]"
+        className="tap-area absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-[#6B7280] transition-colors hover:bg-[#F4F5FA]"
         style={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
       >
         <X size={20} strokeWidth={2} />

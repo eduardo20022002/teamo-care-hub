@@ -212,7 +212,7 @@ export function EventFormSheet({
             onClick={handleClose}
             disabled={submitting}
             aria-label="Fechar"
-            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
+            className="relative tap-area flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
           >
             <X size={18} strokeWidth={2} />
           </button>

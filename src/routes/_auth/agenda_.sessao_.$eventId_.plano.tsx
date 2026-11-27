@@ -79,7 +79,7 @@ function GoalPickerSheet({
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#E5E7EB] flex-shrink-0" />
         <div className="flex items-center justify-between mb-1 flex-shrink-0">
           <h2 className="text-[17px] font-extrabold" style={{ color: "#0F172A" }}>Vincular a metas</h2>
-          <button type="button" onClick={onClose} className="h-8 w-8 flex items-center justify-center rounded-xl hover:bg-[#F3F4F6]">
+          <button aria-label="Fechar" type="button" onClick={onClose} className="relative tap-area h-8 w-8 flex items-center justify-center rounded-xl hover:bg-[#F3F4F6]">
             <X size={18} color="#6B7280" />
           </button>
         </div>
@@ -432,6 +432,7 @@ function SessionPlanPage() {
                         />
                         {/* Botão de vínculo */}
                         <button
+                          aria-label={`Vincular objetivo específico ${i + 1} a metas`}
                           type="button"
                           onClick={() => (isPremium ? setPickerForIndex(i) : openUpgrade("goal-link"))}
                           title={isPremium ? "Vincular a metas" : "Vincular a metas (Premium)"}
@@ -454,9 +455,10 @@ function SessionPlanPage() {
                         </button>
                         {specificObjectives.length > 1 && (
                           <button
+                            aria-label={`Remover objetivo específico ${i + 1}`}
                             type="button"
                             onClick={() => removeSpecificObjective(i)}
-                            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] text-[#9CA3AF] hover:text-[#DC2626] hover:border-red-200 transition-colors"
+                            className="relative tap-area flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] text-[#9CA3AF] hover:text-[#DC2626] hover:border-red-200 transition-colors"
                           >
                             <Trash2 size={14} strokeWidth={1.8} />
                           </button>
@@ -475,7 +477,7 @@ function SessionPlanPage() {
                                 <span className="text-[11px] font-semibold" style={{ color: c }}>
                                   {g.milestoneTitle} · {g.goalTitle}
                                 </span>
-                                <button type="button" onClick={() => toggleGoal(i, g)} className="ml-0.5">
+                                <button aria-label={`Desvincular meta ${g.goalTitle}`} type="button" onClick={() => toggleGoal(i, g)} className="ml-0.5">
                                   <X size={10} color={c} strokeWidth={2.5} />
                                 </button>
                               </div>
@@ -530,9 +532,10 @@ function SessionPlanPage() {
                     />
                     {activities.length > 1 && (
                       <button
+                        aria-label={`Remover atividade ${i + 1}`}
                         type="button"
                         onClick={() => removeActivity(i)}
-                        className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] text-[#9CA3AF] hover:text-[#DC2626] hover:border-red-200 transition-colors"
+                        className="relative tap-area flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] text-[#9CA3AF] hover:text-[#DC2626] hover:border-red-200 transition-colors"
                       >
                         <Trash2 size={14} strokeWidth={1.8} />
                       </button>

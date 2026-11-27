@@ -334,7 +334,7 @@ function AgendaPage() {
       <button
         type="button"
         onClick={() => navigate({ to: "/dashboard" })}
-        className="-ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
+        className="relative tap-area -ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
         style={{ color: "#6B7280" }}
       >
         <ArrowLeft size={18} strokeWidth={1.8} />
@@ -360,7 +360,7 @@ function AgendaPage() {
             type="button"
             aria-label="Filtrar"
             onClick={() => setFilterSheetOpen(true)}
-            className="relative flex h-[38px] w-[38px] items-center justify-center rounded-xl transition-colors hover:bg-[#E5E7EB]"
+            className="tap-area relative flex h-[38px] w-[38px] items-center justify-center rounded-xl transition-colors hover:bg-[#E5E7EB]"
             style={{ background: "#F4F5FA" }}
           >
             <SlidersHorizontal
@@ -376,7 +376,7 @@ function AgendaPage() {
             type="button"
             aria-label={isTherapist ? "Nova sessão" : "Novo compromisso"}
             onClick={() => setSheetOpen(true)}
-            className="flex h-[38px] w-[38px] items-center justify-center rounded-xl"
+            className="relative tap-area flex h-[38px] w-[38px] items-center justify-center rounded-xl"
             style={{
               background: isTherapist ? TEAL : BRAND_GRADIENT,
               boxShadow: isTherapist
@@ -511,7 +511,8 @@ function ViewToggle({
           key={v.key}
           type="button"
           onClick={() => onChange(v.key)}
-          className="flex h-8 flex-1 items-center justify-center rounded-[9px] text-[13px] font-bold transition-all"
+          aria-pressed={v.key === active}
+          className="relative tap-area flex h-8 flex-1 items-center justify-center rounded-[9px] text-[13px] font-bold transition-all"
           style={{
             background: v.key === active ? "white" : "transparent",
             boxShadow:
@@ -1326,6 +1327,8 @@ function AgendaFilterSheet({
           </p>
           <button
             type="button"
+            role="switch"
+            aria-checked={filters.hasReminder === true}
             onClick={() =>
               onChange({
                 ...filters,

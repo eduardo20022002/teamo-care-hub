@@ -119,7 +119,7 @@ function ClinicLayout() {
         <button
           type="button"
           onClick={() => setNavOpen(true)}
-          className="md:hidden flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/20 transition-colors shrink-0"
+          className="relative tap-area md:hidden flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/20 transition-colors shrink-0"
           aria-label="Abrir menu"
         >
           <Menu size={20} color="white" />
@@ -157,7 +157,7 @@ function ClinicLayout() {
           {/* Notification bell — placeholder */}
           <button
             type="button"
-            className="relative flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/20 transition-colors"
+            className="tap-area relative flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/20 transition-colors"
             aria-label="Notificações"
           >
             <Bell size={18} color="white" />

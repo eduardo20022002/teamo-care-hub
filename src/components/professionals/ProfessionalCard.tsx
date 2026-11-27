@@ -75,7 +75,7 @@ export function ProfessionalCard({ professional, onEdit, onDelete }: Props) {
           type="button"
           onClick={() => onDelete(professional)}
           aria-label={`Excluir ${professional.name}`}
-          className="flex items-center justify-center gap-1.5 rounded-[10px] border border-[#EEF0F4] bg-[#F6F7FB] px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500 hover:border-red-200"
+          className="relative tap-area flex items-center justify-center gap-1.5 rounded-[10px] border border-[#EEF0F4] bg-[#F6F7FB] px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-red-50 hover:text-red-500 hover:border-red-200"
         >
           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
         </button>

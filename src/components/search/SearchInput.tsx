@@ -26,7 +26,7 @@ export function SearchInput({ value, onChange, placeholder }: Props) {
           type="button"
           onClick={() => onChange("")}
           aria-label="Limpar busca"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="tap-area absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <X className="h-4 w-4" strokeWidth={1.75} />
         </button>

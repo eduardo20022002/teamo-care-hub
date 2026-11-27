@@ -188,9 +188,10 @@ export function TherapistEventFormSheet({
             </p>
           </div>
           <button
+            aria-label="Fechar"
             type="button"
             onClick={() => onOpenChange(false)}
-            className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#F4F5FA]"
+            className="relative tap-area flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[#F4F5FA]"
           >
             <X size={18} color="#9CA3AF" />
           </button>

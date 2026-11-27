@@ -296,9 +296,10 @@ function MilestoneFormSheet({
             </p>
           </div>
           <button
+            aria-label="Fechar"
             type="button"
             onClick={onClose}
-            className="ml-3 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-[#F3F4F6]"
+            className="relative tap-area ml-3 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-[#F3F4F6]"
           >
             <X size={18} color="#6B7280" />
           </button>
@@ -497,7 +498,7 @@ function MarcosPage() {
         <button
           type="button"
           onClick={() => navigate({ to: "/paciente/$childId" as any, params: { childId } as any })}
-          className="-ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
+          className="relative tap-area -ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
           style={{ color: "#6B7280" }}
         >
           <ArrowLeft size={18} strokeWidth={1.8} />
@@ -522,7 +523,7 @@ function MarcosPage() {
             <button
               type="button"
               onClick={openCreate}
-              className="flex h-[38px] w-[38px] flex-shrink-0 items-center justify-center rounded-xl text-white"
+              className="relative tap-area flex h-[38px] w-[38px] flex-shrink-0 items-center justify-center rounded-xl text-white"
               style={{ background: TEAL, boxShadow: "0 4px 12px rgba(13,148,136,0.35)" }}
               aria-label="Novo marco"
             >

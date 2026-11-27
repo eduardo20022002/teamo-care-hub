@@ -1,6 +1,6 @@
 import { AGENDA_BRAND } from "@/lib/agenda/tokens";
 
-const LABELS = ["D", "S", "T", "Q", "Q", "S", "S"] as const;
+const LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
 
 interface Props {
   value: number[]; // 0..6
@@ -37,7 +37,8 @@ export function WeekdayPicker({
             type="button"
             disabled={disabled}
             onClick={() => toggle(idx)}
-            className="flex h-9 flex-1 items-center justify-center rounded-[9px] text-[12px] font-extrabold transition-colors disabled:opacity-60"
+            aria-pressed={on}
+            className="relative tap-area flex h-9 flex-1 items-center justify-center rounded-[9px] text-[12px] font-extrabold transition-colors disabled:opacity-60"
             style={{
               background: on ? activeColor : "#F6F7FB",
               border: `1px solid ${on ? activeColor : "#E5E7EB"}`,

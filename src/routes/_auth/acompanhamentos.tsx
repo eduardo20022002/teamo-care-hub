@@ -35,7 +35,7 @@ function AcompanhamentosPage() {
         <div className="mb-5">
           <Link
             to="/dashboard"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+            className="relative tap-area inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
             Voltar ao início

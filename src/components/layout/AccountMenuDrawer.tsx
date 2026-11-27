@@ -109,7 +109,7 @@ export function AccountMenuDrawer({ open, onClose, fullName, email, isAdmin, isT
             <DrawerClose asChild>
               <button
                 type="button"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground hover:bg-muted/80"
+                className="relative tap-area flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground hover:bg-muted/80"
                 aria-label="Fechar menu"
               >
                 <X className="h-4 w-4" strokeWidth={2} />

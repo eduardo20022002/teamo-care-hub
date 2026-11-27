@@ -92,9 +92,10 @@ function InviteModal({
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold text-gray-900">Convidar membro</h3>
           <button
+            aria-label="Fechar"
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
+            className="relative tap-area p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
           >
             <X size={16} className="text-gray-500" />
           </button>
@@ -451,7 +452,7 @@ function ClinicEquipePage() {
                         setRemovingMemberId(member.id);
                         setRemovingName(name);
                       }}
-                      className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                      className="relative tap-area p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors"
                       aria-label={`Remover ${name}`}
                     >
                       <Trash2 size={15} />

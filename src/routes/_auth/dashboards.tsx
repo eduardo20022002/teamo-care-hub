@@ -30,7 +30,7 @@ function DashboardsPage() {
         <button
           type="button"
           onClick={() => navigate({ to: "/dashboard" })}
-          className="-ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
+          className="relative tap-area -ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
           style={{ color: "#6B7280" }}
         >
           <ArrowLeft size={18} strokeWidth={1.8} />

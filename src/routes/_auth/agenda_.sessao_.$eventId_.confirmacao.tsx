@@ -303,6 +303,8 @@ function SessionConfirmPage() {
             {/* Toggle notificar família */}
             <button
               type="button"
+              role="switch"
+              aria-checked={notifyFamily}
               onClick={() => setNotifyFamily((v) => !v)}
               className="flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors"
               style={

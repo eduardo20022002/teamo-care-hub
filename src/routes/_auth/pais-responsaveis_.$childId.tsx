@@ -92,9 +92,10 @@ function InviteRow({
       </div>
       {invite.status === "pending" && (
         <button
+          aria-label="Cancelar convite"
           type="button"
           onClick={() => onCancel(invite.id)}
-          className="flex-shrink-0 flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[#FEF2F2]"
+          className="relative tap-area flex-shrink-0 flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[#FEF2F2]"
           title="Cancelar convite"
         >
           <X size={15} color="#DC2626" strokeWidth={2} />
@@ -575,9 +576,10 @@ function TabRecados({ childId }: { childId: string }) {
                       })}
                     </span>
                     <button
+                      aria-label="Excluir recado"
                       type="button"
                       onClick={() => setConfirmDelete(c.id)}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-[#FEF2F2]"
+                      className="relative tap-area flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-[#FEF2F2]"
                       title="Excluir recado"
                     >
                       <Trash2 size={13} color="#DC2626" strokeWidth={2} />

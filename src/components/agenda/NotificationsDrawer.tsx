@@ -90,7 +90,7 @@ export function NotificationsDrawer({
               type="button"
               onClick={onClose}
               aria-label="Fechar drawer"
-              className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#F4F5FA] transition-colors hover:bg-[#E5E7EB]"
+              className="relative tap-area flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#F4F5FA] transition-colors hover:bg-[#E5E7EB]"
             >
               <X size={16} strokeWidth={2} color="#6B7280" />
             </button>

@@ -335,7 +335,7 @@ function AgendaEventDetailPage() {
           <button
             type="button"
             onClick={() => navigate({ to: "/agenda" })}
-            className="-ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
+            className="relative tap-area -ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
             style={{ color: "#6B7280" }}
           >
             <ArrowLeft size={18} strokeWidth={1.8} />
@@ -403,7 +403,7 @@ function AgendaEventDetailPage() {
         <button
           type="button"
           onClick={() => navigate({ to: "/agenda" })}
-          className="-ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
+          className="relative tap-area -ml-1 inline-flex items-center gap-1 py-2 text-[13.5px] font-medium"
           style={{ color: "#6B7280" }}
         >
           <ArrowLeft size={18} strokeWidth={1.8} />
@@ -995,6 +995,8 @@ function ParentReminderCard({
             <button
               key={key}
               type="button"
+              role="switch"
+              aria-checked={active}
               disabled={loading || saving}
               onClick={() => onChange({ ...value, [key]: !active })}
               className="flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:opacity-60"
