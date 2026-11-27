@@ -499,7 +499,6 @@ function BlocoSessao({
     <button
       type="button"
       onClick={onAbrir}
-      aria-label={`${sessao.patient_name}, ${faixa}. Abrir a sessão`}
       className="flex w-full min-w-0 flex-col gap-1 rounded-lg px-3 py-2.5 text-left hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
       style={{
         background: cancelada ? "#F8F9FA" : "#EEF2FF",
@@ -527,6 +526,7 @@ function BlocoSessao({
           ))}
         </span>
       )}
+      <span className="sr-only">. Abrir a sessão</span>
     </button>
   );
 }
@@ -560,7 +560,6 @@ function SeletorDeDias({
             key={d}
             type="button"
             aria-pressed={ativo}
-            aria-label={`${DIAS_SEMANA_TITULO[diaDaSemanaISO(d)]}, ${dataCurta(d)}${d === hoje ? ", hoje" : ""}: ${n} ${n === 1 ? "sessão" : "sessões"}`}
             onClick={() => onDia(d)}
             className={[
               "inline-flex min-h-11 flex-col items-center justify-center rounded-lg px-3 py-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600",
@@ -570,8 +569,10 @@ function SeletorDeDias({
               ativo ? undefined : { border: `1px solid ${d === hoje ? "#4F46E5" : BORDA_CAMPO}` }
             }
           >
+            {/* Nome acessível = texto visível (WCAG 2.5.3), com o "hoje" só para leitor de tela. */}
             <span>
               {DIAS_SEMANA_TITULO[diaDaSemanaISO(d)].slice(0, 3)} {dataCurta(d)}
+              {d === hoje && <span className="sr-only">, hoje,</span>}
             </span>
             <span>{n === 1 ? "1 sessão" : `${n} sessões`}</span>
           </button>

@@ -96,11 +96,7 @@ function ClinicLayout() {
         className="fixed top-0 left-0 right-0 z-50 flex items-center gap-4 px-4 md:px-6"
         style={{ height: 56, background: HEADER_GRADIENT }}
       >
-        <Link
-          to="/clinica"
-          className="flex min-h-11 shrink-0 items-center gap-2"
-          aria-label={`TEAmo Clínica, ${clinica.name}: ir para Hoje`}
-        >
+        <Link to="/clinica" className="flex min-h-11 shrink-0 items-center gap-2">
           <span className="text-white font-extrabold text-lg tracking-tight">TEAmo</span>
           <span
             className="text-xs font-semibold uppercase tracking-widest px-2 py-0.5 rounded"
@@ -139,9 +135,9 @@ function ClinicLayout() {
             onClick={() => setAvatarMenuOpen((v) => !v)}
             aria-haspopup="menu"
             aria-expanded={avatarMenuOpen}
-            aria-label={`Menu da conta de ${displayName}`}
             className="flex min-h-11 items-center gap-2 rounded-full pl-1 pr-2 hover:bg-white/20 transition-colors"
           >
+            <span className="sr-only">Menu da conta:</span>
             <div
               className="h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
               style={{ background: "rgba(255,255,255,0.25)" }}
@@ -150,6 +146,7 @@ function ClinicLayout() {
               {initials}
             </div>
             <span className="text-white text-sm font-medium hidden md:block">{displayName}</span>
+            <span className="sr-only md:hidden">{displayName}</span>
             <ChevronDown size={14} color="#FFFFFF" aria-hidden="true" />
           </button>
 

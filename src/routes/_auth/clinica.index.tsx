@@ -39,6 +39,17 @@ export const Route = createFileRoute("/_auth/clinica/")({
 // - Recepção e Coordenação: contagens + "Agenda de hoje" de toda a clínica;
 // - Coordenação: mais o bloco "Requer atenção" (convênio);
 // - Terapeuta e AT: "Minha agenda de hoje", só com as próprias sessões.
+/** Unidade dita pelo leitor de tela depois do número ("3 sessões", "1 pessoa"). */
+function unidadeDoCartao(rotulo: string, n: number): string {
+  const [um, varios] =
+    rotulo === "Novos na fila"
+      ? ["pessoa", "pessoas"]
+      : rotulo.startsWith("Reposi")
+        ? ["reposição", "reposições"]
+        : ["sessão", "sessões"];
+  return n === 1 ? um : varios;
+}
+
 function ClinicaHoje() {
   const { clinica, clinicId, papel, userId } = useClinicaAtual();
   const queryClient = useQueryClient();
@@ -166,24 +177,18 @@ function ClinicaHoje() {
               <Link
                 to={c.to as "/clinica/agenda"}
                 search={c.search as never}
-                aria-label={
-                  c.n === null
-                    ? `${c.rotulo}: não carregou`
-                    : nomeDaContagem(
-                        c.rotulo,
-                        c.n,
-                        c.rotulo === "Novos na fila"
-                          ? ["pessoa", "pessoas"]
-                          : c.rotulo.startsWith("Reposi")
-                            ? ["reposição", "reposições"]
-                            : ["sessão", "sessões"],
-                      )
-                }
                 className="flex min-h-[88px] flex-col justify-between gap-1 rounded-xl bg-white p-4 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
                 style={{ border: "0.5px solid #E5E7EB" }}
               >
                 <span className="text-sm font-semibold text-gray-700">{c.rotulo}</span>
-                <span className="text-3xl font-bold text-gray-900">{c.n === null ? "-" : c.n}</span>
+                <span className="text-3xl font-bold text-gray-900">
+                  <span className="sr-only">: </span>
+                  {c.n === null ? "-" : c.n}
+                  <span className="sr-only">
+                    {" "}
+                    {c.n === null ? "não carregou" : unidadeDoCartao(c.rotulo, c.n)}
+                  </span>
+                </span>
               </Link>
             </li>
           ))}
