@@ -43,7 +43,7 @@ export { expect };
 
 /** Rotas públicas cobertas (doc 03). `heading` = texto do título principal. */
 export const PUBLIC_ROUTES = [
-  { path: "/", name: "raiz", heading: /Que bom ter você de volta/, redirectsTo: "/login" },
+  { path: "/", name: "raiz", heading: /Cuidar de quem você ama/, redirectsTo: "/interesse" },
   { path: "/login", name: "login", heading: /Que bom ter você de volta/ },
   { path: "/cadastro", name: "cadastro", heading: /Crie sua conta gratuita/ },
   { path: "/recuperar-senha", name: "recuperar-senha", heading: /Recuperar senha/ },
