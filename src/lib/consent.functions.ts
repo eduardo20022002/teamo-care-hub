@@ -1,15 +1,13 @@
 // #5 / LGPD · ServerFns de consentimento parental.
 // Toda gravação acontece aqui, com service_role, via funções SQL que só o
 // service_role executa (append-only no banco). O cliente só escolhe a versão
-// do termo e as finalidades; usuário, data, hash do texto, base legal, IP e
-// método de verificação são definidos no servidor.
+// do termo e as finalidades; usuário, data, hash do texto, base legal e
+// método de verificação são definidos no servidor. Sem IP (S4, decisão A17).
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getClientIp } from "@/server/rate-limit";
-import { hashIpForEvidence } from "@/lib/audit-evidence.server";
 import { CONSENT_PURPOSES } from "@/lib/consent-terms";
 import { validateParentalConsent, verificationMethodFromClaims } from "@/lib/consent.server";
 
@@ -36,11 +34,9 @@ const createChildSchema = z.object({
   consent: consentSchema,
 });
 
-async function evidence(claims: Record<string, unknown> | undefined) {
+function consentEvidence(claims: Record<string, unknown> | undefined) {
   const request = getRequest();
-  const ip = request ? getClientIp(request) : null;
   return {
-    ip_hash: await hashIpForEvidence(ip),
     user_agent: request ? (request.headers.get("user-agent") ?? "").slice(0, 300) : null,
     verification_method: verificationMethodFromClaims(claims),
   };
@@ -54,7 +50,7 @@ export const createChildWithConsentServer = createServerFn({ method: "POST" })
     const { userId, claims } = context as any;
     const v = validateParentalConsent(data.consent, { requireStoragePurpose: true });
     if (!v.ok) throw new Error(v.error);
-    const ev = await evidence(claims);
+    const ev = consentEvidence(claims);
     const { data: child, error } = await (supabaseAdmin as any).rpc("create_child_with_parental_consent", {
       p_user_id: userId,
       p_name: data.child.name,
@@ -67,7 +63,6 @@ export const createChildWithConsentServer = createServerFn({ method: "POST" })
       p_purposes: v.rows,
       p_guardian_declaration: true,
       p_verification_method: ev.verification_method,
-      p_ip_hash: ev.ip_hash,
       p_user_agent: ev.user_agent,
       p_source: "cadastro_crianca",
     });
@@ -86,7 +81,7 @@ export const recordParentalConsentServer = createServerFn({ method: "POST" })
     const { userId, claims } = context as any;
     const v = validateParentalConsent(data.consent, { requireStoragePurpose: false });
     if (!v.ok) throw new Error(v.error);
-    const ev = await evidence(claims);
+    const ev = consentEvidence(claims);
     const { error } = await (supabaseAdmin as any).rpc("record_parental_consent", {
       p_user_id: userId,
       p_child_id: data.childId,
@@ -96,7 +91,6 @@ export const recordParentalConsentServer = createServerFn({ method: "POST" })
       p_purposes: v.rows,
       p_guardian_declaration: true,
       p_verification_method: ev.verification_method,
-      p_ip_hash: ev.ip_hash,
       p_user_agent: ev.user_agent,
       p_source: "perfil",
     });

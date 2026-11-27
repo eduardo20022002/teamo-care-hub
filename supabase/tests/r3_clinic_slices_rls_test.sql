@@ -88,8 +88,9 @@ INSERT INTO public.clinic_session_records (id, clinic_id, session_id, patient_id
    '33333333-0000-4000-a000-0000000000a1', '11111111-0000-4000-a000-000000000004', 'aba', 'rascunho', NULL, 'QA rascunho');
 INSERT INTO public.clinic_session_restricted_notes (record_id, clinic_id, author_user_id, note) VALUES
   ('99999999-0000-4000-a000-000000000002', '22222222-0000-4000-a000-00000000000a', '11111111-0000-4000-a000-000000000004', 'QA restrita');
-INSERT INTO public.patient_link_invites (id, clinic_id, patient_id, email_normalized, token_sha256, expires_at, created_by) VALUES
+INSERT INTO public.patient_link_invites (id, clinic_id, patient_id, guardian_id, email_normalized, token_sha256, expires_at, created_by) VALUES
   ('cccccccc-0000-4000-a000-000000000001', '22222222-0000-4000-a000-00000000000a', '33333333-0000-4000-a000-0000000000a1',
+   (SELECT id FROM public.patient_guardians WHERE email = 'qa-r3-familia-a@example.test'),
    'qa-r3-familia-a@example.test', repeat('b', 64), now() + interval '7 days', '11111111-0000-4000-a000-000000000001');
 
 -- ── Guardas de schema ───────────────────────────────────────────────────────
@@ -214,13 +215,13 @@ RESET ROLE;
 -- ── Família ─────────────────────────────────────────────────────────────────
 SET LOCAL ROLE service_role;
 SELECT throws_ok($$ SELECT accept_patient_link_invite(repeat('b',64), '11111111-0000-4000-a000-000000000022',
-  'qa-r3-familia-x@example.test', '44444444-0000-4000-a000-0000000000f1', 'vinculo_clinica', 'qa-r3', repeat('a',64), NULL, NULL) $$,
+  'qa-r3-familia-x@example.test', '44444444-0000-4000-a000-0000000000f1', 'qa-r3', repeat('a',64), '[{"purpose":"vinculo_clinica","granted":true}]'::jsonb, true, NULL, NULL) $$,
   '42501', NULL, 'convite aberto por outro e-mail falha');
 SELECT throws_ok($$ SELECT accept_patient_link_invite(repeat('b',64), '11111111-0000-4000-a000-000000000021',
-  'qa-r3-familia-a@example.test', '44444444-0000-4000-a000-0000000000f1', 'vinculo_clinica', 'qa-r3', repeat('a',64), NULL, NULL) $$,
+  'qa-r3-familia-a@example.test', '44444444-0000-4000-a000-0000000000f1', 'qa-r3', repeat('a',64), '[{"purpose":"vinculo_clinica","granted":true}]'::jsonb, true, NULL, NULL) $$,
   '42501', NULL, 'só o dono da criança vincula');
 SELECT lives_ok($$ SELECT accept_patient_link_invite(repeat('b',64), '11111111-0000-4000-a000-000000000021',
-  ' QA-R3-Familia-A@example.test ', '44444444-0000-4000-a000-0000000000a1', 'vinculo_clinica', 'qa-r3', repeat('a',64), NULL, NULL) $$,
+  ' QA-R3-Familia-A@example.test ', '44444444-0000-4000-a000-0000000000a1', 'qa-r3', repeat('a',64), '[{"purpose":"vinculo_clinica","granted":true}]'::jsonb, true, NULL, NULL) $$,
   'responsável aceita o convite com o e-mail certo');
 RESET ROLE;
 SET LOCAL ROLE authenticated;
