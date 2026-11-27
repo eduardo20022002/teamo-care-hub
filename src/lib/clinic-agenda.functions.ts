@@ -7,6 +7,12 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getClinicMembership } from "@/lib/clinic-auth.server";
+import {
+  getScheduleClinicId,
+  queueEntryBelongsToClinic,
+  roomBelongsToClinic,
+  userBelongsToClinic,
+} from "@/lib/clinic-tenant-guards.server";
 import type {
   ClinicRoom,
   TherapistAvailability,
@@ -27,7 +33,11 @@ import { CLINIC_LIMITS } from "@/lib/plan-limits";
 export const listClinicRoomsServer = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ clinicId: z.string().uuid() }).parse(d))
-  .handler(async ({ data }): Promise<{ ok: true; rooms: ClinicRoom[] } | { ok: false; error: string }> => {
+  .handler(async ({ data, context }): Promise<{ ok: true; rooms: ClinicRoom[] } | { ok: false; error: string }> => {
+    // #110: só membro ativo lista as salas da clínica.
+    const { userId } = context as { userId: string };
+    if (!(await getClinicMembership(data.clinicId, userId))) return { ok: false, error: "Acesso negado." };
+
     const { data: rows, error } = await supabaseAdmin
       .from("clinic_rooms")
       .select("*")
@@ -172,6 +182,17 @@ export const createRecurringScheduleServer = createServerFn({ method: "POST" })
     const schedAccess = await getClinicMembership(data.clinicId, userId);
     if (!schedAccess) return { ok: false, error: "Acesso negado." };
 
+    // #31: fila, sala e terapeuta informados pelo cliente precisam ser desta clínica.
+    if (data.queueEntryId && !(await queueEntryBelongsToClinic(data.queueEntryId, data.clinicId))) {
+      return { ok: false, error: "Entrada da fila não encontrada nesta clínica." };
+    }
+    if (!(await roomBelongsToClinic(data.roomId, data.clinicId))) {
+      return { ok: false, error: "Sala não encontrada nesta clínica." };
+    }
+    if (!(await userBelongsToClinic(data.therapistUserId, data.clinicId))) {
+      return { ok: false, error: "Terapeuta não faz parte desta clínica." };
+    }
+
     // Sessões recorrentes são Premium da clínica (free = sem recorrência).
     if (!(await isClinicPremium(data.clinicId))) return clinicGateError("clinica-sessoes");
 
@@ -200,7 +221,8 @@ export const createRecurringScheduleServer = createServerFn({ method: "POST" })
       await supabaseAdmin
         .from("queue_entries")
         .update({ status: "agendado" })
-        .eq("id", data.queueEntryId);
+        .eq("id", data.queueEntryId)
+        .eq("clinic_id", data.clinicId);
     }
 
     return { ok: true, scheduleId: schedule.id };
@@ -217,7 +239,14 @@ export const generateSessionsServer = createServerFn({ method: "POST" })
       weeksAhead: z.number().int().min(1).max(52).optional(),
     }).parse(d)
   )
-  .handler(async ({ data }): Promise<{ ok: true; count: number } | { ok: false; error: string }> => {
+  .handler(async ({ data, context }): Promise<{ ok: true; count: number } | { ok: false; error: string }> => {
+    // #30: só membro ativo da clínica dona da agenda pode gerar sessões.
+    const { userId } = context as { userId: string };
+    const scheduleClinicId = await getScheduleClinicId(data.scheduleId);
+    if (!scheduleClinicId || !(await getClinicMembership(scheduleClinicId, userId))) {
+      return { ok: false, error: "Acesso negado." };
+    }
+
     const supabaseUrl = process.env["SUPABASE_URL"] ?? process.env["VITE_SUPABASE_URL"] ?? "";
     const serviceKey  = process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "";
 

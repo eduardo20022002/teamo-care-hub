@@ -7,6 +7,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getClinicMembership } from "@/lib/clinic-auth.server";
+import { patientProfileBelongsToClinic } from "@/lib/clinic-tenant-guards.server";
 
 import type {
   InsuranceAuthorization,
@@ -44,6 +45,11 @@ export const createInsuranceAuthorizationServer = createServerFn({ method: "POST
 
     if (member?.role !== "coordinator") {
       return { ok: false, error: "Apenas coordenadores podem cadastrar autorizações" };
+    }
+
+    // #15: o paciente precisa ser desta clínica.
+    if (!(await patientProfileBelongsToClinic(data.patientProfileId, data.clinicId))) {
+      return { ok: false, error: "Paciente não encontrado nesta clínica" };
     }
 
     // Gate freemium da clínica: free = 1 autorização.
@@ -141,6 +147,8 @@ export const getAuthorizationDetailServer = createServerFn({ method: "GET" })
       .from("insurance_authorizations")
       .select("*")
       .eq("patient_profile_id", data.patientProfileId)
+      // #12: nunca devolver autorização de convênio de outra clínica.
+      .eq("clinic_id", data.clinicId)
       .order("created_at", { ascending: false });
 
     if (error) return { ok: false, error: error.message };
@@ -238,6 +246,11 @@ export const createPaymentRecordServer = createServerFn({ method: "POST" })
 
     if (member?.role !== "coordinator") {
       return { ok: false, error: "Apenas coordenadores podem registrar pagamentos" };
+    }
+
+    // #15: o paciente precisa ser desta clínica.
+    if (!(await patientProfileBelongsToClinic(data.patientProfileId, data.clinicId))) {
+      return { ok: false, error: "Paciente não encontrado nesta clínica" };
     }
 
     const { error } = await supabaseAdmin
