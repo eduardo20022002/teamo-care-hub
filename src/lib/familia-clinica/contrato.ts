@@ -68,8 +68,12 @@ export interface FamilyLinkInvitePreview {
   /** Contato cadastrado da clínica (E1). Nunca o fixo clinica@teamo.com.br. */
   clinicPhone: string | null;
   clinicEmail: string | null;
-  /** E-mail do convite já mascarado pelo servidor (a***@exemplo.com). */
+  /** E-mail do convite já mascarado pelo servidor (a***@example.com). */
   invitedEmailMasked: string;
+  /** E2: e-mail da conta que entrou, já mascarado (C2). */
+  viewerEmailMasked?: string | null;
+  /** Termo vigente no banco (C2): versão e hash gravados no aceite. */
+  term?: { version: string; sha256: string } | null;
   /** ISO. */
   expiresAt: string;
   /** Só nome e nascimento, para "Criar a partir do cadastro da clínica". */
@@ -112,6 +116,8 @@ export interface AcceptLinkInput {
   decisions: LinkConsentDecision[];
   termKind: string;
   termVersion: string;
+  /** Hash do texto do termo vigente (C2, vem do convite). */
+  termSha256?: string;
   /** Declaração de responsável legal (o vínculo é por responsável legal). */
   guardianDeclaration: true;
 }

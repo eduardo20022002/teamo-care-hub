@@ -42,10 +42,11 @@ export const T = {
   aceitar: "Aceitar e continuar",
   agoraNao: "Agora não",
   motivoDesabilitado: "Marque a primeira caixa para continuar.",
-  podeDesfazer: "Você pode desfazer a conexão quando quiser. É só ir em Quem acompanha.",
+  podeDesfazer: "Você pode desfazer a conexão quando quiser, em Menu > Quem acompanha.",
 
   escolherTitulo: (c: string) => `Qual criança a ${c} atende?`,
-  escolherApoio: "Não juntamos cadastros sozinhos. Escolha você.",
+  escolherApoio: (c: string) =>
+    `Escolha a criança que a ${c} atende. O app não liga cadastros por conta própria.`,
   criarDoCadastro: "Ainda não cadastrei. Criar a partir do cadastro da clínica",
   criarDoCadastroConfirma: (nome: string, nasc: string) =>
     `Vamos criar o perfil "${nome}, ${nasc}" na sua conta. Você pode mudar depois.`,
@@ -60,8 +61,14 @@ export const T = {
   e1: (c: string) => `Este convite venceu. Peça um novo à ${c}.`,
   e2: (emailMasc: string) =>
     `Este convite foi enviado para ${emailMasc}. Entre com esse e-mail ou peça à clínica para enviar para o seu.`,
-  e2Entrar: "Entrar com outro e-mail",
+  // U+2011 (hífen que não quebra): "e‑mail" não parte no título (Design R4).
+  e2Titulo: "Este convite é para outro e\u2011mail",
+  e2VoceEntrou: (emailMasc: string) => `Você entrou como ${emailMasc}.`,
+  e2Entrar: (emailMasc: string) => `Entrar com ${emailMasc}`,
   e2Sair: "Sair",
+  voltarAoInicio: "Voltar ao início",
+  irParaInicio: "Ir para o início",
+  ligarPara: (c: string) => `Ligar para a ${c}`,
   e3: "Este convite já foi aceito. Se não foi você, avise a clínica.",
   e4: (c: string, ate: string) =>
     `Tudo bem. A ${c} continua atendendo normalmente. Você pode aceitar até ${ate} pelo mesmo link.`,
@@ -69,7 +76,9 @@ export const T = {
   e6: (crianca: string, c: string) => `${crianca} já está conectada à ${c}.`,
   naoEncontrado: "Não encontramos este convite. Confira o link que a clínica enviou.",
   soDonoAceita: (dono: string | null) =>
-    `Só quem cadastrou a criança no app pode aceitar. Peça para ${dono ?? "essa pessoa"} abrir este convite.`,
+    dono
+      ? `Só quem cadastrou a criança no app pode aceitar. Peça para ${dono} abrir este convite.`
+      : "Só o responsável legal cadastrado pela clínica pode aceitar este convite. Se for você, peça à clínica para atualizar o seu cadastro.",
   tentarDeNovo: "Tentar de novo",
   semContaTitulo: "Para ver o convite, entre na sua conta",
   semContaTexto: (emailMasc: string) => `O convite foi enviado para ${emailMasc}. Use esse e-mail.`,
@@ -104,6 +113,7 @@ export const T = {
   // ── T11 ──────────────────────────────────────────────────────────────────
   sessoesDaClinica: "Sessões da clínica",
   soDaClinica: "Só da clínica",
+  soDaClinicaLigado: "Só da clínica: ligado",
   reposicaoPrevista: "Reposição: a clínica vai propor um novo horário.",
   avisarTitulo: (c: string) => `Avisar a ${c}`,
   avisarTexto: (crianca: string, dia: string, hora: string) =>

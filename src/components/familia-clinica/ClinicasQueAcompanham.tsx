@@ -44,7 +44,7 @@ export function ClinicasQueAcompanham() {
       >
         {T.quemAcompanhaTitulo}
       </h2>
-      <p className="mb-3 text-[15px]" style={{ color: COR.apoio }}>
+      <p className="mb-3 text-[15px]" style={{ color: COR.apoioFora }}>
         {T.quemAcompanhaApoio}
       </p>
       {links.isLoading ? (

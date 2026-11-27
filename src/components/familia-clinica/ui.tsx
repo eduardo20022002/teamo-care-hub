@@ -10,6 +10,8 @@ export const COR = {
   primaria: "#4F46E5",
   texto: "#0F172A",
   apoio: "#5C636A",
+  /** Texto de apoio fora do cartão, sobre o fundo #F6F7FB (Design R4: mais escuro). */
+  apoioFora: "#474E55",
   borda: "#EEF0F4",
   fundoSuave: "#EEF1FF",
   alertaTexto: "#B45309",

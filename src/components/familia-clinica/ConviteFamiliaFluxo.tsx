@@ -5,7 +5,8 @@
 // atrás de gateway.acceptInvite; S4 redesenha o registro).
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, CheckCircle2, Clock, Eye, EyeOff, Info, Smartphone } from "lucide-react";
+import { Building2, CheckCircle2, Clock, Eye, EyeOff, Info, Phone, Smartphone } from "lucide-react";
+import { CLINIC_LINK_CONSENT_FULL_TEXT } from "@/lib/clinic-link-consent-terms";
 import {
   Sheet,
   SheetContent,
@@ -40,13 +41,14 @@ export function ConviteFamiliaFluxo({
   gateway,
   onVerAgenda,
   onEntrarComOutroEmail,
-  onSair,
+  onIrParaInicio,
 }: {
   token: string;
   gateway: FamiliaClinicaGateway;
   onVerAgenda: () => void;
   onEntrarComOutroEmail: () => void;
-  onSair: () => void;
+  /** Design (R4): toda tela sem ação tem saída. */
+  onIrParaInicio: () => void;
 }) {
   const convite = useQuery({
     queryKey: ["familia-clinica", "convite", gateway.kind, token],
@@ -89,7 +91,7 @@ export function ConviteFamiliaFluxo({
           convite={convite.data}
           tituloRef={tituloRef}
           onEntrarComOutroEmail={onEntrarComOutroEmail}
-          onSair={onSair}
+          onIrParaInicio={onIrParaInicio}
         />
       ) : passo === "consentimento" ? (
         <Consentimento
@@ -99,6 +101,7 @@ export function ConviteFamiliaFluxo({
           tituloRef={tituloRef}
           onAceitar={() => setPasso("crianca")}
           onAgoraNao={() => setPasso("agora_nao")}
+          textoTermo={gateway.kind === "servidor" ? CLINIC_LINK_CONSENT_FULL_TEXT : null}
         />
       ) : passo === "crianca" ? (
         <EscolherCrianca
@@ -143,6 +146,9 @@ export function ConviteFamiliaFluxo({
             {T.prontoTexto(resultado?.childName ?? "sua criança")}
           </p>
           <Botao onClick={onVerAgenda}>{T.verAgenda}</Botao>
+          <Botao variante="link" onClick={onIrParaInicio}>
+            {T.irParaInicio}
+          </Botao>
         </div>
       )}
     </div>
@@ -185,40 +191,71 @@ function EstadoConvite({
   convite,
   tituloRef,
   onEntrarComOutroEmail,
-  onSair,
+  onIrParaInicio,
 }: {
   convite: FamilyLinkInvitePreview;
   tituloRef: React.RefObject<HTMLHeadingElement | null>;
   onEntrarComOutroEmail: () => void;
-  onSair: () => void;
+  onIrParaInicio: () => void;
 }) {
   const c = convite.clinicName || "clínica";
+  const irParaInicio = (
+    <Botao variante="secundario" onClick={onIrParaInicio} data-testid="ir-inicio">
+      {T.irParaInicio}
+    </Botao>
+  );
   if (convite.state === "valido" && !convite.viewerCanAccept) {
     return (
       <Cabeca titulo={T.conviteTitulo(c)} tituloRef={tituloRef}>
         <Aviso role="status">{T.soDonoAceita(convite.ownerFirstName)}</Aviso>
+        {irParaInicio}
       </Cabeca>
     );
   }
   if (convite.state === "outro_email") {
     return (
-      <Cabeca titulo="Este convite é para outro e-mail" tituloRef={tituloRef}>
+      <Cabeca titulo={T.e2Titulo} tituloRef={tituloRef}>
         <p className="text-[17px] leading-snug" style={{ color: COR.texto }} data-testid="e2">
           {T.e2(convite.invitedEmailMasked)}
         </p>
-        <Botao onClick={onEntrarComOutroEmail}>{T.e2Entrar}</Botao>
-        <Botao variante="secundario" onClick={onSair}>
-          {T.e2Sair}
+        {convite.viewerEmailMasked && (
+          <p className="text-[16px]" style={{ color: COR.apoioFora }}>
+            {T.e2VoceEntrou(convite.viewerEmailMasked)}
+          </p>
+        )}
+        <Botao onClick={onEntrarComOutroEmail}>{T.e2Entrar(convite.invitedEmailMasked)}</Botao>
+        <Botao variante="secundario" onClick={onIrParaInicio} data-testid="ir-inicio">
+          {T.voltarAoInicio}
         </Botao>
       </Cabeca>
     );
   }
+  const contato = (convite.clinicPhone || convite.clinicEmail) && (
+    <div className="flex flex-col gap-2">
+      {convite.clinicPhone && (
+        <a
+          href={`tel:${convite.clinicPhone.replace(/[^\d+]/g, "")}`}
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[#4F46E5] bg-white px-4 text-[16px] font-semibold text-[#4F46E5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5]"
+        >
+          <Phone size={18} aria-hidden="true" />
+          {T.ligarPara(c)}
+        </a>
+      )}
+      {convite.clinicEmail && (
+        <p className="text-[16px]" style={{ color: COR.apoioFora }}>
+          E-mail: {convite.clinicEmail}
+        </p>
+      )}
+    </div>
+  );
   if (convite.state === "usado") {
     return (
       <Cabeca titulo="Convite já aceito" tituloRef={tituloRef}>
         <p className="text-[17px]" style={{ color: COR.texto }} data-testid="e3">
           {T.e3}
         </p>
+        {contato}
+        {irParaInicio}
       </Cabeca>
     );
   }
@@ -229,15 +266,8 @@ function EstadoConvite({
           <Clock size={20} aria-hidden="true" className="mt-1 shrink-0" color={COR.alertaTexto} />
           {T.e1(c)}
         </p>
-        {(convite.clinicPhone || convite.clinicEmail) && (
-          <ul
-            className="rounded-2xl border bg-white p-4 text-[16px]"
-            style={{ borderColor: COR.borda, color: COR.texto }}
-          >
-            {convite.clinicPhone && <li>Telefone: {convite.clinicPhone}</li>}
-            {convite.clinicEmail && <li>E-mail: {convite.clinicEmail}</li>}
-          </ul>
-        )}
+        {contato}
+        {irParaInicio}
       </Cabeca>
     );
   }
@@ -246,6 +276,7 @@ function EstadoConvite({
       <p className="text-[17px]" style={{ color: COR.texto }}>
         {T.naoEncontrado}
       </p>
+      {irParaInicio}
     </Cabeca>
   );
 }
@@ -284,6 +315,7 @@ function Consentimento({
   tituloRef,
   onAceitar,
   onAgoraNao,
+  textoTermo,
 }: {
   convite: FamilyLinkInvitePreview;
   consent: EstadoConsentimento;
@@ -291,6 +323,8 @@ function Consentimento({
   tituloRef: React.RefObject<HTMLHeadingElement | null>;
   onAceitar: () => void;
   onAgoraNao: () => void;
+  /** Texto do termo gravado no livro (S4) quando ligado ao servidor. */
+  textoTermo: string | null;
 }) {
   const [termoAberto, setTermoAberto] = useState(false);
   const [avisoCaixa, setAvisoCaixa] = useState(false);
@@ -356,7 +390,7 @@ function Consentimento({
       <p
         id={declaracaoId}
         className="flex gap-2 text-[15px] leading-snug"
-        style={{ color: COR.apoio }}
+        style={{ color: COR.apoioFora }}
       >
         <Info size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
         {T.declaracaoResponsavel}
@@ -375,7 +409,7 @@ function Consentimento({
         <p
           id={motivoId}
           className={habilitado ? "sr-only" : "text-[15px]"}
-          style={{ color: avisoCaixa ? COR.alertaTexto : COR.apoio }}
+          style={{ color: avisoCaixa ? COR.alertaTexto : COR.apoioFora }}
           role={avisoCaixa ? "alert" : undefined}
         >
           {habilitado ? "" : T.motivoDesabilitado}
@@ -384,7 +418,7 @@ function Consentimento({
           {T.agoraNao}
         </Botao>
       </div>
-      <p className="text-center text-[15px]" style={{ color: COR.apoio }}>
+      <p className="text-center text-[15px]" style={{ color: COR.apoioFora }}>
         {T.podeDesfazer}
       </p>
 
@@ -392,13 +426,15 @@ function Consentimento({
         <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto rounded-t-2xl">
           <SheetHeader className="text-left">
             <SheetTitle>Termo de conexão com a clínica</SheetTitle>
-            <SheetDescription>Versão 1, de 27/11/2026</SheetDescription>
+            <SheetDescription>
+              {convite.term ? `Versão ${convite.term.version}` : "Versão 1, de 27/11/2026"}
+            </SheetDescription>
           </SheetHeader>
           <pre
             className="mt-3 whitespace-pre-wrap font-sans text-[16px] leading-relaxed"
             style={{ color: COR.texto }}
           >
-            {termoVinculoTexto(c)}
+            {textoTermo ?? termoVinculoTexto(c)}
           </pre>
           <Botao className="mt-4" onClick={() => setTermoAberto(false)}>
             Fechar
@@ -472,7 +508,8 @@ function EscolherCrianca({
         child,
         decisions: decisoesDoConsentimento(consent, 1),
         termKind: TERMO_VINCULO.kind,
-        termVersion: TERMO_VINCULO.version,
+        termVersion: convite.term?.version ?? TERMO_VINCULO.version,
+        termSha256: convite.term?.sha256,
         guardianDeclaration: true,
       });
     } catch {
@@ -497,8 +534,8 @@ function EscolherCrianca({
 
   return (
     <Cabeca titulo={T.escolherTitulo(c)} tituloRef={tituloRef}>
-      <p className="text-[16px]" style={{ color: COR.apoio }}>
-        {T.escolherApoio}
+      <p className="text-[16px]" style={{ color: COR.apoioFora }}>
+        {T.escolherApoio(c)}
       </p>
       {erro && (
         <div ref={erroRef} tabIndex={-1} className="outline-none">

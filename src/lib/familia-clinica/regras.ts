@@ -253,3 +253,42 @@ export const PENDING_FAMILY_INVITE_KEY = "teamo:pendingFamilyInvite";
 
 /** S5: formato do token do convite (base64url, 32 a 128). Fora disso, não guarda nem navega. */
 export const FAMILY_INVITE_TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
+
+// ── Liga/desliga (A14 e S5) ───────────────────────────────────────────────
+export type ModoFamiliaClinica = "desligado" | "prototipo" | "servidor";
+
+/** VITE_FAMILIA_CLINICA_MODO: só "prototipo" ou "servidor" ligam. */
+export function modoFamiliaClinica(valor: unknown): ModoFamiliaClinica {
+  return valor === "prototipo" || valor === "servidor" ? valor : "desligado";
+}
+
+/** S5: a rota /convite-familia só age (guarda token, mostra, redireciona) ligada e com token válido. */
+export function conviteFamiliaAtivo(modo: ModoFamiliaClinica | string, token: unknown): boolean {
+  return modo !== "desligado" && typeof token === "string" && FAMILY_INVITE_TOKEN_RE.test(token);
+}
+
+interface Armazenamento {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+  removeItem(k: string): void;
+}
+
+/**
+ * Rota do convite sem login: guarda o token para voltar depois do login.
+ * Desligada ou com token malformado, não toca no armazenamento.
+ */
+export function guardarConvitePendente(st: Armazenamento, modo: string, token: string): boolean {
+  if (!conviteFamiliaAtivo(modo, token)) return false;
+  st.setItem(PENDING_FAMILY_INVITE_KEY, token);
+  return true;
+}
+
+/**
+ * Início depois do login: lê e apaga o token guardado (aparelho compartilhado) e
+ * devolve para onde ir. Desligada, apaga sem redirecionar.
+ */
+export function consumirConvitePendente(st: Armazenamento, modo: string): string | null {
+  const pendente = st.getItem(PENDING_FAMILY_INVITE_KEY);
+  if (pendente !== null) st.removeItem(PENDING_FAMILY_INVITE_KEY);
+  return pendente && conviteFamiliaAtivo(modo, pendente) ? pendente : null;
+}

@@ -48,7 +48,8 @@ import { listMyCareAccessServer } from "@/lib/care-sharing.functions";
 import { supabase as supabaseClient } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { ClinicCard } from "@/components/dashboard/ClinicCard";
-import { FAMILY_INVITE_TOKEN_RE, PENDING_FAMILY_INVITE_KEY } from "@/lib/familia-clinica/regras";
+import { consumirConvitePendente } from "@/lib/familia-clinica/regras";
+import { modoAtual } from "@/lib/familia-clinica/gateway";
 
 export const Route = createFileRoute("/_auth/dashboard")({
   head: () => ({
@@ -225,7 +226,7 @@ function ChildRow({
           </div>
           <div className="min-w-0 flex-1">
             <div
-              className="truncate text-[15px] font-extrabold leading-tight"
+              className="line-clamp-2 break-words text-[15px] font-extrabold leading-tight"
               style={{ color: "#0F172A", letterSpacing: "-0.02em" }}
             >
               {child.name}
@@ -582,11 +583,9 @@ function DashboardPage() {
   useEffect(() => {
     if (!user) return;
     try {
-      const pendente = sessionStorage.getItem(PENDING_FAMILY_INVITE_KEY);
-      // S5: lê e apaga (aparelho compartilhado) e só navega com token bem formado.
-      if (pendente) sessionStorage.removeItem(PENDING_FAMILY_INVITE_KEY);
-      if (pendente && FAMILY_INVITE_TOKEN_RE.test(pendente))
-        navigate({ to: "/convite-familia/$token", params: { token: pendente } });
+      // S5/C2: lê e apaga (aparelho compartilhado); só navega ligada e com token válido.
+      const pendente = consumirConvitePendente(sessionStorage, modoAtual());
+      if (pendente) navigate({ to: "/convite-familia/$token", params: { token: pendente } });
     } catch {
       /* armazenamento indisponível */
     }
@@ -1208,7 +1207,8 @@ function DashboardPage() {
                     <span
                       className="flex-shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.02em]"
                       style={{
-                        color: "#EC4899",
+                        // Mesmo tom da marca, mais escuro: 3,3:1 -> 6:1 (WCAG AA).
+                        color: "#BE185D",
                         background: "#FDF2F8",
                         border: "1px solid #FBCFE8",
                       }}
@@ -1265,7 +1265,7 @@ function DashboardPage() {
                   {getInitial(c.name)}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold" style={{ color: "#0F172A" }}>{c.name}</p>
+                  <p className="line-clamp-2 break-words text-sm font-bold" style={{ color: "#0F172A" }}>{c.name}</p>
                   <p className="truncate text-xs" style={{ color: "#6B7280" }}>{formatAge(c.birth_date)}</p>
                 </div>
                 <ChevronRight size={16} strokeWidth={2} color="#9CA3AF" className="flex-shrink-0" />

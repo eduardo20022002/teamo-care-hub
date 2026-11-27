@@ -4,14 +4,15 @@
 //   aparece (produção não muda).
 // - VITE_FAMILIA_CLINICA_MODO=prototipo: gateway em memória com dados QA e o
 //   selo "Protótipo - próxima etapa" (A14).
-// - Integração com a parte A: `registrarGatewayServidor(criarGatewayServidor())`
-//   no boot do app (ou <FamiliaClinicaProvider gateway={...}>), com as
-//   ServerFns de family-clinic.functions.ts. Ver patches/R4/C/LEIA-ME.md.
+// - VITE_FAMILIA_CLINICA_MODO=servidor (R4-C2): gateway ligado às ServerFns
+//   da parte A, que gravam pelas funções de consentimento do S4. Sem a
+//   variável, nada disso é chamado (S5: rota do convite inerte).
 import { createContext, useContext, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FamiliaClinicaGateway, FamilyClinicSession } from "./contrato";
 import { criarGatewayPrototipo, type PrototipoGateway } from "./prototipo";
-import { criarGatewayServidor } from "./gateway-servidor";
+import { criarGatewayServidorReal } from "./gateway-servidor-fns";
+import { modoFamiliaClinica } from "./regras";
 
 const gatewayDesligado: FamiliaClinicaGateway = {
   kind: "desligado",
@@ -61,28 +62,25 @@ export function gatewayPrototipo(): PrototipoGateway {
   return prototipoSingleton;
 }
 
+/** Comparação estrita: qualquer outro valor (ou nenhum) = desligado. */
+export function modoAtual() {
+  return modoFamiliaClinica(import.meta.env.VITE_FAMILIA_CLINICA_MODO);
+}
+
 export function modoPrototipoAtivo(): boolean {
-  return import.meta.env.VITE_FAMILIA_CLINICA_MODO === "prototipo";
+  return modoAtual() === "prototipo";
 }
 
 let gatewayServidor: FamiliaClinicaGateway | null = null;
-/** Chamado por quem integra a parte A. */
+/** Testes podem trocar o gateway do servidor; só vale com o modo "servidor". */
 export function registrarGatewayServidor(gw: FamiliaClinicaGateway) {
   gatewayServidor = gw;
 }
 
-/** VITE_FAMILIA_CLINICA_MODO=servidor liga as telas no backend real (só no staging). */
-export function modoServidorAtivo(): boolean {
-  return import.meta.env.VITE_FAMILIA_CLINICA_MODO === "servidor";
-}
-
 function gatewayPadrao(): FamiliaClinicaGateway {
-  if (gatewayServidor) return gatewayServidor;
-  if (modoServidorAtivo()) {
-    gatewayServidor = criarGatewayServidor();
-    return gatewayServidor;
-  }
-  if (modoPrototipoAtivo()) return gatewayPrototipo();
+  const modo = modoAtual();
+  if (modo === "servidor") return (gatewayServidor ??= criarGatewayServidorReal());
+  if (modo === "prototipo") return gatewayPrototipo();
   return gatewayDesligado;
 }
 

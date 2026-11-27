@@ -177,7 +177,7 @@ function Prototipo() {
                 gateway={gw}
                 onVerAgenda={() => setTela("agenda")}
                 onEntrarComOutroEmail={() => undefined}
-                onSair={() => undefined}
+                onIrParaInicio={() => setTela("inicio")}
               />
             </div>
           )}

@@ -54,11 +54,11 @@ export function AcoesSessao({
   sessao,
   onAvisarFalta,
   agora = new Date(),
-  compacto = false,
 }: {
   sessao: FamilyClinicSession;
   onAvisarFalta: (s: FamilyClinicSession) => void;
   agora?: Date;
+  /** Mantido por compatibilidade: o layout agora é sempre lado a lado. */
   compacto?: boolean;
 }) {
   const { confirmar, desfazerConfirmacao } = useAcoesSessao();
@@ -110,11 +110,13 @@ export function AcoesSessao({
         </p>
       )}
       {sessao.familyConfirmation === "pendente" ? (
-        <div className={compacto ? "flex flex-col gap-2 sm:flex-row" : "flex flex-col gap-2"}>
+        // Design R4: os dois lado a lado, metade da largura cada (padrão T1).
+        <div className="grid grid-cols-2 gap-2" data-testid="acoes-lado-a-lado">
           <Botao
             onClick={aoConfirmar}
             disabled={ocupado || !online}
             aria-busy={confirmar.isPending}
+            className="px-2 text-[15px] leading-tight"
           >
             {T.confirmarPresenca}
           </Botao>
@@ -122,6 +124,7 @@ export function AcoesSessao({
             variante="secundario"
             onClick={() => onAvisarFalta(sessao)}
             disabled={ocupado || !online}
+            className="px-2 text-[15px] leading-tight"
           >
             {T.naoVamos}
           </Botao>

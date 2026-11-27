@@ -49,13 +49,39 @@ interface Estado {
   falharEscrita: boolean;
 }
 
-function horaCheia(base: Date, diasDepois: number, hora: number, minuto = 0): string {
+const DIA_MS = 24 * HOUR;
+const fmtSP = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  weekday: "short",
+});
+
+/** Data (AAAA-MM-DD) e dia da semana em São Paulo. */
+function diaSP(d: Date): { ymd: string; util: boolean } {
+  const p: Record<string, string> = {};
+  for (const x of fmtSP.formatToParts(d)) p[x.type] = x.value;
+  return { ymd: `${p.year}-${p.month}-${p.day}`, util: p.weekday !== "Sat" && p.weekday !== "Sun" };
+}
+
+/**
+ * Design R4: dados fictícios plausíveis. Só dias úteis e entre 8h e 18h.
+ * `n` = n-ésimo dia útil depois de hoje (negativo: antes de hoje).
+ */
+export function diaUtilHora(base: Date, n: number, hora: number, minuto = 0): string {
+  const h = Math.min(18, Math.max(8, hora));
+  const passo = n >= 0 ? 1 : -1;
+  let faltam = Math.abs(n);
+  let d = new Date(base.getTime());
+  while (faltam > 0) {
+    d = new Date(d.getTime() + passo * DIA_MS);
+    if (diaSP(d).util) faltam--;
+  }
   // Hora local de São Paulo (UTC-3, sem horário de verão desde 2019).
-  const d = new Date(base.getTime() + diasDepois * 24 * HOUR);
-  const y = d.getUTCFullYear();
-  const m = d.getUTCMonth();
-  const day = d.getUTCDate();
-  return new Date(Date.UTC(y, m, day, hora + 3, minuto)).toISOString();
+  return new Date(
+    `${diaSP(d).ymd}T${String(h).padStart(2, "0")}:${String(minuto).padStart(2, "0")}:00-03:00`,
+  ).toISOString();
 }
 
 function sessao(
@@ -85,11 +111,13 @@ function sessao(
 }
 
 function sessoesIniciais(agora: Date): FamilyClinicSession[] {
-  const em3h = new Date(agora.getTime() + 3 * HOUR);
-  em3h.setUTCMinutes(0, 0, 0);
+  // Próximo dia útil, 8h: testa a regra de aviso mínimo (UX52-T11-01).
+  const proxima8h = diaUtilHora(agora, 1, 8);
+  const horasAte = (new Date(proxima8h).getTime() - agora.getTime()) / HOUR;
   return [
-    // Daqui a 3 h: testa a regra de aviso mínimo (UX52-T11-01).
-    sessao("s-em-3h", em3h.toISOString(), {
+    sessao("s-em-3h", proxima8h, {
+      // 24 h; se o próximo dia útil estiver mais longe (fim de semana), 2 a 7 dias.
+      minNoticeHours: Math.min(168, Math.max(24, Math.ceil(horasAte / 24) * 24)),
       linkId: "link-qa-2",
       childName: "Criança QA 2",
       specialty: "to",
@@ -97,20 +125,20 @@ function sessoesIniciais(agora: Date): FamilyClinicSession[] {
       roomName: "Sala 1",
     }),
     // Daqui a 2 dias: 3 sessões no mesmo dia (UX52-T10-01).
-    sessao("s-d2-9h", horaCheia(agora, 2, 9)),
-    sessao("s-d2-10h", horaCheia(agora, 2, 10), {
+    sessao("s-d2-9h", diaUtilHora(agora, 2, 9)),
+    sessao("s-d2-10h", diaUtilHora(agora, 2, 10), {
       specialty: "to",
       professionalFirstName: "Carla",
       roomName: "Sala 1",
     }),
-    sessao("s-d2-14h", horaCheia(agora, 2, 14), {
+    sessao("s-d2-14h", diaUtilHora(agora, 2, 14), {
       specialty: "aba",
       professionalFirstName: "Dani",
       location: "domicilio",
       roomName: null,
     }),
-    sessao("s-d5", horaCheia(agora, 5, 9)),
-    sessao("s-cancelada", horaCheia(agora, 4, 15), {
+    sessao("s-d5", diaUtilHora(agora, 4, 9)),
+    sessao("s-cancelada", diaUtilHora(agora, 3, 15), {
       status: "cancelada_clinica",
       replacementPlanned: true,
       specialty: "psicologia",
@@ -119,7 +147,7 @@ function sessoesIniciais(agora: Date): FamilyClinicSession[] {
       roomName: null,
     }),
     // Passada.
-    sessao("s-passada", horaCheia(agora, -2, 9), {
+    sessao("s-passada", diaUtilHora(agora, -1, 9), {
       status: "realizada",
       familyConfirmation: "confirmada",
     }),
@@ -129,7 +157,12 @@ function sessoesIniciais(agora: Date): FamilyClinicSession[] {
 function linksIniciais(agora: Date): FamilyClinicLink[] {
   return [
     linkInicial(agora),
-    { ...linkInicial(agora), linkId: "link-qa-2", childId: "child-qa-2", childName: "Criança QA 2" },
+    {
+      ...linkInicial(agora),
+      linkId: "link-qa-2",
+      childId: "child-qa-2",
+      childName: "Criança QA 2",
+    },
   ];
 }
 
@@ -218,9 +251,9 @@ export interface PrototipoGateway extends FamiliaClinicaGateway {
 }
 
 export function criarGatewayPrototipo(
-  opts: { conectado?: boolean; cenario?: CenarioConvite } = {},
+  opts: { conectado?: boolean; cenario?: CenarioConvite; agora?: () => Date } = {},
 ): PrototipoGateway {
-  const agora = new Date();
+  const agora = opts.agora?.() ?? new Date();
   const estado: Estado = {
     cenario: opts.cenario ?? "valido",
     links: opts.conectado === false ? [] : linksIniciais(agora),
@@ -252,7 +285,8 @@ export function criarGatewayPrototipo(
         clinicName: CLINICA,
         clinicPhone: TELEFONE,
         clinicEmail: "contato@clinica-qa.example.com",
-        invitedEmailMasked: "a***@exemplo.com",
+        invitedEmailMasked: "a***@example.com",
+        viewerEmailMasked: estado.cenario === "outro_email" ? "m***@example.com" : null,
         expiresAt: new Date(Date.now() + 7 * 24 * HOUR).toISOString(),
         patientPreview: { name: "Criança QA 1", birthDate: "2020-05-03" },
         viewerCanAccept: c !== "cuidador",

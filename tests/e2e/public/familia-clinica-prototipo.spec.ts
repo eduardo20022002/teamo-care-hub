@@ -50,7 +50,7 @@ test.describe("T6 - aceite do convite com consentimento", () => {
       await expect(page.getByRole("heading", { name: bloco })).toBeVisible();
     }
     await expect(
-      page.getByText("Você pode desfazer a conexão quando quiser.", { exact: false }),
+      page.getByText("Você pode desfazer a conexão quando quiser, em Menu > Quem acompanha."),
     ).toBeVisible();
 
     const caixa = page.getByTestId("caixa-vinculo");
@@ -103,7 +103,7 @@ test.describe("T6 - aceite do convite com consentimento", () => {
 
   const erros: Array<[string, RegExp]> = [
     ["vencido", /Este convite venceu\. Peça um novo à Clínica QA\./],
-    ["outro_email", /Este convite foi enviado para a\*\*\*@exemplo\.com/],
+    ["outro_email", /Este convite foi enviado para a\*\*\*@example\.com/],
     ["usado", /Este convite já foi aceito/],
     ["cuidador", /Só quem cadastrou a criança no app pode aceitar/],
   ];
@@ -112,8 +112,14 @@ test.describe("T6 - aceite do convite com consentimento", () => {
       await abrir(page, "convite", cenario);
       await expect(page.getByText(texto)).toBeVisible();
       await expect(page.getByTestId("caixa-vinculo")).toHaveCount(0);
+      // Design R4: toda tela sem ação tem saída.
+      await expect(page.getByTestId("ir-inicio")).toBeVisible();
       if (cenario === "vencido") {
-        await expect(page.getByText("(81) 0000-0000")).toBeVisible();
+        // Design R4: telefone vira botão de ligar.
+        await expect(page.getByRole("link", { name: "Ligar para a Clínica QA" })).toHaveAttribute(
+          "href",
+          "tel:8100000000",
+        );
         await expect(page.getByText("clinica@teamo.com.br")).toHaveCount(0);
       }
       await semViolacoes(page);
@@ -201,8 +207,10 @@ test.describe("T11 - sessões da clínica na agenda", () => {
     await em3h.getByRole("button", { name: "Não vamos poder ir" }).click();
     const dialogo = page.getByRole("dialog");
     await expect(dialogo).toContainText("Avisar a Clínica QA");
+    // Sessão de teste no próximo dia útil, 8h (Design R4): prazo de 24 h ou, no
+    // fim de semana, em dias.
     await expect(dialogo.getByTestId("regra-aviso-resumo")).toContainText(
-      "pede aviso com 24 horas",
+      /pede aviso com (24 horas|\d dias)/,
     );
     await dialogo.getByRole("radio", { name: "Criança doente" }).click();
     await dialogo.getByLabel("Quer deixar um recado? (opcional)").fill("Febre desde ontem.");
@@ -212,7 +220,7 @@ test.describe("T11 - sessões da clínica na agenda", () => {
 
     // A regra aparece ANTES de enviar (UX52-T11-01).
     await expect(dialogo.getByTestId("regra-aviso-minimo")).toContainText(
-      "A Clínica QA pede aviso com 24 horas. Avisando agora, a falta pode contar como sem aviso. Quer avisar mesmo assim?",
+      /A Clínica QA pede aviso com (24 horas|\d dias)\. Avisando agora, a falta pode contar como sem aviso\. Quer avisar mesmo assim\?/,
     );
     await print(page, "t11-regra-aviso-minimo", info.project.name);
     await dialogo.getByRole("button", { name: "Avisar a clínica" }).click();

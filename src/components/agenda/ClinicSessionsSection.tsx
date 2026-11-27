@@ -2,7 +2,7 @@
 // local pelo nome, status pelo glossário (doc 52 §2.5) e as duas ações.
 // Só leitura (a família não edita a sessão). Filtro "Só da clínica".
 import { useEffect } from "react";
-import { Building2 } from "lucide-react";
+import { Building2, Check } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   useFamiliaClinicaGateway,
@@ -83,7 +83,8 @@ export function ClinicSessionsSection({
               : { background: "#fff", color: COR.texto, borderColor: "#8A9199" }
           }
         >
-          {T.soDaClinica}
+          {soDaClinica && <Check size={18} aria-hidden="true" />}
+          {soDaClinica ? T.soDaClinicaLigado : T.soDaClinica}
         </button>
       </div>
 
@@ -116,7 +117,7 @@ export function ClinicSessionsSection({
         <div className="flex flex-col gap-4">
           {[...porDia.entries()].map(([dia, itens]) => (
             <div key={dia}>
-              <h3 className="mb-2 text-[16px] font-bold" style={{ color: COR.apoio }}>
+              <h3 className="mb-2 text-[16px] font-bold" style={{ color: COR.apoioFora }}>
                 {diaCurtoMaiusculo(itens[0].startsAt)}
               </h3>
               <ul className="flex flex-col gap-3">
