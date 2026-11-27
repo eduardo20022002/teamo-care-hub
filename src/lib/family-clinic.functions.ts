@@ -15,6 +15,7 @@ import { fail } from "@/server/clinic/access.server";
 import {
   acceptLinkInvite,
   ackRevokedNotice,
+  getFamilyLinkInvite,
   getLinkInvitePreview,
   listFamilyClinicLinks,
   revokeLinkByFamily,
@@ -25,6 +26,7 @@ import {
   familyConfirmInput,
   familySessionsInput,
   revokeLinkByFamilyInput,
+  type FamilyInviteView,
   type LinkInvitePreview,
   type Result,
 } from "@/types/fatia1";
@@ -50,6 +52,19 @@ export const getLinkInvitePreviewServer = createServerFn({ method: "GET" })
     // Login é opcional aqui: com token válido, lista as crianças da conta.
     const userId = await resolveAuditUserId(request?.headers.get("authorization") ?? null);
     return getLinkInvitePreview(data.token, userId);
+  });
+
+/** C2: visão do convite para a T6 (estado + dados mínimos). Público com rate limit. */
+export const getFamilyLinkInviteServer = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ token: z.string().min(1).max(200) }).parse(d))
+  .handler(async ({ data }): Promise<Result<FamilyInviteView>> => {
+    const request = getRequest();
+    const ip = request ? getClientIp(request) : "unknown";
+    const rl = rateLimit(`family-invite-view:${ip}`, 20, 60_000);
+    if (!rl.allowed)
+      return fail("muitas_tentativas", "Muitas tentativas. Espere um minuto e tente de novo.");
+    const userId = await resolveAuditUserId(request?.headers.get("authorization") ?? null);
+    return getFamilyLinkInvite(data.token, userId, (id) => verifiedEmail({ userId: id }));
   });
 
 export const acceptLinkInviteServer = createServerFn({ method: "POST" })

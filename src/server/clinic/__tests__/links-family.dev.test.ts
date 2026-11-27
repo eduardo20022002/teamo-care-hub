@@ -10,6 +10,7 @@ import {
   acceptLinkInvite,
   ackRevokedNotice,
   createLinkInvite,
+  getFamilyLinkInvite,
   getLinkInvitePreview,
   listFamilyClinicLinks,
   revokeLinkByClinic,
@@ -42,6 +43,8 @@ type Who = keyof typeof EMAILS;
 const FAMILY_SESSION_KEYS = [
   "id",
   "childId",
+  "linkId",
+  "minNoticeHours",
   "clinicName",
   "date",
   "startTime",
@@ -82,6 +85,7 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
   let token = "";
   let term: LinkInvitePreview["term"];
   let linkId = "";
+  let secondChild = "";
 
   beforeAll(async () => {
     const { data: list, error } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
@@ -211,6 +215,7 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
       ["guardians", () => db.from("patient_guardians").delete().eq("patient_id", patientId)],
       ["patient", () => db.from("patient_profiles").delete().eq("id", patientId)],
       ["child", () => db.from("children").delete().eq("id", julianaChild)],
+      ["child2", () => db.from("children").delete().eq("id", secondChild)],
     ];
     for (const [name, fn] of steps) {
       const r = (await fn()) as { error?: { code?: string } | null };
@@ -291,7 +296,8 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
   it("preview: e-mail mascarado; crianças só para quem está logado", async () => {
     const anon = expectOk(await getLinkInvitePreview(token, null));
     expect(anon.inviteEmailMasked).toBe("gi***@example.com");
-    expect(anon.patientFirstName).toBe("Integração");
+    // S5/C2: nada da criança sem login.
+    expect(anon.patientFirstName).toBe("");
     expect(anon.clinicName).toBe("Clínica Girassol QA");
     expect(anon.eligibleChildren).toEqual([]);
     expect(anon.term.kind).toBe("vinculo_clinica");
@@ -304,6 +310,38 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
     const logged = expectOk(await getLinkInvitePreview(token, ids.juliana));
     expect(logged.eligibleChildren.map((c) => c.id)).toContain(julianaChild);
     term = logged.term;
+  });
+
+  it("C2: visão do convite por estado; dados da criança só com o e-mail do convite", async () => {
+    const lookup = async (id: string) => {
+      const k = (Object.keys(ids) as Who[]).find((w) => ids[w] === id);
+      return k ? EMAILS[k] : null;
+    };
+    const anon = expectOk(await getFamilyLinkInvite(token, null, lookup));
+    expect(anon.state).toBe("valido");
+    expect(anon.inviteEmailMasked).toBe("gi***@example.com");
+    expect(anon.patientPreview).toBeNull();
+    expect(anon.children).toEqual([]);
+    expect(anon.term).toBeNull();
+
+    const outra = expectOk(await getFamilyLinkInvite(token, ids.ana, lookup));
+    expect(outra.state).toBe("outro_email");
+    expect(outra.viewerEmailMasked).toBe("gi***@example.com");
+    expect(outra.patientPreview).toBeNull();
+
+    const dona = expectOk(await getFamilyLinkInvite(token, ids.juliana, lookup));
+    expect(dona.state).toBe("valido");
+    expect(dona.viewerCanAccept).toBe(true);
+    expect(dona.patientPreview?.name).toBe(`Integração QA ${ts}`);
+    expect(dona.term?.version).toBe("2026-11-27.v1");
+    expect(dona.children.find((c) => c.id === julianaChild)?.alreadyLinked).toBe(false);
+    expect(JSON.stringify(dona)).not.toContain(EMAILS.juliana);
+
+    expect(expectOk(await getFamilyLinkInvite(firstToken, null, lookup)).state).toBe("cancelado");
+    expect(expectOk(await getFamilyLinkInvite("x".repeat(43), null, lookup)).state).toBe(
+      "nao_encontrado",
+    );
+    expect(expectOk(await getFamilyLinkInvite("curto", null, lookup)).state).toBe("nao_encontrado");
   });
 
   // ── Aceite ─────────────────────────────────────────────────────────────────
@@ -380,10 +418,82 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
     );
   });
 
+  it("C2: convite aceito aparece como usado", async () => {
+    const r = expectOk(await getFamilyLinkInvite(token, null, async () => null));
+    expect(r.state).toBe("usado");
+    expect(r.patientPreview).toBeNull();
+  });
+
+  it("C2: segundo responsável legal recebe convite e tem o próprio vínculo (S4)", async () => {
+    const { data: g2, error: gErr } = await db
+      .from("patient_guardians")
+      .insert({
+        clinic_id: CLINIC,
+        patient_id: patientId,
+        full_name: "Segundo Responsável Integração QA",
+        relationship: "pai",
+        email: EMAILS.carlos,
+        is_legal_guardian: true,
+        is_financial_guardian: false,
+        created_by: ids.renata,
+      })
+      .select("id")
+      .single();
+    if (gErr) throw gErr;
+    const { data: c2, error: cErr } = await db
+      .from("children")
+      .insert({
+        user_id: ids.carlos,
+        name: `Criança Integração QA 2 ${ts}`,
+        birth_date: "2020-05-10",
+        created_by_type: "parent",
+      })
+      .select("id")
+      .single();
+    if (cErr) throw cErr;
+    secondChild = c2.id;
+    // O primeiro responsável já está conectado: o segundo ainda recebe convite.
+    const inv = expectOk(
+      await createLinkInvite(ids.renata, { clinicId: CLINIC, patientId, guardianId: g2.id }),
+    );
+    const tk = tokenOf(inv.url);
+    // O convite do segundo não cancela nada do primeiro.
+    const l2 = expectOk(
+      await acceptLinkInvite(
+        ids.carlos,
+        EMAILS.carlos,
+        { ...acceptInput(secondChild), token: tk },
+        null,
+        "vitest",
+      ),
+    );
+    const { data: rows } = await db
+      .from("patient_child_links")
+      .select("id, status, accepted_by_user_id")
+      .eq("patient_id", patientId)
+      .eq("status", "ativo");
+    expect(((rows ?? []) as { id: string }[]).map((r) => r.id).sort()).toEqual([linkId, l2.linkId].sort());
+    // Responsável que não é legal não recebe convite.
+    await db.from("patient_guardians").update({ is_legal_guardian: false }).eq("id", g2.id);
+    expectErr(
+      await createLinkInvite(ids.renata, { clinicId: CLINIC, patientId, guardianId: g2.id }),
+      "dados_invalidos",
+    );
+    // Um não desfaz o vínculo do outro: Carlos revoga só o dele.
+    expectOk(await revokeLinkByFamily(ids.carlos, { linkId: l2.linkId }));
+    const { data: still } = await db
+      .from("patient_child_links")
+      .select("status")
+      .eq("id", linkId)
+      .single();
+    expect(still.status).toBe("ativo");
+  });
+
   it("Juliana lista o vínculo", async () => {
     const links = expectOk(await listFamilyClinicLinks(ids.juliana));
     const mine = links.find((l) => l.linkId === linkId);
     expect(mine?.childId).toBe(julianaChild);
+    expect(mine?.childName).toBe(`Criança Integração QA ${ts}`);
     expect(mine?.revokedNotice).toBeNull();
     // Não vê vínculos de outras famílias.
     expect(links.every((l) => l.childId !== ANA_CHILD)).toBe(true);

@@ -28,6 +28,8 @@ import {
   type ClinicRole,
   type CreatedLinkInvite,
   type FamilyClinicLink,
+  type FamilyInviteState,
+  type FamilyInviteView,
   type LinkConsentPurpose,
   type LinkInvitePreview,
   type Result,
@@ -250,6 +252,7 @@ export function createLinkInvite(
       invite_id: inv.id as string,
       cancelled_previous: (cancelled ?? []).length,
     });
+    // C2: a rota da família é /convite-familia/$token (parte C).
     return ok({ url: `${baseUrl()}/convite-familia/${token}`, expiresAt, email });
   });
 }
@@ -379,7 +382,8 @@ export function getLinkInvitePreview(
 
     return ok({
       clinicName: name,
-      patientFirstName: firstName(patient.child_full_name),
+      // S5: nada da criança sem login.
+      patientFirstName: userId ? firstName(patient.child_full_name) : "",
       inviteEmailMasked: maskEmail(inv.email_normalized),
       expiresAt: inv.expires_at,
       term: {
@@ -396,6 +400,113 @@ export function getLinkInvitePreview(
         })),
       },
       eligibleChildren,
+    });
+  });
+}
+
+/** Lê o e-mail confirmado da conta (Auth), nunca do corpo da requisição. */
+export type VerifiedEmailLookup = (userId: string) => Promise<string | null>;
+
+/**
+ * C2: visão do convite para a T6. Diferente de getLinkInvitePreview, responde
+ * o estado do convite (vencido, usado, cancelado, outro e-mail) para a tela
+ * mostrar o texto certo. Dados da criança, termo e lista de crianças só para
+ * quem entrou com o e-mail do convite.
+ */
+export function getFamilyLinkInvite(
+  token: string,
+  userId: string | null,
+  lookupEmail: VerifiedEmailLookup,
+): Promise<Result<FamilyInviteView>> {
+  return run(async () => {
+    const vazio = (state: FamilyInviteState, clinic = ""): FamilyInviteView => ({
+      state,
+      clinicName: clinic,
+      inviteEmailMasked: "",
+      viewerEmailMasked: null,
+      expiresAt: null,
+      viewerCanAccept: false,
+      patientPreview: null,
+      term: null,
+      children: [],
+    });
+    if (typeof token !== "string" || !/^[A-Za-z0-9_-]{32,128}$/.test(token))
+      return ok(vazio("nao_encontrado"));
+    const { data, error } = await db
+      .from("patient_link_invites")
+      .select(
+        "id, clinic_id, patient_id, guardian_id, email_normalized, expires_at, used_at, revoked_at",
+      )
+      .eq("token_sha256", sha256Hex(token))
+      .maybeSingle();
+    if (error) throw error;
+    const inv = data as InviteRow | null;
+    if (!inv) return ok(vazio("nao_encontrado"));
+    const name = await clinicName(inv.clinic_id);
+    if (inv.used_at) return ok(vazio("usado", name));
+    if (inv.revoked_at) return ok(vazio("cancelado", name));
+    if (new Date(inv.expires_at).getTime() <= Date.now()) return ok(vazio("vencido", name));
+
+    const base: FamilyInviteView = {
+      ...vazio("valido", name),
+      inviteEmailMasked: maskEmail(inv.email_normalized),
+      expiresAt: inv.expires_at,
+    };
+    if (!userId) return ok(base);
+
+    const email = await lookupEmail(userId);
+    if (!email || normalizeEmail(email) !== inv.email_normalized) {
+      return ok({
+        ...base,
+        state: "outro_email",
+        viewerEmailMasked: email ? maskEmail(normalizeEmail(email)) : null,
+      });
+    }
+
+    const [patient, term, guardian] = await Promise.all([
+      loadPatient(inv.clinic_id, inv.patient_id),
+      currentLinkTerm(),
+      inv.guardian_id
+        ? db
+            .from("patient_guardians")
+            .select("is_legal_guardian, archived_at")
+            .eq("id", inv.guardian_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    const g = guardian.data as { is_legal_guardian: boolean; archived_at: string | null } | null;
+
+    const { data: kids } = await db
+      .from("children")
+      .select("id, name, birth_date")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true });
+    const kidRows = (kids ?? []) as { id: string; name: string; birth_date: string }[];
+    let linked = new Set<string>();
+    if (kidRows.length) {
+      const { data: l } = await db
+        .from("patient_child_links")
+        .select("child_id")
+        .eq("clinic_id", inv.clinic_id)
+        .eq("status", "ativo")
+        .in(
+          "child_id",
+          kidRows.map((k) => k.id),
+        );
+      linked = new Set(((l ?? []) as { child_id: string }[]).map((x) => x.child_id));
+    }
+
+    return ok({
+      ...base,
+      viewerCanAccept: !!g && g.is_legal_guardian === true && !g.archived_at,
+      patientPreview: { name: patient.child_full_name, birthdate: patient.child_birthdate },
+      term: { kind: term.kind, version: term.version, sha256: term.sha256 },
+      children: kidRows.map((k) => ({
+        id: k.id,
+        name: k.name,
+        birthdate: k.birth_date,
+        alreadyLinked: linked.has(k.id),
+      })),
     });
   });
 }
@@ -524,9 +635,16 @@ export function acceptLinkInvite(
       childId,
       clinicName: await clinicName(inv.clinic_id),
       connectedAt: (link?.created_at as string) ?? new Date().toISOString(),
+      childName: await childNameOf(childId),
+      termVersion: input.termVersion,
       revokedNotice: null,
     });
   });
+}
+
+async function childNameOf(childId: string): Promise<string> {
+  const { data } = await db.from("children").select("name").eq("id", childId).maybeSingle();
+  return (data?.name as string | undefined) ?? "";
 }
 
 // ─── Família: vínculos ───────────────────────────────────────────────────────
@@ -537,7 +655,7 @@ export function listFamilyClinicLinks(userId: string): Promise<Result<FamilyClin
     const { data, error } = await db
       .from("patient_child_links")
       .select(
-        "id, clinic_id, child_id, status, created_at, revoked_at, revoked_by_side, family_notified_at",
+        "id, clinic_id, child_id, status, created_at, revoked_at, revoked_by_side, family_notified_at, term_version",
       )
       .in("child_id", childIds)
       .order("created_at", { ascending: false });
@@ -551,6 +669,7 @@ export function listFamilyClinicLinks(userId: string): Promise<Result<FamilyClin
       revoked_at: string | null;
       revoked_by_side: "familia" | "clinica" | null;
       family_notified_at: string | null;
+      term_version: string;
     };
     const rows = ((data ?? []) as Row[]).filter(
       (r) =>
@@ -559,12 +678,22 @@ export function listFamilyClinicLinks(userId: string): Promise<Result<FamilyClin
     );
     const names = new Map<string, string>();
     for (const cid of new Set(rows.map((r) => r.clinic_id))) names.set(cid, await clinicName(cid));
+    const childNames = new Map<string, string>();
+    if (rows.length) {
+      const { data: kids } = await db
+        .from("children")
+        .select("id, name")
+        .in("id", [...new Set(rows.map((r) => r.child_id))]);
+      for (const k of (kids ?? []) as { id: string; name: string }[]) childNames.set(k.id, k.name);
+    }
     return ok(
       rows.map((r) => ({
         linkId: r.id,
         childId: r.child_id,
         clinicName: names.get(r.clinic_id) ?? "Clínica",
         connectedAt: r.created_at,
+        childName: childNames.get(r.child_id) ?? "",
+        termVersion: r.term_version,
         revokedNotice:
           r.status === "ativo" ? null : { at: r.revoked_at as string, by: "clinica" as const },
       })),

@@ -52,6 +52,7 @@ interface SessionRow {
 }
 
 interface ActiveLink {
+  linkId: string;
   childId: string;
   clinicId: string;
   patientId: string;
@@ -117,6 +118,19 @@ export function firstNameOf(full: string | undefined, fallback = "Profissional")
   return full?.trim().split(/\s+/)[0] || fallback;
 }
 
+/**
+ * S4: a família só lê a agenda com a finalidade 'vinculo_clinica' ativa no
+ * livro de consentimento (clinic_link_purpose_active, chamada como servidor).
+ */
+export async function linkPurposeActive(linkId: string, purpose = "vinculo_clinica") {
+  const { data, error } = await db.rpc("clinic_link_purpose_active", {
+    p_link_id: linkId,
+    p_purpose: purpose,
+  });
+  if (error) throw error;
+  return data === true;
+}
+
 async function activeLinksForUser(userId: string, onlyChildId?: string): Promise<ActiveLink[]> {
   const childIds = await accessibleChildIds(userId);
   const scope = onlyChildId ? childIds.filter((c) => c === onlyChildId) : childIds;
@@ -133,26 +147,28 @@ async function activeLinksForUser(userId: string, onlyChildId?: string): Promise
     clinic_id: string;
     patient_id: string;
   }[];
-  const allowed = await Promise.all(rows.map((l) => linkPurposeActive(l.id)));
-  return rows
-    .filter((_, i) => allowed[i])
-    .map((l) => ({ childId: l.child_id, clinicId: l.clinic_id, patientId: l.patient_id }));
+  const out: ActiveLink[] = [];
+  for (const l of rows) {
+    if (!(await linkPurposeActive(l.id))) continue;
+    out.push({ linkId: l.id, childId: l.child_id, clinicId: l.clinic_id, patientId: l.patient_id });
+  }
+  return out;
 }
 
-/**
- * S4: a família só lê a clínica com o vínculo ativo E a finalidade
- * 'vinculo_clinica' consentida agora (clinic_link_purpose_active).
- */
-export async function linkPurposeActive(
-  linkId: string,
-  purpose = "vinculo_clinica",
-): Promise<boolean> {
-  const { data, error } = await db.rpc("clinic_link_purpose_active", {
-    p_link_id: linkId,
-    p_purpose: purpose,
-  });
-  if (error) throw error;
-  return data === true;
+/** min_notice_hours da versão mais recente da política de cada clínica (padrão 24). */
+async function minNoticeByClinic(clinicIds: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!clinicIds.length) return out;
+  const { data } = await db
+    .from("clinic_attendance_policies")
+    .select("clinic_id, version, min_notice_hours, valid_from")
+    .in("clinic_id", clinicIds)
+    .lte("valid_from", new Date().toISOString())
+    .order("version", { ascending: false });
+  for (const p of (data ?? []) as { clinic_id: string; min_notice_hours: number }[]) {
+    if (!out.has(p.clinic_id)) out.set(p.clinic_id, p.min_notice_hours);
+  }
+  return out;
 }
 
 async function toFamilySessions(
@@ -165,7 +181,7 @@ async function toFamilySessions(
   const roomIds = [...new Set(rows.map((r) => r.room_id).filter(Boolean))] as string[];
   const sessionIds = rows.map((r) => r.id);
 
-  const [clinicsRes, roomsRes, notesRes, names] = await Promise.all([
+  const [clinicsRes, roomsRes, notesRes, names, notice] = await Promise.all([
     db.from("clinics").select("id, name").in("id", clinicIds),
     roomIds.length
       ? db.from("clinic_rooms").select("id, name").in("id", roomIds)
@@ -176,6 +192,7 @@ async function toFamilySessions(
       .in("session_id", sessionIds)
       .eq("status", "publicado"),
     displayNames(rows.map((r) => r.therapist_user_id)),
+    minNoticeByClinic(clinicIds),
   ]);
   const clinicName = new Map(
     ((clinicsRes.data ?? []) as { id: string; name: string }[]).map((c) => [c.id, c.name]),
@@ -199,6 +216,8 @@ async function toFamilySessions(
     out.push({
       id: r.id,
       childId: link.childId,
+      linkId: link.linkId,
+      minNoticeHours: notice.get(r.clinic_id) ?? 24,
       clinicName: clinicName.get(r.clinic_id) ?? "Clínica",
       date: r.session_date,
       startTime,
@@ -277,20 +296,28 @@ export function confirmFamilySessions(
     const links: ActiveLink[] = [];
     for (const r of rows) {
       if (!r.patient_id) return fail("nao_encontrado", "Sessão não encontrada.");
-      // S4: pode haver um vínculo por responsável legal; vale o da criança visível ao usuário.
+      // S4: um vínculo por responsável legal; vale o que alcança uma criança visível
+      // e tem a finalidade 'vinculo_clinica' ativa.
       const { data: ls } = await db
         .from("patient_child_links")
         .select("id, child_id, clinic_id, patient_id")
         .eq("clinic_id", r.clinic_id)
         .eq("patient_id", r.patient_id)
         .eq("status", "ativo");
-      const cand = ((ls ?? []) as { id: string; child_id: string; clinic_id: string; patient_id: string }[]).find((x) =>
-        visibleChildren.has(x.child_id),
-      );
-      const l = cand && (await linkPurposeActive(cand.id)) ? cand : null;
+      let l: { id: string; child_id: string; clinic_id: string; patient_id: string } | null = null;
+      for (const cand of (ls ?? []) as {
+        id: string;
+        child_id: string;
+        clinic_id: string;
+        patient_id: string;
+      }[]) {
+        if (visibleChildren.has(cand.child_id) && (await linkPurposeActive(cand.id))) {
+          l = cand;
+          break;
+        }
+      }
       // Sem vínculo ativo ou criança fora do alcance: não vazar que a sessão existe.
-      if (!l || !visibleChildren.has(l.child_id as string))
-        return fail("nao_encontrado", "Sessão não encontrada.");
+      if (!l) return fail("nao_encontrado", "Sessão não encontrada.");
       await assertChildCareAccess(l.child_id as string, userId, "admin");
       if (r.status !== "agendada" || !isSessionInFuture(r.session_date, r.start_time)) {
         throw new AccessError(
@@ -299,6 +326,7 @@ export function confirmFamilySessions(
         );
       }
       links.push({
+        linkId: l.id,
         childId: l.child_id as string,
         clinicId: l.clinic_id as string,
         patientId: l.patient_id as string,
@@ -309,8 +337,8 @@ export function confirmFamilySessions(
     for (const r of rows) {
       const patch: Record<string, unknown> = {
         family_confirmation: input.answer,
-        family_confirmed_at: nowIso,
-        family_note: input.note ?? null,
+        family_confirmed_at: input.answer === "pendente" ? null : nowIso,
+        family_note: input.answer === "pendente" ? null : (input.note ?? null),
       };
       if (input.answer === "nao_vai") {
         // Aviso da família; quem marca a falta (status) é a clínica.

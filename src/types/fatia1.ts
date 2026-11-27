@@ -10,7 +10,7 @@
 // Versão do contrato: muda só com aviso no LEIA-ME (patches/R4/A/).
 import { z } from "zod";
 
-export const FATIA1_CONTRACT_VERSION = "2026-11-27.4" as const; // .4 (INT-2): .3 da INT-1 (S4, recepção convida) + .3 do D2 (particular com canal, motivo e responsável financeiro)
+export const FATIA1_CONTRACT_VERSION = "2026-11-27.4" as const; // .4 (INT-2): .3 da INT-1 (S4, recepção convida) + .3 do D2 (particular com canal, motivo e responsável financeiro) + .3 do C2 (FamilyInviteView, minNoticeHours/linkId, answer "pendente")
 
 // ─── Utilitários ─────────────────────────────────────────────────────────────
 const uuid = z.string().uuid();
@@ -472,6 +472,34 @@ export interface LinkInvitePreview {
   /** Crianças do usuário logado que ele pode vincular (dono). Vazio se não logado. */
   eligibleChildren: { id: string; name: string; birthdate: string }[];
 }
+/**
+ * C2: visão do convite para a tela T6 (getFamilyLinkInviteServer). Sempre
+ * responde com um estado; nunca devolve o e-mail sem máscara. Nome e
+ * nascimento do cadastro, termo e crianças só para quem entrou com o e-mail
+ * do convite (S5: nada da criança sem login).
+ */
+export const FAMILY_INVITE_STATES = [
+  "valido",
+  "vencido",
+  "outro_email",
+  "usado",
+  "cancelado",
+  "nao_encontrado",
+] as const;
+export type FamilyInviteState = (typeof FAMILY_INVITE_STATES)[number];
+export interface FamilyInviteView {
+  state: FamilyInviteState;
+  clinicName: string;
+  inviteEmailMasked: string;
+  /** Com login e e-mail diferente do convite (E2): "você entrou como ...". */
+  viewerEmailMasked: string | null;
+  expiresAt: string | null;
+  /** O responsável do convite é o legal? Sem isso, o aceite é recusado (S4). */
+  viewerCanAccept: boolean;
+  patientPreview: { name: string; birthdate: string } | null;
+  term: { kind: string; version: string; sha256: string } | null;
+  children: { id: string; name: string; birthdate: string; alreadyLinked: boolean }[];
+}
 export const acceptLinkInviteInput = z.object({
   token: z.string().min(32).max(128),
   childChoice: z.discriminatedUnion("mode", [
@@ -496,12 +524,20 @@ export interface FamilyClinicLink {
   childId: string;
   clinicName: string;
   connectedAt: string;
+  /** C2: nome da criança na conta da família (só para a própria família). */
+  childName: string;
+  /** C2: versão do termo aceito. */
+  termVersion: string;
   /** Aviso "a clínica desfez a conexão", mostrado uma vez. */
   revokedNotice: { at: string; by: "clinica" | "familia" } | null;
 }
 export interface FamilyClinicSession {
   id: string;
   childId: string;
+  /** C2: vínculo ativo que dá acesso à sessão. */
+  linkId: string;
+  /** C2: clinic_attendance_policies.min_notice_hours vigente (padrão 24). */
+  minNoticeHours: number;
   clinicName: string;
   date: string;
   startTime: string;
@@ -528,7 +564,8 @@ export const familySessionsInput = z.object({
 export const familyConfirmInput = z
   .object({
     sessionIds: z.array(uuid).min(1).max(20), // "Confirmar as 3" do dia
-    answer: z.enum(["confirmada", "nao_vai"]),
+    /** "pendente" (C2): a família desfaz a própria resposta ("Mudar"). */
+    answer: z.enum(["confirmada", "nao_vai", "pendente"]),
     absenceReason: z
       .enum([
         "doenca",
@@ -541,7 +578,7 @@ export const familyConfirmInput = z
       .optional(),
     note: z.string().trim().max(200).optional().nullable(),
   })
-  .refine((f) => f.answer === "confirmada" || !!f.absenceReason, {
+  .refine((f) => f.answer !== "nao_vai" || !!f.absenceReason, {
     message: "Conte o motivo",
     path: ["absenceReason"],
   });
@@ -749,6 +786,12 @@ export const FATIA1_SERVER_FNS = {
     input: "{ token }",
     output: "LinkInvitePreview",
     roles: "público com rate limit; crianças só se logado",
+  },
+  getFamilyLinkInviteServer: {
+    method: "GET",
+    input: "{ token }",
+    output: "FamilyInviteView",
+    roles: "público com rate limit; dados da criança só com o e-mail do convite",
   },
   acceptLinkInviteServer: {
     method: "POST",
