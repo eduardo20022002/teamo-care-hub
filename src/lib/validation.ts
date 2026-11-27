@@ -52,6 +52,14 @@ export const childSchema = z.object({
     }, "Data de nascimento inválida."),
   diagnoses: z.array(z.string().max(80)).default([]),
   relation: z.string().optional(),
+  // Consentimento do responsável (LGPD art. 14 §1). Validado de novo no servidor.
+  consent: z
+    .object({
+      termVersion: z.string(),
+      guardianDeclaration: z.boolean(),
+      purposes: z.record(z.string(), z.boolean()),
+    })
+    .optional(),
 });
 
 export type ChildInput = z.infer<typeof childSchema>;

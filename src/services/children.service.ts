@@ -1,6 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { Child, ChildInsert } from "@/types/database";
+import type { Child } from "@/types/database";
 import type { ChildInput as ChildFormInput } from "@/lib/validation";
+import { createChildWithConsentServer } from "@/lib/consent.functions";
+import { authHeaders } from "@/lib/auth-headers";
 
 const DEV_BYPASS =
   import.meta.env.DEV && import.meta.env.VITE_DEV_BYPASS_AUTH === "true";
@@ -27,25 +29,30 @@ export async function listChildren(): Promise<Child[]> {
   return data ?? [];
 }
 
+/**
+ * Cadastra a criança pelo servidor, junto com o consentimento do responsável
+ * (LGPD art. 11 I e 14 §1). O cliente não insere mais direto em `children`.
+ */
 export async function createChild(
-  userId: string,
+  _userId: string,
   input: ChildFormInput,
 ): Promise<Child> {
-  const payload: ChildInsert = {
-    user_id: userId,
-    name: input.name.trim(),
-    birth_date: input.birth_date,
-    diagnoses: input.diagnoses ?? [],
-    relation: input.relation ?? null,
-    created_by_type: "parent",
-  };
-  const { data, error } = await supabase
-    .from("children")
-    .insert(payload)
-    .select()
-    .single();
-  if (error) throw new Error(error.message);
-  return data;
+  if (!input.consent) {
+    throw new Error("Leia e aceite o termo de consentimento para cadastrar a criança.");
+  }
+  const child = await createChildWithConsentServer({
+    data: {
+      child: {
+        name: input.name.trim(),
+        birth_date: input.birth_date,
+        diagnoses: input.diagnoses ?? [],
+        relation: input.relation ?? undefined,
+      },
+      consent: input.consent,
+    },
+    headers: await authHeaders(),
+  });
+  return child as Child;
 }
 
 export async function deleteChild(id: string): Promise<void> {

@@ -38,6 +38,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/useAuth";
 import { formatAge, formatBirthDate, formatDateLong } from "@/lib/formatters";
 import { createChild } from "@/services/children.service";
+import type { ChildInput } from "@/lib/validation";
 import {
   getChildrenWithCounts,
   getProfile,
@@ -159,7 +160,7 @@ function PerfilPage() {
   });
 
   const addChildMutation = useMutation({
-    mutationFn: (data: { name: string; birth_date: string }) => createChild(user!.id, { ...data, diagnoses: [] }),
+    mutationFn: (data: ChildInput) => createChild(user!.id, { ...data, diagnoses: data.diagnoses ?? [] }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["children-counts"] });
       void qc.invalidateQueries({ queryKey: ["children"] });
