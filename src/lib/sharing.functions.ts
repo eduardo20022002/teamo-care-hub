@@ -36,11 +36,17 @@ export const createShare = createServerFn({ method: "POST" })
     // Validate professional belongs to this user (RLS-protected query)
     const { data: prof, error: profErr } = await supabase
       .from(SHARING_TABLES.professionals)
-      .select("id")
+      .select("id, email")
       .eq("id", data.professionalId)
       .maybeSingle();
     if (profErr || !prof) {
       throw new Response("Profissional não encontrado.", { status: 404 });
+    }
+    // O código de acesso (OTP) é enviado ao e-mail do profissional, que é opcional no cadastro.
+    if (typeof prof.email !== "string" || prof.email.trim() === "") {
+      throw new Response("Para enviar convite, adicione o e-mail do profissional.", {
+        status: 400,
+      });
     }
 
     const totalItems =

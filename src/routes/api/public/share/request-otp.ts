@@ -75,6 +75,17 @@ export const Route = createFileRoute("/api/public/share/request-otp")({
         if (!prof) {
           return Response.json({ error: "professional_missing" }, { status: 500 });
         }
+        // E-mail do profissional é opcional no cadastro (pode ter sido removido após o link).
+        if (typeof prof.email !== "string" || prof.email.trim() === "") {
+          return Response.json(
+            {
+              error: "professional_email_missing",
+              detail:
+                "O responsável ainda não cadastrou o e-mail deste profissional. Peça para adicioná-lo e tente novamente.",
+            },
+            { status: 409 },
+          );
+        }
 
         // Cooldown: prevent OTP spam (60s between requests)
         const COOLDOWN_MS = 60_000;

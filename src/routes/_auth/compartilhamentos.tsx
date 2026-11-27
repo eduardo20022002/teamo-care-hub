@@ -176,10 +176,12 @@ function ShareCard({
                 </span>
               )}
             </div>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Mail className="h-3 w-3 shrink-0" strokeWidth={1.75} />
-              <span className="truncate">{share.professional_email}</span>
-            </p>
+            {share.professional_email.trim() !== "" && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Mail className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+                <span className="truncate">{share.professional_email}</span>
+              </p>
+            )}
             <p className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} />
               {share.item_count} {share.item_count === 1 ? "item" : "itens"} · Expira{" "}

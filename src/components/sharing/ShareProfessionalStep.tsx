@@ -10,7 +10,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { professionalSchema, TEA_SPECIALTIES } from "@/lib/validation";
+import {
+  hasProfessionalEmail,
+  professionalForShareSchema,
+  PROFESSIONAL_EMAIL_REQUIRED_FOR_SHARE_MSG,
+  TEA_SPECIALTIES,
+} from "@/lib/validation";
 import type { Professional } from "@/types/database";
 import { normalizeForSearch } from "@/services/documents.service";
 
@@ -39,14 +44,14 @@ export function ShareProfessionalStep({
   const filtered = useMemo(
     () =>
       professionals.filter((p) =>
-        !q ? true : normalizeForSearch(`${p.name} ${p.specialty} ${p.email}`).includes(q),
+        !q ? true : normalizeForSearch(`${p.name} ${p.specialty} ${p.email ?? ""}`).includes(q),
       ),
     [professionals, q],
   );
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
-    const parsed = professionalSchema.safeParse({ name, specialty, email, phone: "" });
+    const parsed = professionalForShareSchema.safeParse({ name, specialty, email, phone: "" });
     if (!parsed.success) {
       const fe: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
@@ -99,13 +104,16 @@ export function ShareProfessionalStep({
         )}
         {filtered.map((p) => {
           const active = p.id === selectedId;
+          // Sem e-mail não há como enviar o código de acesso (OTP) ao profissional.
+          const hasEmail = hasProfessionalEmail(p.email);
           return (
             <li key={p.id}>
               <button
                 type="button"
                 onClick={() => onSelect(p.id)}
+                disabled={!hasEmail}
                 className={[
-                  "flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors",
+                  "flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60",
                   active
                     ? "border-primary bg-primary-soft/40"
                     : "border-border bg-card hover:bg-primary-soft/20",
@@ -121,8 +129,13 @@ export function ShareProfessionalStep({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-foreground">{p.name}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {p.specialty} · {p.email}
+                    {hasEmail ? `${p.specialty} · ${p.email}` : p.specialty}
                   </p>
+                  {!hasEmail && (
+                    <p className="text-xs text-muted-foreground">
+                      {PROFESSIONAL_EMAIL_REQUIRED_FOR_SHARE_MSG}
+                    </p>
+                  )}
                 </div>
               </button>
             </li>
@@ -176,7 +189,7 @@ export function ShareProfessionalStep({
             )}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="qprof-email">E-mail</Label>
+            <Label htmlFor="qprof-email">E-mail do profissional</Label>
             <Input
               id="qprof-email"
               type="email"
