@@ -19,6 +19,7 @@ import { listAllDocuments, type UnifiedDocument } from "@/services/documents.ser
 import { listProfessionals, createProfessional } from "@/services/professionals.service";
 import { useCreateShare, buildPublicShareUrl } from "@/services/sharing.service";
 import { useAuth } from "@/hooks/useAuth";
+import { hasProfessionalEmail } from "@/lib/validation";
 
 interface Props {
   open: boolean;
@@ -147,7 +148,7 @@ export function ShareDialog({
         token: res.token,
         expiresAt: res.expiresAt,
         professionalName: prof?.name ?? "o profissional",
-        professionalEmail: prof?.email ?? undefined,
+        professionalEmail: hasProfessionalEmail(prof?.email) ? prof.email : undefined,
       });
       setStep(4);
       toast.success("Compartilhamento criado.");
@@ -157,9 +158,13 @@ export function ShareDialog({
 
   const canNext = useMemo(() => {
     if (step === 1) return totalSelected > 0;
-    if (step === 2) return !!professionalId;
+    if (step === 2) {
+      // O código de acesso vai para o e-mail do profissional: sem e-mail não dá para avançar.
+      const prof = profsQuery.data?.find((p) => p.id === professionalId);
+      return !!prof && hasProfessionalEmail(prof.email);
+    }
     return true;
-  }, [step, totalSelected, professionalId]);
+  }, [step, totalSelected, professionalId, profsQuery.data]);
 
   const handleClose = () => onOpenChange(false);
   const handleNext = () => {

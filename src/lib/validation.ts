@@ -75,6 +75,32 @@ export const TEA_SPECIALTIES = [
 
 const phoneRegex = /^[\d\s()+\-]{8,20}$/;
 
+export const PROFESSIONAL_EMAIL_INVALID_MSG =
+  "Digite um e-mail válido (ex.: nome@clinica.com.br) ou deixe em branco.";
+export const PROFESSIONAL_EMAIL_REQUIRED_FOR_SHARE_MSG =
+  "Para enviar convite, adicione o e-mail do profissional.";
+
+/**
+ * E-mail do profissional (terapeuta, médico etc.) cadastrado pela família: opcional.
+ * Vazio ou undefined resulta em ""; se preenchido, precisa ser um e-mail válido.
+ * Não reutiliza `emailSchema` (e-mail da própria pessoa usuária, que segue obrigatório).
+ */
+export const professionalEmailSchema = z
+  .string()
+  .trim()
+  .max(255, "E-mail muito longo.")
+  .refine(
+    (v) => v === "" || z.string().email().safeParse(v).success,
+    PROFESSIONAL_EMAIL_INVALID_MSG,
+  )
+  .optional()
+  .transform((v) => v ?? "");
+
+/** true se o profissional tem e-mail utilizável ("", null e undefined contam como ausente). */
+export function hasProfessionalEmail(email: string | null | undefined): email is string {
+  return typeof email === "string" && email.trim() !== "";
+}
+
 export const professionalSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome.").max(120, "Nome muito longo."),
   specialty: z
@@ -82,7 +108,7 @@ export const professionalSchema = z.object({
     .trim()
     .min(1, "Informe a especialidade.")
     .max(120, "Especialidade muito longa."),
-  email: emailSchema,
+  email: professionalEmailSchema,
   phone: z
     .string()
     .trim()
@@ -93,6 +119,19 @@ export const professionalSchema = z.object({
 });
 
 export type ProfessionalInput = z.infer<typeof professionalSchema>;
+
+/**
+ * Cadastro rápido dentro do fluxo de compartilhamento: o código de acesso (OTP) é enviado
+ * para o e-mail do profissional, então ali o e-mail continua obrigatório.
+ */
+export const professionalForShareSchema = professionalSchema.extend({
+  email: z
+    .string()
+    .trim()
+    .min(1, PROFESSIONAL_EMAIL_REQUIRED_FOR_SHARE_MSG)
+    .max(255, "E-mail muito longo.")
+    .email("Digite um e-mail válido (ex.: nome@clinica.com.br)."),
+});
 
 export const ATTENDANCE_CATEGORIES = [
   "orientacao",

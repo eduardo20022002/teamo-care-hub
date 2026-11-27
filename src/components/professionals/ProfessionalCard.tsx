@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Mail, Pencil, Phone, Trash2 } from "lucide-react";
 import type { Professional } from "@/types/database";
 import { getInitial } from "@/lib/formatters";
+import { hasProfessionalEmail } from "@/lib/validation";
 
 const AVATAR_GRADIENT = "linear-gradient(135deg, #DDE3FF 0%, #FBD9EC 100%)";
 
@@ -13,6 +14,7 @@ interface Props {
 
 export function ProfessionalCard({ professional, onEdit, onDelete }: Props) {
   const navigate = useNavigate();
+  const hasEmail = hasProfessionalEmail(professional.email);
   const openDetail = () =>
     navigate({
       to: "/profissionais/$professionalId",
@@ -42,18 +44,22 @@ export function ProfessionalCard({ professional, onEdit, onDelete }: Props) {
         </div>
       </button>
 
-      <div className="mt-3 space-y-1.5 border-t border-[#EEF0F4] pt-3">
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Mail className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-          <span className="truncate">{professional.email}</span>
-        </p>
-        {professional.phone && (
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Phone className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-            <span className="truncate">{professional.phone}</span>
-          </p>
-        )}
-      </div>
+      {(hasEmail || professional.phone) && (
+        <div className="mt-3 space-y-1.5 border-t border-[#EEF0F4] pt-3">
+          {hasEmail && (
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Mail className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{professional.email}</span>
+            </p>
+          )}
+          {professional.phone && (
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <Phone className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{professional.phone}</span>
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="mt-4 flex gap-2">
         <button

@@ -209,8 +209,12 @@ export function ProfessionalFormDialog({
 
           {/* E-mail */}
           <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-foreground">E-mail</label>
+            <label htmlFor="professional-email" className="text-sm font-semibold text-foreground">
+              E-mail do profissional{" "}
+              <span className="font-normal text-muted-foreground">(opcional)</span>
+            </label>
             <input
+              id="professional-email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -222,7 +226,7 @@ export function ProfessionalFormDialog({
               <p className="text-xs text-red-500">{errors.email}</p>
             )}
             <p className="text-[11px] text-muted-foreground">
-              Usado para enviar compartilhamentos seguros.
+              Necessário apenas para enviar compartilhamentos seguros.
             </p>
           </div>
 

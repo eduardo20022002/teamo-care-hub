@@ -16,6 +16,7 @@ import {
 import { AGENDA_BRAND, ALERT_TONE } from "@/lib/agenda/tokens";
 import { getInitial } from "@/lib/formatters";
 import { parseISODateLocal } from "@/lib/date";
+import { hasProfessionalEmail } from "@/lib/validation";
 import type { AgendaObservation, AgendaEventWithRelations } from "@/types/agenda";
 
 export const Route = createFileRoute("/_auth/profissionais_/$professionalId")({
@@ -288,36 +289,42 @@ function DadosTab({
   email,
   phone,
 }: {
-  email: string;
+  email: string | null;
   phone: string | null;
 }) {
+  const hasEmail = hasProfessionalEmail(email);
+  if (!hasEmail && !phone) {
+    return <p className="text-sm text-muted-foreground">Nenhum contato cadastrado.</p>;
+  }
   return (
     <div
       className="overflow-hidden rounded-2xl border bg-white"
       style={{ borderColor: "#EEF0F4" }}
     >
-      <div className="flex items-center gap-3 px-4 py-3.5">
-        <div
-          className="flex h-9 w-9 items-center justify-center rounded-[10px]"
-          style={{ background: "#F4F5FA" }}
-        >
-          <Mail size={16} strokeWidth={1.7} color="#6B7280" />
-        </div>
-        <div className="min-w-0 flex-1">
+      {hasEmail && (
+        <div className="flex items-center gap-3 px-4 py-3.5">
           <div
-            className="text-[11.5px] font-bold uppercase tracking-[0.04em]"
-            style={{ color: "#9CA3AF" }}
+            className="flex h-9 w-9 items-center justify-center rounded-[10px]"
+            style={{ background: "#F4F5FA" }}
           >
-            E-mail
+            <Mail size={16} strokeWidth={1.7} color="#6B7280" />
           </div>
-          <div className="truncate text-sm font-semibold" style={{ color: "#0F172A" }}>
-            {email}
+          <div className="min-w-0 flex-1">
+            <div
+              className="text-[11.5px] font-bold uppercase tracking-[0.04em]"
+              style={{ color: "#9CA3AF" }}
+            >
+              E-mail
+            </div>
+            <div className="truncate text-sm font-semibold" style={{ color: "#0F172A" }}>
+              {email}
+            </div>
           </div>
         </div>
-      </div>
+      )}
       {phone && (
         <>
-          <div className="h-px bg-[#F1F2F6]" />
+          {hasEmail && <div className="h-px bg-[#F1F2F6]" />}
           <div className="flex items-center gap-3 px-4 py-3.5">
             <div
               className="flex h-9 w-9 items-center justify-center rounded-[10px]"

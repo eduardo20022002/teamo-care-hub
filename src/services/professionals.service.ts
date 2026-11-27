@@ -11,8 +11,21 @@ function normalizePhone(phone: string | undefined): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-function mapError(message: string): string {
+/**
+ * A coluna professionals.email ainda é NOT NULL no banco (migração 20260502163324, linha 16),
+ * então "sem e-mail" é gravado como "" (nunca null) até a migração que torna a coluna
+ * opcional. Quem lê deve usar hasProfessionalEmail() para tratar "" e null como ausente.
+ */
+function toDbProfessionalEmail(email: string | undefined): string {
+  return (email ?? "").trim().toLowerCase();
+}
+
+function mapError(message: string, email?: string): string {
   if (/duplicate key|unique/i.test(message)) {
+    if (email === "") {
+      // UNIQUE (user_id, email) permite só um profissional com e-mail vazio por conta.
+      return "Já existe um profissional cadastrado sem e-mail. Para cadastrar outro, informe o e-mail dele.";
+    }
     return "Já existe um profissional cadastrado com este e-mail.";
   }
   return "Não foi possível concluir a operação. Tente novamente.";
@@ -35,7 +48,7 @@ export async function createProfessional(
     user_id: userId,
     name: input.name.trim(),
     specialty: input.specialty.trim(),
-    email: input.email.trim().toLowerCase(),
+    email: toDbProfessionalEmail(input.email),
     phone: normalizePhone(input.phone),
   };
   const { data, error } = await supabase
@@ -43,7 +56,7 @@ export async function createProfessional(
     .insert(payload)
     .select()
     .single();
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error.message, payload.email));
   return data;
 }
 
@@ -54,7 +67,7 @@ export async function updateProfessional(
   const payload: ProfessionalUpdate = {
     name: input.name.trim(),
     specialty: input.specialty.trim(),
-    email: input.email.trim().toLowerCase(),
+    email: toDbProfessionalEmail(input.email),
     phone: normalizePhone(input.phone),
   };
   const { data, error } = await supabase
@@ -63,7 +76,7 @@ export async function updateProfessional(
     .eq("id", id)
     .select()
     .single();
-  if (error) throw new Error(mapError(error.message));
+  if (error) throw new Error(mapError(error.message, payload.email));
   return data;
 }
 
