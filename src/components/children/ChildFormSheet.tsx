@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { Loader2, X, Calendar, ArrowLeft } from "lucide-react";
+import { X, Calendar, ArrowLeft } from "lucide-react";
 import { childSchema, type ChildInput, CARE_RELATIONS, CARE_RELATION_LABELS } from "@/lib/validation";
 import { todayISODate } from "@/lib/date";
+import { ParentalConsentStep, type ParentalConsentValue } from "@/components/children/ParentalConsentStep";
 
 const BRAND_GRADIENT =
   "linear-gradient(135deg, #4F46E5 0%, #7C3AED 50%, #EC4899 100%)";
@@ -27,7 +28,9 @@ interface Props {
 }
 
 export function ChildFormSheet({ open, onOpenChange, onSubmit, submitting }: Props) {
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  // Diagnósticos escolhidos na etapa 2; o envio só acontece após o consentimento (etapa 3).
+  const [pendingDiagnoses, setPendingDiagnoses] = useState<string[]>([]);
 
   // Step 1
   const [name, setName] = useState("");
@@ -50,6 +53,7 @@ export function ChildFormSheet({ open, onOpenChange, onSubmit, submitting }: Pro
     setDiagnoses([]);
     setShowOther(false);
     setOtherDiag("");
+    setPendingDiagnoses([]);
   };
 
   const handleClose = () => {
@@ -94,8 +98,19 @@ export function ChildFormSheet({ open, onOpenChange, onSubmit, submitting }: Pro
     setShowOther(false);
   };
 
-  const handleFinalSubmit = async (finalDiagnoses: string[]) => {
-    await onSubmit({ name, birth_date: birthDate, diagnoses: finalDiagnoses, relation: relation || undefined });
+  const goToConsent = (finalDiagnoses: string[]) => {
+    setPendingDiagnoses(finalDiagnoses);
+    setStep(3);
+  };
+
+  const handleFinalSubmit = async (consent: ParentalConsentValue) => {
+    await onSubmit({
+      name,
+      birth_date: birthDate,
+      diagnoses: pendingDiagnoses,
+      relation: relation || undefined,
+      consent,
+    });
     resetAll();
   };
 
@@ -126,10 +141,10 @@ export function ChildFormSheet({ open, onOpenChange, onSubmit, submitting }: Pro
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
-            {step === 2 && (
+            {step > 1 && (
               <button
                 type="button"
-                onClick={() => setStep(1)}
+                onClick={() => setStep(step === 3 ? 2 : 1)}
                 disabled={submitting}
                 aria-label="Voltar"
                 className="relative tap-area flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[10px] bg-[#F4F5FA] text-[#9CA3AF] transition-colors hover:bg-[#E5E7EB] hover:text-[#6B7280] disabled:opacity-50"
@@ -142,7 +157,7 @@ export function ChildFormSheet({ open, onOpenChange, onSubmit, submitting }: Pro
               className="text-xl font-extrabold tracking-tight"
               style={{ color: "#0F172A", letterSpacing: "-0.02em" }}
             >
-              {step === 1 ? "Cadastrar criança" : "Informações de saúde"}
+              {step === 1 ? "Cadastrar criança" : step === 2 ? "Informações de saúde" : "Consentimento"}
             </h2>
           </div>
           <button
@@ -159,8 +174,10 @@ export function ChildFormSheet({ open, onOpenChange, onSubmit, submitting }: Pro
         {/* Progress indicator */}
         <div className="mt-4 mb-5 flex items-center justify-center gap-0">
           <div className="h-2 w-2 rounded-full bg-primary" />
-          <div className={`h-0.5 w-10 transition-colors duration-300 ${step === 2 ? "bg-primary" : "bg-[#E5E7EB]"}`} />
-          <div className={`h-2 w-2 rounded-full transition-colors duration-300 ${step === 2 ? "bg-primary" : "bg-[#E5E7EB]"}`} />
+          <div className={`h-0.5 w-10 transition-colors duration-300 ${step >= 2 ? "bg-primary" : "bg-[#E5E7EB]"}`} />
+          <div className={`h-2 w-2 rounded-full transition-colors duration-300 ${step >= 2 ? "bg-primary" : "bg-[#E5E7EB]"}`} />
+          <div className={`h-0.5 w-10 transition-colors duration-300 ${step === 3 ? "bg-primary" : "bg-[#E5E7EB]"}`} />
+          <div className={`h-2 w-2 rounded-full transition-colors duration-300 ${step === 3 ? "bg-primary" : "bg-[#E5E7EB]"}`} />
         </div>
 
         {/* ── STEP 1 ── */}
@@ -368,19 +385,18 @@ export function ChildFormSheet({ open, onOpenChange, onSubmit, submitting }: Pro
             {/* Botão cadastrar (com diagnósticos) */}
             <button
               type="button"
-              onClick={() => void handleFinalSubmit(diagnoses)}
+              onClick={() => goToConsent(diagnoses)}
               disabled={submitting}
               className="mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold text-white transition-all hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
               style={{ background: BRAND_GRADIENT, boxShadow: BRAND_SHADOW, letterSpacing: "-0.005em" }}
             >
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Cadastrar
+              Próximo
             </button>
 
             {/* Pular */}
             <button
               type="button"
-              onClick={() => void handleFinalSubmit([])}
+              onClick={() => goToConsent([])}
               disabled={submitting}
               className="mt-1 h-11 w-full text-sm font-semibold transition-colors hover:text-[#374151] disabled:opacity-50"
               style={{ color: "#6B7280" }}
@@ -388,6 +404,15 @@ export function ChildFormSheet({ open, onOpenChange, onSubmit, submitting }: Pro
               Pular esta etapa
             </button>
           </div>
+        )}
+
+        {/* ── STEP 3: consentimento do responsável ── */}
+        {step === 3 && (
+          <ParentalConsentStep
+            childName={name}
+            submitting={submitting}
+            onConfirm={(consent) => void handleFinalSubmit(consent)}
+          />
         )}
       </div>
     </div>
