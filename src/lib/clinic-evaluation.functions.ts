@@ -9,6 +9,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getClinicMembership } from "@/lib/clinic-auth.server";
+import { escapeHtml, queueEntryBelongsToClinic } from "@/lib/clinic-tenant-guards.server";
 import { rateLimit, getClientIp } from "@/server/rate-limit";
 import {
   isClinicPremium,
@@ -30,12 +31,18 @@ export const createEvaluationReportServer = createServerFn({ method: "POST" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true; reportId: string } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     // Verificação explícita: usuário deve ser membro da clínica
     const member = await getClinicMembership(data.clinicId, userId);
 
     if (!member) return { ok: false, error: "Sem permissão para esta clínica" };
+
+    // #14: a entrada da fila precisa ser desta clínica (senão o PDF puxaria
+    // nome/CID/responsável de criança de outra clínica).
+    if (!(await queueEntryBelongsToClinic(data.queueEntryId, data.clinicId))) {
+      return { ok: false, error: "Entrada da fila não encontrada nesta clínica" };
+    }
 
     // Gate freemium da clínica: free = 1 avaliação.
     if (!(await isClinicPremium(data.clinicId))) {
@@ -60,7 +67,8 @@ export const createEvaluationReportServer = createServerFn({ method: "POST" })
     await supabaseAdmin
       .from("queue_entries")
       .update({ status: "em_avaliacao", updated_at: new Date().toISOString() })
-      .eq("id", data.queueEntryId);
+      .eq("id", data.queueEntryId)
+      .eq("clinic_id", data.clinicId);
 
     return { ok: true, reportId: report.id };
   });
@@ -90,7 +98,7 @@ export const updateEvaluationReportServer = createServerFn({ method: "POST" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     // Verificação explícita: só o terapeuta ou coordenador pode atualizar
     const { data: report } = await supabaseAdmin
@@ -139,7 +147,7 @@ export const finalizeEvaluationReportServer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ reportId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     const { data: report } = await supabaseAdmin
       .from("evaluation_reports")
@@ -175,7 +183,7 @@ export const getEvaluationReportServer = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ reportId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; report: EvaluationReport } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     const { data: report, error } = await supabaseAdmin
       .from("evaluation_reports")
@@ -206,7 +214,7 @@ export const listEvaluationReportsServer = createServerFn({ method: "GET" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true; reports: EvaluationReport[] } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     // Verificação explícita: deve ser membro da clínica
     const member = await getClinicMembership(data.clinicId, userId);
@@ -239,7 +247,7 @@ export const generateEvaluationPdfServer = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ reportId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; html: string } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     const { data: report } = await supabaseAdmin
       .from("evaluation_reports")
@@ -260,17 +268,18 @@ export const generateEvaluationPdfServer = createServerFn({ method: "GET" })
       .from("queue_entries")
       .select("child_name, child_birthdate, child_cid, responsavel_nome")
       .eq("id", report.queue_entry_id)
-      .single();
+      .eq("clinic_id", report.clinic_id)
+      .maybeSingle();
 
-    const modalities = (report.recommended_modality as string[])?.join(", ") ?? "—";
-    const instruments = (report.instruments as string[])?.join(", ") ?? "—";
+    const modalities = escapeHtml((report.recommended_modality as string[])?.join(", ") ?? "—");
+    const instruments = escapeHtml((report.instruments as string[])?.join(", ") ?? "—");
     const barriers = (report.vbmapp_barriers as { barrier: string; description: string }[]) ?? [];
 
     const html = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8"/>
-  <title>Relatório de Avaliação — ${entry?.child_name ?? ""}</title>
+  <title>Relatório de Avaliação — ${escapeHtml(entry?.child_name ?? "")}</title>
   <style>
     body { font-family: Arial, sans-serif; font-size: 12px; color: #111; margin: 40px; }
     h1 { font-size: 18px; color: #4F46E5; }
@@ -289,37 +298,37 @@ export const generateEvaluationPdfServer = createServerFn({ method: "GET" })
 
   <h2>Dados do Paciente</h2>
   <table>
-    <tr><td class="label">Nome</td><td>${entry?.child_name ?? "—"}</td></tr>
-    <tr><td class="label">Data de nascimento</td><td>${entry?.child_birthdate ?? "—"}</td></tr>
-    <tr><td class="label">CID</td><td>${entry?.child_cid ?? "—"}</td></tr>
-    <tr><td class="label">Responsável</td><td>${entry?.responsavel_nome ?? "—"}</td></tr>
+    <tr><td class="label">Nome</td><td>${escapeHtml(entry?.child_name ?? "—")}</td></tr>
+    <tr><td class="label">Data de nascimento</td><td>${escapeHtml(entry?.child_birthdate ?? "—")}</td></tr>
+    <tr><td class="label">CID</td><td>${escapeHtml(entry?.child_cid ?? "—")}</td></tr>
+    <tr><td class="label">Responsável</td><td>${escapeHtml(entry?.responsavel_nome ?? "—")}</td></tr>
   </table>
 
   <h2>Dados da Avaliação</h2>
   <table>
     <tr><td class="label">Instrumento(s)</td><td>${instruments}</td></tr>
-    <tr><td class="label">Nº de sessões</td><td>${report.sessions_count ?? 1}</td></tr>
-    <tr><td class="label">Datas</td><td>${(report.evaluation_dates as string[])?.join(", ") ?? "—"}</td></tr>
-    <tr><td class="label">Nível VB-MAPP</td><td>${report.vbmapp_level ? `Nível ${report.vbmapp_level}` : "—"}</td></tr>
+    <tr><td class="label">Nº de sessões</td><td>${escapeHtml(report.sessions_count ?? 1)}</td></tr>
+    <tr><td class="label">Datas</td><td>${escapeHtml((report.evaluation_dates as string[])?.join(", ") ?? "—")}</td></tr>
+    <tr><td class="label">Nível VB-MAPP</td><td>${report.vbmapp_level ? `Nível ${escapeHtml(report.vbmapp_level)}` : "—"}</td></tr>
   </table>
 
   ${barriers.length > 0 ? `
   <h2>Barreiras Identificadas</h2>
   <table>
     <tr><th>Barreira</th><th>Descrição</th></tr>
-    ${barriers.map(b => `<tr><td>${b.barrier}</td><td>${b.description}</td></tr>`).join("")}
+    ${barriers.map(b => `<tr><td>${escapeHtml(b.barrier)}</td><td>${escapeHtml(b.description)}</td></tr>`).join("")}
   </table>` : ""}
 
   <h2>Recomendação Terapêutica</h2>
   <table>
     <tr><td class="label">Modalidade indicada</td><td>${modalities}</td></tr>
-    <tr><td class="label">Horas/semana recomendadas</td><td>${report.recommended_hours_per_week ?? "—"}</td></tr>
-    <tr><td class="label">Sessões/semana</td><td>${report.sessions_per_week ?? "—"}</td></tr>
-    <tr><td class="label">Duração da sessão</td><td>${report.session_duration_minutes ?? 60} min</td></tr>
+    <tr><td class="label">Horas/semana recomendadas</td><td>${escapeHtml(report.recommended_hours_per_week ?? "—")}</td></tr>
+    <tr><td class="label">Sessões/semana</td><td>${escapeHtml(report.sessions_per_week ?? "—")}</td></tr>
+    <tr><td class="label">Duração da sessão</td><td>${escapeHtml(report.session_duration_minutes ?? 60)} min</td></tr>
   </table>
 
   <h2>Justificativa Clínica</h2>
-  <p style="white-space:pre-wrap;">${report.clinical_justification ?? "—"}</p>
+  <p style="white-space:pre-wrap;">${escapeHtml(report.clinical_justification ?? "—")}</p>
 
   <p class="footer">
     Código TUSS: 10.101.08-0 — RN ANS 539/2022 | Gerado em ${new Date().toLocaleDateString("pt-BR")} pelo sistema TEAmo.
@@ -360,11 +369,19 @@ export const sendForm2Server = createServerFn({ method: "POST" })
       });
     }
 
+    // #11: só membro ativo da clínica gera link, e só para entrada da PRÓPRIA clínica.
+    const userId = (context as { userId: string }).userId;
+    if (!(await getClinicMembership(data.clinicId, userId))) {
+      return { ok: false, error: "Sem permissão para esta clínica" };
+    }
+
     const { data: entry } = await supabaseAdmin
       .from("queue_entries")
       .select("child_name, responsavel_nome")
       .eq("id", data.queueEntryId)
-      .single();
+      .eq("clinic_id", data.clinicId)
+      .maybeSingle();
+    if (!entry) return { ok: false, error: "Entrada da fila não encontrada nesta clínica" };
 
     const { data: token, error } = await supabaseAdmin
       .from("clinic_form_tokens")
@@ -372,7 +389,7 @@ export const sendForm2Server = createServerFn({ method: "POST" })
         clinic_id:      data.clinicId,
         form_type:      "form2_horario",
         queue_entry_id: data.queueEntryId,
-        created_by:     context.user.id,
+        created_by:     userId,
         payload:        {
           child_name:         entry?.child_name ?? "",
           responsavel_nome:   entry?.responsavel_nome ?? "",
@@ -497,11 +514,19 @@ export const sendForm3Server = createServerFn({ method: "POST" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true; token: string } | { ok: false; error: string }> => {
+    // #11: só membro ativo da clínica gera link, e só para entrada da PRÓPRIA clínica.
+    const userId = (context as { userId: string }).userId;
+    if (!(await getClinicMembership(data.clinicId, userId))) {
+      return { ok: false, error: "Sem permissão para esta clínica" };
+    }
+
     const { data: entry } = await supabaseAdmin
       .from("queue_entries")
       .select("child_name, child_birthdate, responsavel_nome, responsavel_email")
       .eq("id", data.queueEntryId)
-      .single();
+      .eq("clinic_id", data.clinicId)
+      .maybeSingle();
+    if (!entry) return { ok: false, error: "Entrada da fila não encontrada nesta clínica" };
 
     const { data: token, error } = await supabaseAdmin
       .from("clinic_form_tokens")
@@ -509,7 +534,7 @@ export const sendForm3Server = createServerFn({ method: "POST" })
         clinic_id:      data.clinicId,
         form_type:      "form3_cadastro",
         queue_entry_id: data.queueEntryId,
-        created_by:     context.user.id,
+        created_by:     userId,
         expires_at:     new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
         payload:        {
           child_name:      entry?.child_name ?? "",
@@ -632,7 +657,7 @@ export const approvePatientProfileServer = createServerFn({ method: "POST" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     const { data: profile } = await supabaseAdmin
       .from("patient_profiles")

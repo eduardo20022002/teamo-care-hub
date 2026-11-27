@@ -152,7 +152,7 @@ export const createGroupServer = createServerFn({ method: "POST" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true; groupId: string } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     const member = await getClinicMembership(data.clinicId, userId);
 
@@ -201,7 +201,7 @@ export const listGroupsServer = createServerFn({ method: "GET" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true; groups: ClinicGroup[] } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     const member = await getClinicMembership(data.clinicId, userId);
 
@@ -271,7 +271,7 @@ export const getGroupDetailServer = createServerFn({ method: "GET" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true; group: ClinicGroup } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     const { data: group, error } = await supabaseAdmin
       .from("clinic_groups")
@@ -370,7 +370,7 @@ export const getSuggestedCandidatesServer = createServerFn({ method: "GET" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true; candidates: GroupCandidate[] } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     const { data: group, error: groupError } = await supabaseAdmin
       .from("clinic_groups")
@@ -499,7 +499,7 @@ export const addGroupMemberServer = createServerFn({ method: "POST" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true; alerts: CompatibilityAlert[] } | { ok: false; error: string; alerts?: CompatibilityAlert[] }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     const { data: group, error: groupError } = await supabaseAdmin
       .from("clinic_groups")
@@ -529,7 +529,9 @@ export const addGroupMemberServer = createServerFn({ method: "POST" })
       .from("patient_profiles")
       .select("id, child_birthdate, evaluation_report_id, queue_entry_id")
       .eq("id", data.patientProfileId)
-      .single();
+      // #13: o paciente precisa ser da mesma clínica do grupo.
+      .eq("clinic_id", group.clinic_id)
+      .maybeSingle();
 
     if (!profile) return { ok: false, error: "Perfil do paciente não encontrado" };
 
@@ -624,7 +626,7 @@ export const removeGroupMemberServer = createServerFn({ method: "POST" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     const { data: member } = await supabaseAdmin
       .from("clinic_group_members")
@@ -671,7 +673,7 @@ export const updateGroupStatusServer = createServerFn({ method: "POST" })
     }).parse(d)
   )
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; error: string }> => {
-    const userId = context.user.id;
+    const userId = (context as { userId: string }).userId;
 
     const { data: group } = await supabaseAdmin
       .from("clinic_groups")
