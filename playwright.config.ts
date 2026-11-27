@@ -13,10 +13,16 @@ const externalBaseURL = process.env.E2E_BASE_URL?.replace(/\/$/, "");
 const LOCAL_PORT = Number(process.env.E2E_PORT ?? 4173);
 const baseURL = externalBaseURL ?? `http://127.0.0.1:${LOCAL_PORT}`;
 
+// Staging protegido pela Vercel: com o segredo de automação, os testes passam
+// pela proteção (o segredo vem do ambiente, nunca do repositório).
+const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 const common = {
   locale: "pt-BR",
   timezoneId: "America/Sao_Paulo",
   colorScheme: "light" as const,
+  ...(bypass
+    ? { extraHTTPHeaders: { "x-vercel-protection-bypass": bypass, "x-vercel-set-bypass-cookie": "true" } }
+    : {}),
 };
 
 export default defineConfig({
