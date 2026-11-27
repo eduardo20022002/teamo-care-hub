@@ -1,0 +1,99 @@
+name: E2E (Playwright + axe)
+
+# Roda a suíte E2E em todo PR. Os testes PÚBLICOS usam um build local com Supabase FICTÍCIO
+# (nenhuma chamada chega ao banco de produção). Os testes LOGADOS ficam desligados até existir
+# um Supabase de testes: ver tests/e2e/README.md ("Como ligar os testes logados").
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-public:
+    name: Testes públicos (build local)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Instalar Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Rodar testes públicos (desktop 1366x768 e mobile 390x844)
+        run: npm run test:e2e:public
+        env:
+          CI: "true"
+
+      - name: Publicar relatório HTML
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-public
+          path: playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Publicar traces e prints das falhas
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results-public
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # DESLIGADO por padrão. Só roda quando a variável de repositório E2E_AUTH_ENABLED for "true",
+  # o que só deve acontecer DEPOIS que existir um Supabase de testes separado da produção.
+  e2e-authenticated:
+    name: Testes logados (Supabase de testes)
+    if: ${{ vars.E2E_AUTH_ENABLED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: Rodar testes logados
+        run: npm run test:e2e:auth
+        env:
+          CI: "true"
+          # URL de um deploy ligado ao Supabase de TESTES (nunca produção).
+          E2E_BASE_URL: ${{ vars.E2E_BASE_URL }}
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_ALLOW_WRITE: "true"
+          E2E_ACCOUNT_IS_PREMIUM: ${{ vars.E2E_ACCOUNT_IS_PREMIUM }}
+          E2E_UNCONFIRMED_EMAIL: ${{ secrets.E2E_UNCONFIRMED_EMAIL }}
+          E2E_UNCONFIRMED_PASSWORD: ${{ secrets.E2E_UNCONFIRMED_PASSWORD }}
+
+      - name: Publicar relatório HTML
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-authenticated
+          path: playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore

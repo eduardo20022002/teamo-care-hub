@@ -47,3 +47,9 @@ supabase/.temp/
 *.sw?
 .vercel
 .env*
+
+# Playwright (suíte E2E)
+playwright-report/
+test-results/
+blob-report/
+tests/e2e/.auth/
