@@ -40,6 +40,11 @@ BEGIN
     RAISE EXCEPTION 'Contas Girassol QA ausentes: rode scripts/qa-seed-girassol-users.mjs no TEAmo - Dev antes.';
   END IF;
 
+  -- Nome de exibição (profiles.full_name) a partir do metadado das contas QA.
+  UPDATE public.profiles pr SET full_name = u.raw_user_meta_data->>'full_name'
+    FROM auth.users u
+   WHERE pr.id = u.id AND u.email LIKE 'girassol-%@example.com' AND coalesce(pr.full_name, '') = '';
+
   -- ── Clínica, equipe, salas, política ──────────────────────────────────────
   INSERT INTO public.clinics (id, name, owner_id, slug, services, address)
   VALUES (c, 'Clínica Girassol QA', u_renata, 'girassol-qa', ARRAY['aba','fono','to','psicologia'],
