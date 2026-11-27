@@ -109,7 +109,7 @@ async function loadBalances(clinicId: string, filter: { patientId?: string; ids?
   if (filter.patientId) q = q.eq("patient_id", filter.patientId);
   if (filter.ids) q = q.in("authorization_id", filter.ids);
   const { data, error } = await q.order("valid_until", { ascending: true });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error("balance_query_failed"); // S5: sem mensagem do Postgres
   const rows = (data ?? []) as Record<string, unknown>[];
   // Senha só para mascarar; lida à parte e nunca devolvida inteira.
   const ids = rows.map((r) => String(r.authorization_id));

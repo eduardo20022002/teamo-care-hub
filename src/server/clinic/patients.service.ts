@@ -337,7 +337,7 @@ async function buildDetail(
 
   const seesCpf = can(role, "readPatientCpf");
   const seesClinical =
-    role === "coordinator" || role === "receptionist" || role === "billing" || inCareTeam;
+    role === "coordinator" || inCareTeam; // S5: recepção e faturamento sem CID/diagnóstico
 
   const guardians: GuardianView[] = ((guardiansRes.data ?? []) as GuardianRow[]).map((g) => ({
     id: g.id,

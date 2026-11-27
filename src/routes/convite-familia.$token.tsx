@@ -9,7 +9,7 @@ import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ConviteFamiliaFluxo } from "@/components/familia-clinica/ConviteFamiliaFluxo";
 import { useFamiliaClinicaGateway } from "@/lib/familia-clinica/gateway";
 import { T } from "@/lib/familia-clinica/textos";
-import { PENDING_FAMILY_INVITE_KEY } from "@/lib/familia-clinica/regras";
+import { FAMILY_INVITE_TOKEN_RE, PENDING_FAMILY_INVITE_KEY } from "@/lib/familia-clinica/regras";
 import { ConviteFamiliaCasca, COR } from "@/components/familia-clinica/ui";
 import { signOut } from "@/services/auth.service";
 
@@ -25,16 +25,19 @@ function ConviteFamiliaPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const gateway = useFamiliaClinicaGateway();
+  // S5: com a funcionalidade desligada (A14) ou token malformado, a rota é inerte.
+  const ativo = gateway.kind !== "desligado" && FAMILY_INVITE_TOKEN_RE.test(token);
   // Prévia sem login: só nome da clínica e e-mail mascarado (o token é o segredo).
   const previa = useQuery({
     queryKey: ["familia-clinica", "convite-previa", gateway.kind, token],
     queryFn: () => gateway.getInvite(token),
-    enabled: !loading && !user,
+    enabled: ativo && !loading && !user,
   });
   const emailMasc = previa.data?.invitedEmailMasked || "o e-mail do convite";
 
   useEffect(() => {
     if (loading) return;
+    if (!ativo) return;
     try {
       if (!user) sessionStorage.setItem(PENDING_FAMILY_INVITE_KEY, token);
       else if (sessionStorage.getItem(PENDING_FAMILY_INVITE_KEY) === token)
@@ -42,7 +45,17 @@ function ConviteFamiliaPage() {
     } catch {
       /* armazenamento indisponível: a pessoa abre o link de novo */
     }
-  }, [loading, user, token]);
+  }, [ativo, loading, user, token]);
+
+  if (!ativo) {
+    return (
+      <ConviteFamiliaCasca>
+        <p className="mx-auto max-w-md px-4 py-8 text-[17px]" style={{ color: COR.texto }}>
+          Não encontramos esta página.
+        </p>
+      </ConviteFamiliaCasca>
+    );
+  }
 
   if (loading) return <LoadingSpinner label="Carregando..." />;
 

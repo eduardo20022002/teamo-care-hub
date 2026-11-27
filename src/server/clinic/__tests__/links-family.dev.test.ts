@@ -327,14 +327,14 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
       .limit(1);
     const carlosChild = (kids ?? [])[0]?.id ?? julianaChild;
     expectErr(
-      await acceptLinkInvite(ids.carlos, EMAILS.carlos, acceptInput(carlosChild), "vitest"),
+      await acceptLinkInvite(ids.carlos, EMAILS.carlos, acceptInput(carlosChild), null, "vitest"),
       "convite_outro_email",
     );
   });
 
   it("aceite com criança de outra pessoa -> nao_e_dono_da_crianca", async () => {
     expectErr(
-      await acceptLinkInvite(ids.juliana, EMAILS.juliana, acceptInput(ANA_CHILD), "vitest"),
+      await acceptLinkInvite(ids.juliana, EMAILS.juliana, acceptInput(ANA_CHILD), null, "vitest"),
       "nao_e_dono_da_crianca",
     );
   });
@@ -345,6 +345,7 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
         ids.juliana,
         EMAILS.juliana,
         acceptInput(julianaChild, false),
+        null,
         "vitest",
       ),
       "dados_invalidos",
@@ -357,6 +358,7 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
         ids.juliana,
         EMAILS.juliana,
         acceptInput(julianaChild),
+        null,
         "vitest",
       ),
     );
@@ -373,7 +375,7 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
     expect(row.consent_record_id).toBeTruthy();
 
     expectErr(
-      await acceptLinkInvite(ids.juliana, EMAILS.juliana, acceptInput(julianaChild), "vitest"),
+      await acceptLinkInvite(ids.juliana, EMAILS.juliana, acceptInput(julianaChild), null, "vitest"),
       "convite_invalido",
     );
   });
@@ -596,7 +598,7 @@ describe.skipIf(!RUN)("fatia 1 · vínculo e visão da família (Dev)", { timeou
     );
     token = tokenOf(inv.url);
     const link = expectOk(
-      await acceptLinkInvite(ids.juliana, EMAILS.juliana, acceptInput(julianaChild), "vitest"),
+      await acceptLinkInvite(ids.juliana, EMAILS.juliana, acceptInput(julianaChild), null, "vitest"),
     );
     linkId = link.linkId;
 

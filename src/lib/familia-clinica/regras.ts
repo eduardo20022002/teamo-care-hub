@@ -250,3 +250,6 @@ export function dataNascimento(birthDate: string): string {
 
 /** sessionStorage: convite da família aberto sem sessão (volta depois do login). */
 export const PENDING_FAMILY_INVITE_KEY = "teamo:pendingFamilyInvite";
+
+/** S5: formato do token do convite (base64url, 32 a 128). Fora disso, não guarda nem navega. */
+export const FAMILY_INVITE_TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;

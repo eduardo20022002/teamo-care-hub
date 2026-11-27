@@ -138,6 +138,7 @@ export async function acceptInviteForFamily(
   userId: string,
   userEmail: string | null,
   input: AcceptLinkInput,
+  verificationMethod: string | null,
   userAgent: string | null,
 ): Promise<AcceptLinkResult> {
   const res = await acceptLinkInvite(
@@ -157,6 +158,7 @@ export async function acceptInviteForFamily(
       })),
       guardianDeclaration: true,
     },
+    verificationMethod,
     userAgent,
   );
   if (res.ok) {

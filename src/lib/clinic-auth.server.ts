@@ -31,6 +31,7 @@ export async function getClinicMembership(
     .eq("clinic_id", clinicId)
     .eq("user_id", userId)
     .not("joined_at", "is", null)
+    .is("archived_at", null) // S5: membro arquivado (R3-51) perde o acesso na hora
     .maybeSingle();
   return data ? { role: (data as { role: string }).role } : null;
 }

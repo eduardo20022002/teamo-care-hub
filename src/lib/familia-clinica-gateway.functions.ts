@@ -8,6 +8,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveAuditUserId } from "@/lib/audit-evidence.server";
+import { verificationMethodFromClaims } from "@/lib/consent.server";
 import { getClientIp, rateLimit } from "@/server/rate-limit";
 import {
   acceptInviteForFamily,
@@ -74,7 +75,13 @@ export const fcAcceptInviteServer = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = context as AuthCtx;
     const ua = getRequest()?.headers.get("user-agent") ?? null; // sem IP (A17/S4)
-    return acceptInviteForFamily(ctx.userId, await emailOf(ctx.userId, ctx.claims), data, ua);
+    return acceptInviteForFamily(
+      ctx.userId,
+      await emailOf(ctx.userId, ctx.claims),
+      data,
+      verificationMethodFromClaims(ctx.claims as never),
+      ua,
+    );
   });
 
 export const fcListLinksServer = createServerFn({ method: "GET" })

@@ -48,7 +48,7 @@ import { listMyCareAccessServer } from "@/lib/care-sharing.functions";
 import { supabase as supabaseClient } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { ClinicCard } from "@/components/dashboard/ClinicCard";
-import { PENDING_FAMILY_INVITE_KEY } from "@/lib/familia-clinica/regras";
+import { FAMILY_INVITE_TOKEN_RE, PENDING_FAMILY_INVITE_KEY } from "@/lib/familia-clinica/regras";
 
 export const Route = createFileRoute("/_auth/dashboard")({
   head: () => ({
@@ -583,7 +583,10 @@ function DashboardPage() {
     if (!user) return;
     try {
       const pendente = sessionStorage.getItem(PENDING_FAMILY_INVITE_KEY);
-      if (pendente) navigate({ to: "/convite-familia/$token", params: { token: pendente } });
+      // S5: lê e apaga (aparelho compartilhado) e só navega com token bem formado.
+      if (pendente) sessionStorage.removeItem(PENDING_FAMILY_INVITE_KEY);
+      if (pendente && FAMILY_INVITE_TOKEN_RE.test(pendente))
+        navigate({ to: "/convite-familia/$token", params: { token: pendente } });
     } catch {
       /* armazenamento indisponível */
     }

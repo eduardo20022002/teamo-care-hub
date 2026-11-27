@@ -9,6 +9,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolveAuditUserId } from "@/lib/audit-evidence.server";
+import { verificationMethodFromClaims } from "@/lib/consent.server";
 import { getClientIp, rateLimit } from "@/server/rate-limit";
 import { fail } from "@/server/clinic/access.server";
 import {
@@ -28,11 +29,10 @@ import {
   type Result,
 } from "@/types/fatia1";
 
-type AuthCtx = { userId: string; claims?: { email?: unknown } };
+type AuthCtx = { userId: string; claims?: Record<string, unknown> & { email?: unknown } };
 
-/** E-mail verificado da conta: claim do JWT; sem claim, o e-mail confirmado no Auth. */
+/** E-mail confirmado da conta, lido no Auth (S5: o claim do JWT não prova confirmação). */
 async function verifiedEmail(ctx: AuthCtx): Promise<string | null> {
-  if (typeof ctx.claims?.email === "string" && ctx.claims.email) return ctx.claims.email;
   const { data } = await supabaseAdmin.auth.admin.getUserById(ctx.userId);
   const u = data?.user;
   return u?.email && u.email_confirmed_at ? u.email : null;
@@ -58,9 +58,15 @@ export const acceptLinkInviteServer = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = context as AuthCtx;
     const request = getRequest();
-    // A17/S4: o aceite não grava IP.
+    // S5 / A17: nada de IP (nem hash) no registro de consentimento.
     const userAgent = request?.headers.get("user-agent") ?? null;
-    return acceptLinkInvite(ctx.userId, await verifiedEmail(ctx), data, userAgent);
+    return acceptLinkInvite(
+      ctx.userId,
+      await verifiedEmail(ctx),
+      data,
+      verificationMethodFromClaims(ctx.claims),
+      userAgent,
+    );
   });
 
 // ─── Vínculos ────────────────────────────────────────────────────────────────

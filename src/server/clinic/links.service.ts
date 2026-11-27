@@ -404,6 +404,7 @@ export function acceptLinkInvite(
   userId: string,
   userEmail: string | null,
   input: z.infer<typeof acceptLinkInviteInput>,
+  verificationMethod: string | null,
   userAgent: string | null,
 ): Promise<Result<FamilyClinicLink>> {
   return run(async () => {
@@ -451,16 +452,18 @@ export function acceptLinkInvite(
       createdChildId = childId;
     }
 
+    // S5: assinatura do S4 (A17). Sem IP; finalidades no formato do livro.
+    // 'ver_convenio_familia' do contrato A = 'vinculo_clinica_plano' do S4.
     const { data: linkId, error } = await db.rpc("accept_patient_link_invite", {
       p_token_sha256: sha256Hex(input.token),
       p_user_id: userId,
       p_user_email: userEmail,
       p_child_id: childId,
       p_term_version: consent.termVersion,
-      p_term_sha256: consent.termSha256,
+      p_term_sha256: consent.termSha256, // hash do texto do S4 calculado no servidor
       p_purposes: consent.purposes,
       p_guardian_declaration: true,
-      p_verification_method: "convite_email_exato",
+      p_verification_method: verificationMethod ?? "convite_email_exato",
       p_user_agent: userAgent ? userAgent.slice(0, 300) : null,
     });
     if (error) {
@@ -477,6 +480,10 @@ export function acceptLinkInvite(
           "convite_outro_email",
           "Este convite foi enviado para outro e-mail. Entre com a conta desse e-mail.",
         );
+      if (m.includes("LINK_GUARDIAN_NOT_LEGAL"))
+        return fail("sem_acesso", "Só o responsável legal cadastrado na clínica pode aceitar.");
+      if (m.includes("LINK_CHILD_ALREADY_LINKED"))
+        return fail("crianca_ja_conectada", "Esta criança já está conectada a esta clínica.");
       if (m.includes("LINK_NOT_CHILD_OWNER"))
         return fail("nao_e_dono_da_crianca", "Só quem cadastrou a criança pode conectá-la.");
       if (m.includes("LINK_GUARDIAN_NOT_LEGAL"))
