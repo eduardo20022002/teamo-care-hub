@@ -2,15 +2,11 @@
 // Sem React e sem servidor: roda nos testes em Node. Textos são finais (DX-17).
 
 import { isoDateInTimeZone, todayISODate } from "@/lib/date";
+import type { PatientInput } from "@/types/fatia1";
 import type { Especialidade, FormaPagamento } from "./glossario";
-import type { MotivoDesfazer, NovoPaciente, PacienteResumo } from "./pacientes-contrato";
+import type { MotivoDesfazer, PacienteResumo } from "./pacientes-contrato";
 
 // ─── Textos fixos ─────────────────────────────────────────────────────────────
-
-export const AVISO_INDISPONIVEL =
-  "Esta ação fica disponível com a atualização do servidor desta etapa.";
-export const AVISO_ARQUIVADOS_INDISPONIVEL =
-  "A lista de arquivados fica disponível com a atualização do servidor desta etapa.";
 
 export const TEXTOS_LISTA = {
   titulo: "Pacientes",
@@ -21,6 +17,7 @@ export const TEXTOS_LISTA = {
   arquivadosVazio: "Nenhum paciente arquivado.",
   familiaConectada: "Família conectada",
   familiaNaoConectada: "Família não conectada",
+  erroCarregar: "Não conseguimos carregar os pacientes. Tente de novo.",
 } as const;
 
 export function textoSemResultado(busca: string): string {
@@ -36,7 +33,10 @@ export const TEXTOS_CADASTRO = {
   salvar: "Salvar paciente",
   cancelar: "Cancelar",
   adicionarResponsavel: "+ Adicionar outro responsável",
-  erroSalvar: "Não conseguimos salvar. Nada se perdeu do que você escreveu. Tente de novo.",
+  erroSalvar: "Não conseguimos salvar. Nada foi alterado. Tente de novo.",
+  ajudaCid: "Obrigatório para plano de saúde ou liminar. Está no laudo ou no pedido médico.",
+  duplicadoSalvo:
+    "Atenção: já existe outra criança com o mesmo nome e a mesma data de nascimento. Confira se não é o mesmo cadastro.",
   salvoPergunta: "Paciente salvo. Quer marcar as sessões agora?",
   marcarSessoes: "Marcar sessões",
   agoraNao: "Agora não",
@@ -54,7 +54,19 @@ export const TEXTOS_FICHA = {
   arquivado: "Paciente arquivado.",
   faltaCarteirinha: "Falta a carteirinha para marcar sessões pelo plano",
   semEmail: "Cadastre o e-mail do responsável para convidar.",
+  arquivarErro:
+    "Não conseguimos arquivar agora. O paciente continua em atendimento. Tente de novo.",
 } as const;
+
+/** "Paciente arquivado. 2 sessões futuras foram canceladas." */
+export function textoArquivado(sessoesCanceladas: number): string {
+  if (sessoesCanceladas <= 0) return TEXTOS_FICHA.arquivado;
+  const s =
+    sessoesCanceladas === 1
+      ? "1 sessão futura foi cancelada."
+      : `${sessoesCanceladas} sessões futuras foram canceladas.`;
+  return `${TEXTOS_FICHA.arquivado} ${s}`;
+}
 
 export function tituloArquivar(nome: string): string {
   return `Arquivar ${nome}?`;
@@ -67,6 +79,7 @@ export const TEXTOS_FAMILIA = {
   copiarLinkConvite: "Copiar link do convite",
   cancelarConvite: "Cancelar convite",
   conviteCancelado: "Convite cancelado.",
+  cancelarErro: "Não conseguimos cancelar o convite. Ele continua valendo. Tente de novo.",
   oQueAFamiliaVe: "O que a família vê",
   itensQueAFamiliaVe: [
     "As sessões marcadas e o que aconteceu",
@@ -78,6 +91,8 @@ export const TEXTOS_FAMILIA = {
     "A família deixa de ver as sessões no app. O paciente e o histórico continuam na clínica.",
   motivo: "Motivo",
   motivoErro: "Escolha o motivo.",
+  detalhe: "Conte o motivo",
+  detalheErro: "Conte o motivo em poucas palavras.",
   desfazerErro: "Não conseguimos desfazer agora. A conexão continua ativa. Tente de novo.",
   desfeita: "Conexão desfeita. A família foi avisada.",
   linkSoNaCriacao:
@@ -87,7 +102,7 @@ export const TEXTOS_FAMILIA = {
 export const MOTIVOS_DESFAZER: readonly { valor: MotivoDesfazer; rotulo: string }[] = [
   { valor: "alta", rotulo: "Alta" },
   { valor: "mudou_de_clinica", rotulo: "Mudou de clínica" },
-  { valor: "pedido_da_familia", rotulo: "Pedido da família" },
+  { valor: "pedido_familia", rotulo: "Pedido da família" },
   { valor: "outro", rotulo: "Outro" },
 ];
 
@@ -109,15 +124,29 @@ export function textoConectada(desde: string, aceitoPor: string | null | undefin
   return `Família conectada desde ${diaMes(desde)}${por}.`;
 }
 
-export function textoDesfeita(revogadoEm: string, revogadoPor: string | null | undefined): string {
-  const por = revogadoPor?.trim() ? ` por ${revogadoPor.trim()}` : "";
+export function textoDesfeita(
+  revogadoEm: string,
+  revogadoPor: string | null | undefined,
+  lado?: "familia" | "clinica" | null,
+): string {
+  const por = revogadoPor?.trim()
+    ? ` por ${revogadoPor.trim()}`
+    : lado === "familia"
+      ? " pela família"
+      : lado === "clinica"
+        ? " pela clínica"
+        : "";
   return `Conexão desfeita${por} em ${diaMes(revogadoEm)}.`;
 }
 
 // Convite (T5).
 export const TEXTOS_CONVITE = {
-  campoEmail: "E-mail do responsável",
-  outroEmail: "Outro e-mail",
+  campoResponsavel: "Quem recebe o convite",
+  semLegalComEmail:
+    "Para convidar, cadastre o e-mail de um responsável legal. Só o responsável legal pode aceitar.",
+  link: "Link do convite",
+  mensagemSugerida: "Mensagem sugerida para enviar",
+  copiarMensagem: "Copiar mensagem",
   apoio:
     "A família vai ver as sessões no celular e poder confirmar presença. Ela decide se aceita.",
   criar: "Criar convite",
@@ -127,8 +156,26 @@ export const TEXTOS_CONVITE = {
   criarNovo: "Criar um novo (o anterior deixa de valer)",
   linkCopiado: "Link copiado.",
   naoCopiou: "Não conseguimos copiar. Selecione o texto e copie com o dedo ou o mouse.",
-  erro: "Não conseguimos criar o convite. Tente de novo.",
+  erro: "Não conseguimos criar o convite. Nada foi alterado. Tente de novo.",
 } as const;
+
+/**
+ * "Vale até 04/12/2026, às 15:00." Data e hora no fuso de quem usa a tela
+ * (`fuso` só para teste).
+ */
+export function textoValidadeConvite(expiraEm: string, fuso?: string): string {
+  const d = new Date(expiraEm);
+  if (Number.isNaN(d.getTime())) return "";
+  const opcoes = fuso ? { timeZone: fuso } : {};
+  const data = d.toLocaleDateString("pt-BR", {
+    ...opcoes,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+  const hora = d.toLocaleTimeString("pt-BR", { ...opcoes, hour: "2-digit", minute: "2-digit" });
+  return `Vale até ${data}, às ${hora}.`;
+}
 
 export function tituloConvite(nomeCrianca: string): string {
   return `Convidar a família da ${nomeCrianca}`;
@@ -283,8 +330,12 @@ export const MSG = {
   nascimentoVazio: "Escreva a data de nascimento.",
   nascimentoInvalido: "Escreva uma data válida, como 03/05/2020.",
   nascimentoFuturo: "A data de nascimento não pode ser depois de hoje.",
+  nomeCurto: "Escreva o nome completo da criança.",
   diagnostico: "Escreva o diagnóstico ou a hipótese.",
+  diagnosticoCurto: "Escreva pelo menos 2 letras no diagnóstico ou hipótese.",
   diagnosticoLongo: "Use até 500 letras.",
+  cid: "Escreva o CID, como F84.0. Ele é obrigatório para plano de saúde ou liminar.",
+  cidInvalido: "Confira o CID. Use letras, números e ponto, como F84.0.",
   especialidades: "Marque pelo menos uma especialidade.",
   responsavelNome: "Escreva o nome do responsável.",
   parentesco: "Escreva o parentesco, como mãe, pai ou avó.",
@@ -294,8 +345,13 @@ export const MSG = {
   formaPagamento: "Escolha como a família paga.",
   cpf: "Escreva os 11 números do CPF.",
   cpfInvalido: "Confira o CPF. Os números não batem.",
-  validade: "Escreva uma data válida, como 31/12/2027.",
+  revisar: "Confira os dados do cadastro.",
 } as const;
+
+/** "Use até 160 letras." */
+export function textoLongo(max: number): string {
+  return `Use até ${max} letras.`;
+}
 
 /** null = celular válido (com DDD, 11 números, começando com 9). */
 export function validarCelular(valor: string): string | null {
@@ -347,9 +403,8 @@ export type FormPaciente = {
   especialidades: Especialidade[];
   responsaveis: FormResponsavel[];
   formaPagamento: FormaPagamento | "";
-  plano: string;
-  carteirinha: string;
-  validadeCarteirinha: string;
+  /** Só para plano de saúde, liminar ou misto (patientInput exige fora do particular). */
+  cid: string;
   cpf: string;
   escola: string;
   endereco: string;
@@ -376,9 +431,7 @@ export function formularioVazio(): FormPaciente {
     especialidades: [],
     responsaveis: [responsavelVazio(true)],
     formaPagamento: "",
-    plano: "",
-    carteirinha: "",
-    validadeCarteirinha: "",
+    cid: "",
     cpf: "",
     escola: "",
     endereco: "",
@@ -387,10 +440,13 @@ export function formularioVazio(): FormPaciente {
   };
 }
 
-/** Plano ou liminar pedem os dados do plano de saúde (T3). */
-export function pedeDadosDoPlano(f: FormaPagamento | ""): boolean {
+/** Fora do particular, o servidor exige o CID (patientInput, src/types/fatia1.ts). */
+export function pedeCid(f: FormaPagamento | ""): boolean {
   return f === "convenio" || f === "liminar" || f === "misto";
 }
+
+/** Mesmo formato do patientInput: "F84.0", "F840". */
+export const CID_RE = /^[A-Z0-9][A-Z0-9.]{1,9}$/;
 
 /** Particular (ou misto) com recibo pode ter o CPF da criança (T3). */
 export function pedeCpf(f: FormaPagamento | ""): boolean {
@@ -402,6 +458,22 @@ export function idDoCampo(chave: string): string {
   return `paciente-${chave.replace(/\./g, "-")}`;
 }
 
+/** Limites do patientInput (src/types/fatia1.ts), para a tela avisar antes. */
+export const LIMITES = {
+  nome: 160,
+  diagnostico: 500,
+  responsavelNome: 160,
+  parentesco: 40,
+  escola: 160,
+  contatoEmergencia: 200,
+  observacoes: 1000,
+} as const;
+
+/** Responsáveis que vão ao servidor, com o índice que têm na tela. */
+export function responsaveisEnviados(f: FormPaciente): { r: FormResponsavel; i: number }[] {
+  return f.responsaveis.map((r, i) => ({ r, i })).filter(({ r, i }) => i === 0 || !!r.nome.trim());
+}
+
 /**
  * Erros do cadastro, campo -> mensagem, na ordem visual da página
  * (a tela foca a primeira chave). Objeto vazio = pode salvar.
@@ -411,11 +483,16 @@ export function validarFormPaciente(
   hoje: string = todayISODate(),
 ): Record<string, string> {
   const e: Record<string, string> = {};
-  if (!f.nome.trim()) e.nome = MSG.nome;
+  const nome = f.nome.trim();
+  if (!nome) e.nome = MSG.nome;
+  else if (nome.length < 2) e.nome = MSG.nomeCurto;
+  else if (nome.length > LIMITES.nome) e.nome = textoLongo(LIMITES.nome);
   const nasc = validarNascimento(f.nascimento, hoje);
   if (nasc) e.nascimento = nasc;
-  if (!f.diagnostico.trim()) e.diagnostico = MSG.diagnostico;
-  else if (f.diagnostico.trim().length > 500) e.diagnostico = MSG.diagnosticoLongo;
+  const diag = f.diagnostico.trim();
+  if (!diag) e.diagnostico = MSG.diagnostico;
+  else if (diag.length < 2) e.diagnostico = MSG.diagnosticoCurto;
+  else if (diag.length > LIMITES.diagnostico) e.diagnostico = MSG.diagnosticoLongo;
   if (f.especialidades.length === 0) e.especialidades = MSG.especialidades;
 
   f.responsaveis.forEach((r, i) => {
@@ -427,8 +504,14 @@ export function validarFormPaciente(
       r.email.trim()
     );
     if (!primeiro && !algumDado) return; // responsável extra em branco é ignorado
-    if (!r.nome.trim()) e[`responsaveis.${i}.nome`] = MSG.responsavelNome;
-    if (!r.parentesco.trim()) e[`responsaveis.${i}.parentesco`] = MSG.parentesco;
+    const rn = r.nome.trim();
+    if (rn.length < 2) e[`responsaveis.${i}.nome`] = MSG.responsavelNome;
+    else if (rn.length > LIMITES.responsavelNome)
+      e[`responsaveis.${i}.nome`] = textoLongo(LIMITES.responsavelNome);
+    const rp = r.parentesco.trim();
+    if (rp.length < 2) e[`responsaveis.${i}.parentesco`] = MSG.parentesco;
+    else if (rp.length > LIMITES.parentesco)
+      e[`responsaveis.${i}.parentesco`] = textoLongo(LIMITES.parentesco);
     if (primeiro || r.celular.trim()) {
       const cel = validarCelular(r.celular);
       if (cel) e[`responsaveis.${i}.celular`] = cel;
@@ -440,60 +523,137 @@ export function validarFormPaciente(
     e["responsaveis.0.legal"] = MSG.responsavelLegal;
 
   if (!f.formaPagamento) e.formaPagamento = MSG.formaPagamento;
-  if (
-    pedeDadosDoPlano(f.formaPagamento) &&
-    f.validadeCarteirinha &&
-    !partesData(f.validadeCarteirinha)
-  ) {
-    e.validadeCarteirinha = MSG.validade;
+  if (pedeCid(f.formaPagamento)) {
+    const cid = f.cid.trim().toUpperCase();
+    if (!cid) e.cid = MSG.cid;
+    else if (!CID_RE.test(cid)) e.cid = MSG.cidInvalido;
   }
   if (pedeCpf(f.formaPagamento) && f.cpf.trim()) {
     const d = soDigitos(f.cpf);
     if (d.length !== 11) e.cpf = MSG.cpf;
     else if (!cpfValido(d)) e.cpf = MSG.cpfInvalido;
   }
+  if (f.escola.trim().length > LIMITES.escola) e.escola = textoLongo(LIMITES.escola);
+  if (f.contatoEmergencia.trim().length > LIMITES.contatoEmergencia)
+    e.contatoEmergencia = textoLongo(LIMITES.contatoEmergencia);
+  if (f.observacoes.trim().length > LIMITES.observacoes)
+    e.observacoes = textoLongo(LIMITES.observacoes);
   return e;
 }
 
-/** Formulário válido -> entrada do servidor. Responsáveis extras em branco saem. */
-export function paraNovoPaciente(
-  f: FormPaciente,
-  clinicId: string,
-  ignorarDuplicado = false,
-): NovoPaciente {
+/**
+ * Formulário -> PatientInput (contrato A). Responsáveis extras em branco saem.
+ * A tela valida o resultado com `patientInput.safeParse` antes de enviar.
+ */
+export function paraPatientInput(f: FormPaciente, clinicId: string): PatientInput {
   const opcional = (s: string) => (s.trim() ? s.trim() : null);
-  const plano = pedeDadosDoPlano(f.formaPagamento) && f.plano.trim();
+  const endereco = opcional(f.endereco);
   return {
     clinicId,
-    nome: f.nome.trim(),
-    nascimento: f.nascimento,
-    diagnostico: f.diagnostico.trim(),
-    especialidades: [...f.especialidades],
-    responsaveis: f.responsaveis
-      .filter((r, i) => i === 0 || r.nome.trim())
-      .map((r) => ({
-        nome: r.nome.trim(),
-        parentesco: r.parentesco.trim(),
-        celular: soDigitos(r.celular).replace(/^55(?=\d{11}$)/, ""),
-        email: opcional(r.email)?.toLowerCase() ?? null,
-        responsavelLegal: r.legal,
-        responsavelFinanceiro: r.financeiro,
-      })),
-    formaPagamento: f.formaPagamento as FormaPagamento,
-    cobertura: plano
-      ? {
-          plano: f.plano.trim(),
-          numeroCarteirinha: opcional(f.carteirinha),
-          validadeCarteirinha: opcional(f.validadeCarteirinha),
-        }
-      : null,
-    cpfCrianca: pedeCpf(f.formaPagamento) && f.cpf.trim() ? soDigitos(f.cpf) : null,
-    escola: opcional(f.escola),
-    endereco: opcional(f.endereco),
-    contatoEmergencia: opcional(f.contatoEmergencia),
-    observacoesRotina: opcional(f.observacoes),
-    ignorarDuplicado,
+    fullName: f.nome.trim(),
+    birthdate: f.nascimento,
+    payerType: f.formaPagamento as FormaPagamento,
+    diagnosisText: f.diagnostico.trim(),
+    cid: pedeCid(f.formaPagamento) ? (opcional(f.cid)?.toUpperCase() ?? null) : null,
+    specialties: [...new Set(f.especialidades)],
+    careStatus: "ativo",
+    childCpf: pedeCpf(f.formaPagamento) && f.cpf.trim() ? soDigitos(f.cpf) : null,
+    address: endereco ? { endereco } : null,
+    school: opcional(f.escola),
+    emergencyContact: opcional(f.contatoEmergencia),
+    routineNotes: opcional(f.observacoes),
+    guardians: responsaveisEnviados(f).map(({ r }) => ({
+      fullName: r.nome.trim(),
+      relationship: r.parentesco.trim(),
+      phone: soDigitos(r.celular).replace(/^55(?=\d{11}$)/, "") || null,
+      email: opcional(r.email)?.toLowerCase() ?? null,
+      cpf: null,
+      isLegalGuardian: r.legal,
+      isFinancialGuardian: r.financeiro,
+    })),
+    queueEntryId: null,
   };
+}
+
+/** Problema do zod, só o que a tela usa (zod 4: `issues`). */
+export type ProblemaZod = {
+  path: readonly PropertyKey[];
+  code: string;
+  maximum?: unknown;
+};
+
+const CAMPO_DO_PACIENTE: Record<string, string> = {
+  fullName: "nome",
+  birthdate: "nascimento",
+  diagnosisText: "diagnostico",
+  specialties: "especialidades",
+  payerType: "formaPagamento",
+  cid: "cid",
+  childCpf: "cpf",
+  school: "escola",
+  address: "endereco",
+  emergencyContact: "contatoEmergencia",
+  routineNotes: "observacoes",
+};
+const CAMPO_DO_RESPONSAVEL: Record<string, string> = {
+  fullName: "nome",
+  relationship: "parentesco",
+  phone: "celular",
+  email: "email",
+  isLegalGuardian: "legal",
+  isFinancialGuardian: "financeiro",
+};
+const MSG_DO_CAMPO: Record<string, string> = {
+  nome: MSG.nomeCurto,
+  nascimento: MSG.nascimentoInvalido,
+  diagnostico: MSG.diagnosticoCurto,
+  especialidades: MSG.especialidades,
+  formaPagamento: MSG.formaPagamento,
+  cid: MSG.cidInvalido,
+  cpf: MSG.cpf,
+  "resp.nome": MSG.responsavelNome,
+  "resp.parentesco": MSG.parentesco,
+  "resp.celular": MSG.celular,
+  "resp.email": MSG.email,
+};
+
+/**
+ * Erros do `patientInput.safeParse` -> campo da tela -> mensagem em PT-BR.
+ * O que não tem campo vai para a chave "geral".
+ */
+export function errosDoPatientInput(
+  problemas: readonly ProblemaZod[],
+  f: FormPaciente,
+): Record<string, string> {
+  const enviados = responsaveisEnviados(f);
+  const e: Record<string, string> = {};
+  for (const p of problemas) {
+    const [raiz, indice, sub] = p.path;
+    let chave: string | undefined;
+    let base: string | undefined;
+    if (raiz === "guardians" && typeof indice === "number" && typeof sub === "string") {
+      const campo = CAMPO_DO_RESPONSAVEL[sub];
+      const i = enviados[indice]?.i ?? indice;
+      if (campo) {
+        chave = `responsaveis.${i}.${campo}`;
+        base = `resp.${campo}`;
+      }
+    } else if (raiz === "guardians") {
+      chave = "responsaveis.0.legal";
+      base = "legal";
+    } else if (typeof raiz === "string" && CAMPO_DO_PACIENTE[raiz]) {
+      chave = CAMPO_DO_PACIENTE[raiz];
+      base = chave;
+    }
+    let msg: string;
+    if (p.code === "too_big" && typeof p.maximum === "number") msg = textoLongo(p.maximum);
+    else if (base === "legal") msg = MSG.responsavelLegal;
+    else if (base === "cid" && !f.cid.trim()) msg = MSG.cid;
+    else msg = (base && MSG_DO_CAMPO[base]) || MSG.revisar;
+    const k = chave ?? "geral";
+    if (!e[k]) e[k] = msg;
+  }
+  return e;
 }
 
 // ─── Duplicidade (T3) ─────────────────────────────────────────────────────────

@@ -21,7 +21,6 @@ import type {
   PacienteResumo,
 } from "@/components/clinica/fatia1/pacientes-contrato";
 import {
-  AVISO_ARQUIVADOS_INDISPONIVEL,
   TEXTOS_LISTA,
   filtrarPacientes,
   textoSemResultado,
@@ -186,7 +185,8 @@ function ListaDaAba({
     staleTime: 30_000,
     queryFn: async () => {
       const r = await gateway.listar({ clinicId, aba });
-      if (!r.ok && r.erro !== "indisponivel") throw new Error(r.erro);
+      // Falha de rede ou interna: "Tentar de novo". Recusa do servidor: a mensagem dele.
+      if (!r.ok && r.erro === "falha") throw new Error(r.erro);
       return r;
     },
   });
@@ -214,7 +214,7 @@ function ListaDaAba({
   if (query.isError)
     return <ErroDeCarga oque="os pacientes" onTentar={() => void query.refetch()} />;
   if (query.data && !query.data.ok)
-    return <AvisoInline>{AVISO_ARQUIVADOS_INDISPONIVEL}</AvisoInline>;
+    return <AvisoInline>{query.data.mensagem ?? TEXTOS_LISTA.erroCarregar}</AvisoInline>;
 
   if (pacientes.length === 0) {
     if (aba === "arquivados") {

@@ -38,7 +38,6 @@ import type {
   PacienteFicha,
 } from "@/components/clinica/fatia1/pacientes-contrato";
 import {
-  AVISO_INDISPONIVEL,
   MOTIVOS_DESFAZER,
   TEXTOS_CONVITE,
   TEXTOS_FAMILIA,
@@ -49,6 +48,7 @@ import {
   idadeTexto,
   normalizarTexto,
   textoConectada,
+  textoArquivado,
   textoConviteEnviado,
   textoDesfeita,
   textoWhatsApp,
@@ -285,10 +285,16 @@ function AbaResumo({
   hoje: string;
 }) {
   const responsaveis = paciente.responsaveis;
+  // Só avisa quando o servidor informa a cobertura (undefined = não sabemos).
   const faltaCarteirinha =
+    paciente.cobertura !== undefined &&
     (paciente.formaPagamento === "convenio" || paciente.formaPagamento === "misto") &&
     !paciente.cobertura?.numeroCarteirinha;
-  const semEmail = !!responsaveis && responsaveis.length > 0 && !responsaveis.some((r) => r.email);
+  // O convite vai só para responsável legal com e-mail (S4/S5).
+  const semEmail =
+    !!responsaveis &&
+    responsaveis.length > 0 &&
+    !responsaveis.some((r) => r.responsavelLegal && r.email);
   const temDetalhes =
     paciente.nascimento !== undefined ||
     paciente.diagnostico !== undefined ||
@@ -306,12 +312,6 @@ function AbaResumo({
       {faltaCarteirinha && <AvisoInline>{TEXTOS_FICHA.faltaCarteirinha}</AvisoInline>}
       {semEmail && <AvisoInline>{TEXTOS_FICHA.semEmail}</AvisoInline>}
 
-      {!temDetalhes && !escritaDisponivel && (
-        <AvisoInline>
-          Os outros dados do cadastro aparecem com a atualização do servidor desta etapa.
-        </AvisoInline>
-      )}
-
       {temDetalhes && (
         <Cartao titulo="Criança">
           <dl className="flex flex-col gap-3">
@@ -326,6 +326,7 @@ function AbaResumo({
             {paciente.diagnostico && (
               <Linha rotulo="Diagnóstico ou hipótese">{paciente.diagnostico}</Linha>
             )}
+            {paciente.cid && <Linha rotulo="CID">{paciente.cid}</Linha>}
             {paciente.especialidades && paciente.especialidades.length > 0 && (
               <Linha rotulo="Especialidades">
                 {paciente.especialidades
@@ -408,7 +409,7 @@ function AbaResumo({
         </Cartao>
       )}
 
-      {pode.editarPaciente(papel) && !paciente.arquivado && (
+      {escritaDisponivel && pode.arquivarPaciente(papel) && !paciente.arquivado && (
         <ArquivarPaciente paciente={paciente} clinicId={clinicId} />
       )}
     </div>
@@ -430,21 +431,15 @@ function ArquivarPaciente({ paciente, clinicId }: { paciente: PacienteFicha; cli
       const r = await gateway.arquivar({ clinicId, pacienteId: paciente.id });
       if (r.ok) {
         setAberto(false);
-        toast.success(TEXTOS_FICHA.arquivado, { duration: 5000 });
+        toast.success(textoArquivado(r.sessoesCanceladas), { duration: 5000 });
         void queryClient.invalidateQueries({ queryKey: chavesPacientes.todas });
         void queryClient.invalidateQueries({ queryKey: ["clinicSessions"] });
         void navigate({ to: "/clinica/pacientes" });
         return;
       }
-      setAviso(
-        r.erro === "indisponivel"
-          ? AVISO_INDISPONIVEL
-          : "Não conseguimos arquivar agora. O paciente continua em atendimento. Tente de novo.",
-      );
+      setAviso(r.mensagem ?? TEXTOS_FICHA.arquivarErro);
     } catch {
-      setAviso(
-        "Não conseguimos arquivar agora. O paciente continua em atendimento. Tente de novo.",
-      );
+      setAviso(TEXTOS_FICHA.arquivarErro);
     } finally {
       setEnviando(false);
     }
@@ -473,11 +468,7 @@ function ArquivarPaciente({ paciente, clinicId }: { paciente: PacienteFicha; cli
               {TEXTOS_FICHA.arquivarDescricao}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {aviso && (
-            <AvisoInline tom={aviso === AVISO_INDISPONIVEL ? "atencao" : "erro"}>
-              {aviso}
-            </AvisoInline>
-          )}
+          {aviso && <AvisoInline tom="erro">{aviso}</AvisoInline>}
           <AlertDialogFooter className="gap-2">
             <AlertDialogCancel className="min-h-11 text-base">
               {TEXTOS_FICHA.voltar}
@@ -485,6 +476,7 @@ function ArquivarPaciente({ paciente, clinicId }: { paciente: PacienteFicha; cli
             <button
               type="button"
               disabled={enviando}
+              aria-busy={enviando || undefined}
               onClick={() => void arquivar()}
               className="inline-flex min-h-11 items-center justify-center rounded-lg bg-red-700 px-5 text-base font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:opacity-60"
             >
@@ -618,19 +610,13 @@ function AbaFamilia({
   const vinculo = paciente.vinculo;
   const conectado = vinculo?.status === "ativo";
   const convite = cancelado ? null : (conviteLocal ?? paciente.conviteAtivo ?? null);
-  const desconhecido =
-    paciente.vinculo === undefined && paciente.conviteAtivo === undefined && !conviteLocal;
 
   const recarregar = () => void queryClient.invalidateQueries({ queryKey: chavesPacientes.todas });
 
-  async function cancelarConvite(c: ConviteFamilia) {
+  async function cancelarConvite() {
     setAviso(null);
     try {
-      const r = await gateway.cancelarConvite({
-        clinicId,
-        pacienteId: paciente.id,
-        conviteId: c.id,
-      });
+      const r = await gateway.cancelarConvite({ clinicId, pacienteId: paciente.id });
       if (r.ok) {
         setCancelado(true);
         setConviteLocal(null);
@@ -639,13 +625,9 @@ function AbaFamilia({
         recarregar();
         return;
       }
-      setAviso(
-        r.erro === "indisponivel"
-          ? AVISO_INDISPONIVEL
-          : "Não conseguimos cancelar o convite. Ele continua valendo. Tente de novo.",
-      );
+      setAviso(r.mensagem ?? TEXTOS_FAMILIA.cancelarErro);
     } catch {
-      setAviso("Não conseguimos cancelar o convite. Ele continua valendo. Tente de novo.");
+      setAviso(TEXTOS_FAMILIA.cancelarErro);
     }
   }
 
@@ -669,17 +651,13 @@ function AbaFamilia({
         {anuncio}
       </p>
 
-      {desconhecido && (
-        <AvisoInline>
-          A situação da família no app aparece com a atualização do servidor desta etapa.
-        </AvisoInline>
-      )}
-
       {conectado && vinculo && (
         <div className="flex flex-col gap-3">
-          <p className="text-base text-gray-900">
-            {textoConectada(vinculo.desde, vinculo.aceitoPor)}
-          </p>
+          {vinculo.desde && (
+            <p className="text-base text-gray-900">
+              {textoConectada(vinculo.desde, vinculo.aceitoPor)}
+            </p>
+          )}
           <div>
             <h3 className="text-base font-semibold text-gray-900">
               {TEXTOS_FAMILIA.oQueAFamiliaVe}
@@ -700,7 +678,7 @@ function AbaFamilia({
         <div className="flex flex-col gap-3">
           {vinculo?.status === "revogado" && vinculo.revogadoEm && (
             <p className="text-base text-gray-900">
-              {textoDesfeita(vinculo.revogadoEm, vinculo.revogadoPor)}
+              {textoDesfeita(vinculo.revogadoEm, vinculo.revogadoPor, vinculo.revogadoPeloLado)}
             </p>
           )}
           {convite ? (
@@ -722,7 +700,7 @@ function AbaFamilia({
                     type="button"
                     className={CLASSE_BOTAO_SECUNDARIO}
                     style={ESTILO_BOTAO_SECUNDARIO}
-                    onClick={() => void cancelarConvite(convite)}
+                    onClick={() => void cancelarConvite()}
                   >
                     {TEXTOS_FAMILIA.cancelarConvite}
                   </button>
@@ -741,9 +719,7 @@ function AbaFamilia({
             </>
           ) : (
             <>
-              {!desconhecido && (
-                <p className="text-base text-gray-900">{TEXTOS_FAMILIA.semVinculo}</p>
-              )}
+              <p className="text-base text-gray-900">{TEXTOS_FAMILIA.semVinculo}</p>
               {podeConvidar && (
                 <button
                   type="button"
@@ -759,13 +735,7 @@ function AbaFamilia({
       )}
 
       {aviso && (
-        <AvisoInline
-          tom={
-            aviso === AVISO_INDISPONIVEL || aviso === TEXTOS_FAMILIA.linkSoNaCriacao
-              ? "atencao"
-              : "erro"
-          }
-        >
+        <AvisoInline tom={aviso === TEXTOS_FAMILIA.linkSoNaCriacao ? "atencao" : "erro"}>
           {aviso}
         </AvisoInline>
       )}
@@ -805,9 +775,12 @@ function DesfazerConexao({
   const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState<MotivoDesfazer | "">("");
   const [erroMotivo, setErroMotivo] = useState<string | undefined>();
+  const [detalhe, setDetalhe] = useState("");
+  const [erroDetalhe, setErroDetalhe] = useState<string | undefined>();
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const idMotivo = "desfazer-motivo";
+  const idDetalhe = "desfazer-detalhe";
 
   async function desfazer() {
     setAviso(null);
@@ -817,9 +790,21 @@ function DesfazerConexao({
       return;
     }
     setErroMotivo(undefined);
+    // "Outro" exige o motivo em texto (revokeLinkByClinicServer).
+    if (motivo === "outro" && !detalhe.trim()) {
+      setErroDetalhe(TEXTOS_FAMILIA.detalheErro);
+      document.getElementById(idDetalhe)?.focus();
+      return;
+    }
+    setErroDetalhe(undefined);
     setEnviando(true);
     try {
-      const r = await gateway.desfazerConexao({ clinicId, pacienteId: paciente.id, motivo });
+      const r = await gateway.desfazerConexao({
+        clinicId,
+        pacienteId: paciente.id,
+        motivo,
+        detalhe: motivo === "outro" ? detalhe : null,
+      });
       if (r.ok) {
         setAberto(false);
         toast.success(TEXTOS_FAMILIA.desfeita, { duration: 5000 });
@@ -827,7 +812,7 @@ function DesfazerConexao({
         return;
       }
       // Nunca mostrar como desfeita sem ter sido (T12).
-      setAviso(r.erro === "indisponivel" ? AVISO_INDISPONIVEL : TEXTOS_FAMILIA.desfazerErro);
+      setAviso(r.mensagem ?? TEXTOS_FAMILIA.desfazerErro);
     } catch {
       setAviso(TEXTOS_FAMILIA.desfazerErro);
     } finally {
@@ -844,6 +829,8 @@ function DesfazerConexao({
         onClick={() => {
           setMotivo("");
           setErroMotivo(undefined);
+          setDetalhe("");
+          setErroDetalhe(undefined);
           setAviso(null);
           setAberto(true);
         }}
@@ -884,11 +871,28 @@ function DesfazerConexao({
             </select>
             <MensagemErro id={idMotivo} erro={erroMotivo} />
           </div>
-          {aviso && (
-            <AvisoInline tom={aviso === AVISO_INDISPONIVEL ? "atencao" : "erro"}>
-              {aviso}
-            </AvisoInline>
+          {motivo === "outro" && (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={idDetalhe} className="text-base font-medium text-gray-900">
+                {TEXTOS_FAMILIA.detalhe}
+                <span className="ml-1 text-sm font-normal text-gray-700">(obrigatório)</span>
+              </label>
+              <textarea
+                id={idDetalhe}
+                rows={2}
+                maxLength={300}
+                value={detalhe}
+                aria-required
+                aria-invalid={erroDetalhe ? true : undefined}
+                aria-describedby={descritoPor(idDetalhe, false, !!erroDetalhe)}
+                onChange={(e) => setDetalhe(e.target.value)}
+                className={CLASSE_INPUT + " h-auto min-h-20 py-2"}
+                style={ESTILO_INPUT}
+              />
+              <MensagemErro id={idDetalhe} erro={erroDetalhe} />
+            </div>
           )}
+          {aviso && <AvisoInline tom="erro">{aviso}</AvisoInline>}
           <AlertDialogFooter className="gap-2">
             <AlertDialogCancel className="min-h-11 text-base">
               {TEXTOS_FICHA.voltar}
@@ -896,6 +900,7 @@ function DesfazerConexao({
             <button
               type="button"
               disabled={enviando}
+              aria-busy={enviando || undefined}
               onClick={() => void desfazer()}
               className="inline-flex min-h-11 items-center justify-center rounded-lg bg-red-700 px-5 text-base font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:opacity-60"
             >

@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { patientInput } from "@/types/fatia1";
 import { useClinicaAtual } from "@/components/clinica/fatia1/useClinicaAtual";
 import { pode } from "@/components/clinica/fatia1/papeis";
 import { ErroDeCarga, SemPermissao } from "@/components/clinica/fatia1/SemPermissao";
@@ -32,17 +33,18 @@ import type {
   ResultadoLista,
 } from "@/components/clinica/fatia1/pacientes-contrato";
 import {
-  AVISO_INDISPONIVEL,
+  LIMITES,
   MAX_RESPONSAVEIS,
   TEXTOS_CADASTRO,
   acharDuplicado,
+  errosDoPatientInput,
   formatarCelular,
   formularioVazio,
   idDoCampo,
   idadeTexto,
-  paraNovoPaciente,
+  paraPatientInput,
+  pedeCid,
   pedeCpf,
-  pedeDadosDoPlano,
   responsavelVazio,
   textoDuplicado,
   validarFormPaciente,
@@ -107,6 +109,7 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const [duplicado, setDuplicado] = useState<Duplicado | null>(null);
   const [salvoId, setSalvoId] = useState<string | null>(null);
+  const [duplicadoSalvo, setDuplicadoSalvo] = useState(false);
   const [maisAberto, setMaisAberto] = useState(false);
   const avisoRef = useRef<HTMLDivElement>(null);
   const duplicadoRef = useRef<HTMLDivElement>(null);
@@ -128,15 +131,27 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
       responsaveis: f.responsaveis.map((r, j) => (j === i ? { ...r, ...parcial } : r)),
     }));
 
-  async function salvar(ignorarDuplicado: boolean) {
-    setAviso(null);
-    const e = validarFormPaciente(form, hoje);
-    setErros(e);
-    const primeiro = Object.keys(e)[0];
+  function mostrarErros(e: Record<string, string>): boolean {
+    const { geral, ...campos } = e;
+    setErros(campos);
+    if (geral) setAviso(geral);
+    const primeiro = Object.keys(campos)[0];
     if (primeiro) {
       if (["escola", "endereco", "contatoEmergencia", "observacoes"].includes(primeiro))
         setMaisAberto(true);
       requestAnimationFrame(() => document.getElementById(idDoCampo(primeiro))?.focus());
+    }
+    return !!geral || !!primeiro;
+  }
+
+  async function salvar(ignorarDuplicado: boolean) {
+    setAviso(null);
+    if (mostrarErros(validarFormPaciente(form, hoje))) return;
+    // Mesma validação do servidor (contrato A), antes de enviar.
+    const entrada = patientInput.safeParse(paraPatientInput(form, clinicId));
+    if (!entrada.success) {
+      if (!mostrarErros(errosDoPatientInput(entrada.error.issues, form)))
+        setAviso(TEXTOS_CADASTRO.erroSalvar);
       return;
     }
     // Aviso de duplicidade antes de salvar, sem bloquear (T3), quando a lista já sabe o nascimento.
@@ -154,19 +169,17 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
     }
     setSalvando(true);
     try {
-      const res = await gateway.criar(paraNovoPaciente(form, clinicId, ignorarDuplicado));
+      const res = await gateway.criar(entrada.data);
       if (res.ok) {
         setDuplicado(null);
         void queryClient.invalidateQueries({ queryKey: chavesPacientes.todas });
         toast.success("Paciente salvo.", { duration: 5000 });
+        // O servidor só avisa (não bloqueia); se a tela já perguntou, não repete.
+        setDuplicadoSalvo(res.duplicadoProvavel && !ignorarDuplicado);
         setSalvoId(res.id);
         return;
       }
-      if (res.erro === "duplicado" && res.duplicado) {
-        setDuplicado(res.duplicado);
-        return;
-      }
-      setAviso(res.erro === "indisponivel" ? AVISO_INDISPONIVEL : TEXTOS_CADASTRO.erroSalvar);
+      setAviso(res.mensagem ?? TEXTOS_CADASTRO.erroSalvar);
     } catch {
       setAviso(TEXTOS_CADASTRO.erroSalvar);
     } finally {
@@ -175,7 +188,7 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
   }
 
   const idade = idadeTexto(form.nascimento, hoje);
-  const plano = pedeDadosDoPlano(form.formaPagamento);
+  const cid = pedeCid(form.formaPagamento);
   const cpf = pedeCpf(form.formaPagamento);
 
   return (
@@ -210,6 +223,7 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
                 {...a}
                 type="text"
                 autoComplete="off"
+                maxLength={LIMITES.nome}
                 value={form.nome}
                 onChange={(e) => mudar("nome", e.target.value)}
                 className={CLASSE_INPUT}
@@ -253,7 +267,7 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
               <input
                 {...a}
                 type="text"
-                maxLength={500}
+                maxLength={LIMITES.diagnostico}
                 value={form.diagnostico}
                 onChange={(e) => mudar("diagnostico", e.target.value)}
                 className={CLASSE_INPUT}
@@ -324,6 +338,7 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
                     {...a}
                     type="text"
                     autoComplete="name"
+                    maxLength={LIMITES.responsavelNome}
                     value={r.nome}
                     onChange={(e) => mudarResp(i, { nome: e.target.value })}
                     className={CLASSE_INPUT}
@@ -341,6 +356,7 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
                   <input
                     {...a}
                     type="text"
+                    maxLength={LIMITES.parentesco}
                     value={r.parentesco}
                     onChange={(e) => mudarResp(i, { parentesco: e.target.value })}
                     className={CLASSE_INPUT}
@@ -485,56 +501,28 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
             </div>
             <MensagemErro id={idDoCampo("formaPagamento")} erro={erros.formaPagamento} />
           </fieldset>
-          {plano && (
-            <>
-              <Campo id={idDoCampo("plano")} rotulo="Plano de saúde" erro={erros.plano}>
-                {(a) => (
-                  <input
-                    {...a}
-                    type="text"
-                    value={form.plano}
-                    onChange={(e) => mudar("plano", e.target.value)}
-                    className={CLASSE_INPUT}
-                    style={ESTILO_INPUT}
-                  />
-                )}
-              </Campo>
-              <Campo
-                id={idDoCampo("carteirinha")}
-                rotulo="Número da carteirinha"
-                ajuda="Sem a carteirinha, o paciente é salvo, mas as sessões pelo plano só podem ser marcadas depois."
-                erro={erros.carteirinha}
-              >
-                {(a) => (
-                  <input
-                    {...a}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={20}
-                    value={form.carteirinha}
-                    onChange={(e) => mudar("carteirinha", e.target.value)}
-                    className={CLASSE_INPUT}
-                    style={ESTILO_INPUT}
-                  />
-                )}
-              </Campo>
-              <Campo
-                id={idDoCampo("validadeCarteirinha")}
-                rotulo="Validade da carteirinha"
-                erro={erros.validadeCarteirinha}
-              >
-                {(a) => (
-                  <input
-                    {...a}
-                    type="date"
-                    value={form.validadeCarteirinha}
-                    onChange={(e) => mudar("validadeCarteirinha", e.target.value)}
-                    className={CLASSE_INPUT + " w-full sm:w-56"}
-                    style={ESTILO_INPUT}
-                  />
-                )}
-              </Campo>
-            </>
+          {cid && (
+            <Campo
+              id={idDoCampo("cid")}
+              rotulo="CID"
+              obrigatorio
+              ajuda={TEXTOS_CADASTRO.ajudaCid}
+              erro={erros.cid}
+            >
+              {(a) => (
+                <input
+                  {...a}
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  maxLength={10}
+                  value={form.cid}
+                  onChange={(e) => mudar("cid", e.target.value.toUpperCase())}
+                  className={CLASSE_INPUT + " w-full sm:w-56"}
+                  style={ESTILO_INPUT}
+                />
+              )}
+            </Campo>
           )}
           {cpf && (
             <Campo
@@ -578,11 +566,12 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
           <CollapsibleContent>
             <fieldset className="flex flex-col gap-4 px-4 pb-4">
               <legend className="sr-only">Mais informações</legend>
-              <Campo id={idDoCampo("escola")} rotulo="Escola">
+              <Campo id={idDoCampo("escola")} rotulo="Escola" erro={erros.escola}>
                 {(a) => (
                   <input
                     {...a}
                     type="text"
+                    maxLength={LIMITES.escola}
                     value={form.escola}
                     onChange={(e) => mudar("escola", e.target.value)}
                     className={CLASSE_INPUT}
@@ -590,7 +579,7 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
                   />
                 )}
               </Campo>
-              <Campo id={idDoCampo("endereco")} rotulo="Endereço">
+              <Campo id={idDoCampo("endereco")} rotulo="Endereço" erro={erros.endereco}>
                 {(a) => (
                   <input
                     {...a}
@@ -603,11 +592,16 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
                   />
                 )}
               </Campo>
-              <Campo id={idDoCampo("contatoEmergencia")} rotulo="Contato de emergência">
+              <Campo
+                id={idDoCampo("contatoEmergencia")}
+                rotulo="Contato de emergência"
+                erro={erros.contatoEmergencia}
+              >
                 {(a) => (
                   <input
                     {...a}
                     type="text"
+                    maxLength={LIMITES.contatoEmergencia}
                     value={form.contatoEmergencia}
                     onChange={(e) => mudar("contatoEmergencia", e.target.value)}
                     className={CLASSE_INPUT}
@@ -615,11 +609,16 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
                   />
                 )}
               </Campo>
-              <Campo id={idDoCampo("observacoes")} rotulo="Observações de rotina">
+              <Campo
+                id={idDoCampo("observacoes")}
+                rotulo="Observações de rotina"
+                erro={erros.observacoes}
+              >
                 {(a) => (
                   <textarea
                     {...a}
                     rows={3}
+                    maxLength={LIMITES.observacoes}
                     value={form.observacoes}
                     onChange={(e) => mudar("observacoes", e.target.value)}
                     className={CLASSE_INPUT + " h-auto min-h-24 py-2"}
@@ -665,9 +664,7 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
 
         {aviso && (
           <div ref={avisoRef} tabIndex={-1}>
-            <AvisoInline tom={aviso === AVISO_INDISPONIVEL ? "atencao" : "erro"}>
-              {aviso}
-            </AvisoInline>
+            <AvisoInline tom="erro">{aviso}</AvisoInline>
           </div>
         )}
 
@@ -710,6 +707,7 @@ function FormularioNovoPaciente({ clinicId }: { clinicId: string }) {
               {TEXTOS_CADASTRO.salvoPergunta}
             </DialogDescription>
           </DialogHeader>
+          {duplicadoSalvo && <AvisoInline>{TEXTOS_CADASTRO.duplicadoSalvo}</AvisoInline>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
               type="button"

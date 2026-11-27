@@ -166,8 +166,13 @@ export const pode = {
   editarPaciente: (p: PapelClinica | null) => p === "coordinator" || p === "receptionist",
   /** Ver a aba "Fila de espera" em Pacientes (T2). */
   verFila: (p: PapelClinica | null) => p === "coordinator" || p === "receptionist",
-  /** Convidar a família (T5). */
-  convidarFamilia: (p: PapelClinica | null) => p === "coordinator" || p === "receptionist",
+  /**
+   * Convidar a família (T5). Segue o servidor (INVITE_ROLES, links.service.ts):
+   * hoje só a coordenação. Se o Atlas liberar a recepção, mudar os dois juntos.
+   */
+  convidarFamilia: (p: PapelClinica | null) => p === "coordinator",
+  /** Arquivar paciente: só a coordenação (archivePatient, patients.service.ts). */
+  arquivarPaciente: (p: PapelClinica | null) => p === "coordinator",
   /** Desfazer a conexão com a família: só a coordenação (T12). */
   desfazerConexao: (p: PapelClinica | null) => p === "coordinator",
   /** Convênios só para consulta (sem editar, sem valores): recepção (doc 65 item 5). */

@@ -1,8 +1,13 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  AVISO_INDISPONIVEL,
+  patientInput,
+  type PatientDetail,
+  type PatientListItem,
+  type Result,
+} from "@/types/fatia1";
+import {
   MSG,
   TEXTOS_FAMILIA,
   TEXTOS_FICHA,
@@ -11,6 +16,7 @@ import {
   dataBR,
   diaMes,
   ehDoPaciente,
+  errosDoPatientInput,
   etiquetaFamilia,
   filtrarPacientes,
   formatarCelular,
@@ -19,7 +25,8 @@ import {
   mascararCpf,
   mascararEmail,
   normalizarTexto,
-  paraNovoPaciente,
+  paraPatientInput,
+  textoArquivado,
   textoConectada,
   textoConviteAtivo,
   textoConviteCriado,
@@ -27,6 +34,7 @@ import {
   textoDesfeita,
   textoDuplicado,
   textoSemResultado,
+  textoValidadeConvite,
   textoWhatsApp,
   tituloArquivar,
   tituloConvite,
@@ -39,8 +47,17 @@ import {
 } from "./pacientes";
 import type { PacienteResumo } from "./pacientes-contrato";
 import { PacienteLinhaConteudo } from "./PacienteLinha";
+import {
+  MOTIVO_ARQUIVAR_PADRAO,
+  criarGatewayFatia1,
+  linkDoConvite,
+  paraFalha,
+  type FnsFatia1,
+} from "./pacientes-gateway-fatia1";
+import { responsaveisConvidaveis } from "./ConviteFamiliaDialog";
 
 const HOJE = "2026-11-27";
+const CLINICA = "11111111-1111-4111-8111-111111111111";
 
 const lista: PacienteResumo[] = Array.from({ length: 10 }, (_, i) => ({
   id: `p${i + 1}`,
@@ -188,14 +205,16 @@ describe("validação de campos (T3)", () => {
     semEmail.responsaveis[0].email = "";
     expect(validarFormPaciente(semEmail, HOJE)).toEqual({});
   });
-  it("plano sem carteirinha salva (UX52-T3-02)", () => {
-    const f = { ...formValido(), formaPagamento: "convenio" as const, plano: "Plano QA" };
-    expect(validarFormPaciente(f, HOJE)).toEqual({});
-    expect(paraNovoPaciente(f, "c1").cobertura).toEqual({
-      plano: "Plano QA",
-      numeroCarteirinha: null,
-      validadeCarteirinha: null,
-    });
+  it("plano de saúde e liminar pedem o CID (patientInput); particular não", () => {
+    const f = { ...formValido(), formaPagamento: "convenio" as const };
+    expect(validarFormPaciente(f, HOJE).cid).toBe(MSG.cid);
+    expect(validarFormPaciente({ ...f, cid: "F84 0" }, HOJE).cid).toBe(MSG.cidInvalido);
+    expect(validarFormPaciente({ ...f, formaPagamento: "liminar", cid: "f84.0" }, HOJE)).toEqual(
+      {},
+    );
+    expect(paraPatientInput({ ...f, cid: "f84.0" }, CLINICA).cid).toBe("F84.0");
+    // Particular: CID escondido não vai ao servidor.
+    expect(paraPatientInput({ ...formValido(), cid: "F84.0" }, CLINICA).cid).toBeNull();
   });
   it("pede pelo menos um responsável legal", () => {
     const f = formValido();
@@ -215,7 +234,7 @@ describe("validação de campos (T3)", () => {
       financeiro: false,
     });
     expect(validarFormPaciente(f, HOJE)).toEqual({});
-    expect(paraNovoPaciente(f, "c1").responsaveis).toHaveLength(1);
+    expect(paraPatientInput(f, CLINICA).guardians).toHaveLength(1);
     f.responsaveis[1].nome = "Bia QA";
     expect(validarFormPaciente(f, HOJE)["responsaveis.1.parentesco"]).toBe(MSG.parentesco);
   });
@@ -223,13 +242,55 @@ describe("validação de campos (T3)", () => {
     const f = { ...formValido(), cpf: "123" };
     expect(validarFormPaciente(f, HOJE).cpf).toBe(MSG.cpf);
     const ok = { ...formValido(), cpf: "529.982.247-25" };
-    expect(paraNovoPaciente(ok, "c1").cpfCrianca).toBe("52998224725");
+    expect(paraPatientInput(ok, CLINICA).childCpf).toBe("52998224725");
   });
-  it("entrada do servidor sai limpa", () => {
-    const n = paraNovoPaciente(formValido(), "c1", true);
-    expect(n.responsaveis[0].celular).toBe("81999991234");
-    expect(n.ignorarDuplicado).toBe(true);
-    expect(n.escola).toBeNull();
+  it("entrada do servidor sai limpa e passa no patientInput do contrato A", () => {
+    const f = { ...formValido(), endereco: " Rua QA, 1 ", escola: "" };
+    f.responsaveis[0].email = " Ana@Exemplo.com ";
+    const n = paraPatientInput(f, CLINICA);
+    expect(n.guardians[0].phone).toBe("81999991234");
+    expect(n.guardians[0].email).toBe("ana@exemplo.com");
+    expect(n.guardians[0].isLegalGuardian).toBe(true);
+    expect(n.birthdate).toBe("2021-02-10");
+    expect(n.school).toBeNull();
+    expect(n.address).toEqual({ endereco: "Rua QA, 1" });
+    const r = patientInput.safeParse(n);
+    expect(r.success).toBe(true);
+  });
+  it("erros do patientInput viram mensagens nos campos da tela", () => {
+    const f = { ...formValido(), diagnostico: "x", formaPagamento: "convenio" as const };
+    f.responsaveis.push({
+      nome: "",
+      parentesco: "",
+      celular: "",
+      email: "",
+      legal: false,
+      financeiro: false,
+    });
+    f.responsaveis.push({
+      nome: "Bia QA",
+      parentesco: "a",
+      celular: "",
+      email: "",
+      legal: false,
+      financeiro: false,
+    });
+    const r = patientInput.safeParse(paraPatientInput(f, CLINICA));
+    expect(r.success).toBe(false);
+    if (r.success) return;
+    const e = errosDoPatientInput(r.error.issues, f);
+    expect(e.diagnostico).toBe(MSG.diagnosticoCurto);
+    expect(e.cid).toBe(MSG.cid);
+    // O 3º da tela é o 2º enviado (o 2º estava em branco e saiu).
+    expect(e["responsaveis.2.parentesco"]).toBe(MSG.parentesco);
+    const semLegal = formValido();
+    semLegal.responsaveis[0].legal = false;
+    const r2 = patientInput.safeParse(paraPatientInput(semLegal, CLINICA));
+    expect(r2.success).toBe(false);
+    if (r2.success) return;
+    expect(errosDoPatientInput(r2.error.issues, semLegal)["responsaveis.0.legal"]).toBe(
+      MSG.responsavelLegal,
+    );
   });
 });
 
@@ -273,6 +334,9 @@ describe("convite (T5) e família (T4, T12)", () => {
     expect(textoDesfeita("2026-11-27T13:00:00Z", "Ana QA")).toBe(
       "Conexão desfeita por Ana QA em 27/11.",
     );
+    expect(textoDesfeita("2026-11-27T13:00:00Z", null, "familia")).toBe(
+      "Conexão desfeita pela família em 27/11.",
+    );
     expect(tituloDesfazer("Criança QA 1")).toBe(
       "Desfazer a conexão com a família da Criança QA 1?",
     );
@@ -285,10 +349,45 @@ describe("convite (T5) e família (T4, T12)", () => {
       "Arquivar Criança QA 1? As sessões futuras serão canceladas. O histórico continua guardado.",
     );
   });
-  it("aviso de ação indisponível", () => {
-    expect(AVISO_INDISPONIVEL).toBe(
-      "Esta ação fica disponível com a atualização do servidor desta etapa.",
+  it("arquivado informa as sessões canceladas", () => {
+    expect(textoArquivado(0)).toBe("Paciente arquivado.");
+    expect(textoArquivado(1)).toBe("Paciente arquivado. 1 sessão futura foi cancelada.");
+    expect(textoArquivado(3)).toBe("Paciente arquivado. 3 sessões futuras foram canceladas.");
+  });
+  it("validade do convite em data e hora pt-BR", () => {
+    expect(textoValidadeConvite("2026-12-04T15:00:00Z", "America/Sao_Paulo")).toBe(
+      "Vale até 04/12/2026, às 12:00.",
     );
+    expect(textoValidadeConvite("não é data")).toBe("");
+  });
+  it("só responsável legal com e-mail recebe convite", () => {
+    const r = responsaveisConvidaveis([
+      {
+        id: "g1",
+        nome: "Ana",
+        parentesco: "mãe",
+        email: "ana@x.com",
+        responsavelLegal: true,
+        responsavelFinanceiro: true,
+      },
+      {
+        id: "g2",
+        nome: "Bia",
+        parentesco: "avó",
+        email: "bia@x.com",
+        responsavelLegal: false,
+        responsavelFinanceiro: false,
+      },
+      {
+        id: "g3",
+        nome: "Caio",
+        parentesco: "pai",
+        email: null,
+        responsavelLegal: true,
+        responsavelFinanceiro: false,
+      },
+    ]);
+    expect(r.map((x) => x.id)).toEqual(["g1"]);
   });
 });
 
@@ -319,5 +418,345 @@ describe("linha da lista (render)", () => {
     );
     expect(html).toContain("Criança QA 2");
     expect(html).not.toContain("Família");
+  });
+});
+
+// ─── Gateway da fatia 1 (mapeamento A -> telas, sem rede) ───────────────────
+
+const P1 = "22222222-2222-4222-8222-222222222222";
+const G1 = "33333333-3333-4333-8333-333333333333";
+
+const itemA: PatientListItem = {
+  id: P1,
+  fullName: "Criança QA 1",
+  birthdate: "2020-05-03",
+  payerType: "convenio",
+  careStatus: "ativo",
+  specialties: ["aba", "fono"],
+  familyLink: "convite_pendente",
+  nextSessionAt: null,
+  archived: false,
+};
+
+const detalheA: PatientDetail = {
+  ...itemA,
+  clinicId: CLINICA,
+  diagnosisText: "TEA",
+  cid: "F84.0",
+  school: "Escola QA",
+  address: { endereco: "Rua QA, 1", bairro: "Centro" },
+  guardians: [
+    {
+      id: G1,
+      fullName: "Ana QA",
+      relationship: "mãe",
+      phone: "81999991234",
+      email: "ana@exemplo.com",
+      cpfMasked: "***.***.*91-00",
+      isLegalGuardian: true,
+      isFinancialGuardian: true,
+      hasAppAccount: false,
+    },
+  ],
+  careTeam: [],
+  link: {
+    state: "convite_pendente",
+    inviteExpiresAt: "2026-12-04T15:00:00Z",
+    inviteEmail: "ana@exemplo.com",
+    connectedAt: null,
+    connectedByName: null,
+    revokedAt: null,
+    revokedBySide: null,
+    revokeReason: null,
+  },
+  source: "manual",
+};
+
+function fnsFalsas(parcial: Partial<FnsFatia1> = {}): FnsFatia1 {
+  const nao = async () => {
+    throw new Error("não chamada");
+  };
+  return {
+    listar: nao,
+    obter: nao,
+    criar: nao,
+    atualizar: nao,
+    arquivar: nao,
+    criarConvite: nao,
+    cancelarConvite: nao,
+    desfazerConexao: nao,
+    ...parcial,
+  };
+}
+const ok = <T>(data: T): Result<T> => ({ ok: true, data });
+
+describe("gateway da fatia 1", () => {
+  it("lista: aba vira `archived` e o item vira o resumo da tela", async () => {
+    const listar = vi.fn(async () =>
+      ok([itemA, { ...itemA, id: "p2", familyLink: "conectada" as const }]),
+    );
+    const g = criarGatewayFatia1(fnsFalsas({ listar }));
+    expect(g.escritaDisponivel).toBe(true);
+    const r = await g.listar({ clinicId: CLINICA, aba: "arquivados" });
+    expect(listar).toHaveBeenCalledWith({ clinicId: CLINICA, archived: true });
+    expect(r).toEqual({
+      ok: true,
+      pacientes: [
+        {
+          id: P1,
+          nome: "Criança QA 1",
+          nascimento: "2020-05-03",
+          especialidades: ["aba", "fono"],
+          formaPagamento: "convenio",
+          familiaConectada: false,
+          arquivado: false,
+          situacao: "ativo",
+        },
+        expect.objectContaining({ id: "p2", familiaConectada: true }),
+      ],
+    });
+    await g.listar({ clinicId: CLINICA, aba: "em_atendimento" });
+    expect(listar).toHaveBeenLastCalledWith({ clinicId: CLINICA, archived: false });
+  });
+
+  it("ficha: responsáveis, CID, endereço e convite pendente (e-mail mascarado)", async () => {
+    const obter = vi.fn(async () => ok(detalheA));
+    const g = criarGatewayFatia1(fnsFalsas({ obter }));
+    const r = await g.obter({ clinicId: CLINICA, pacienteId: P1 });
+    expect(obter).toHaveBeenCalledWith({ clinicId: CLINICA, patientId: P1 });
+    if (!r.ok) throw new Error("esperava ok");
+    expect(r.paciente.cid).toBe("F84.0");
+    expect(r.paciente.diagnostico).toBe("TEA");
+    expect(r.paciente.endereco).toBe("Rua QA, 1, Centro");
+    expect(r.paciente.responsaveis).toEqual([
+      {
+        id: G1,
+        nome: "Ana QA",
+        parentesco: "mãe",
+        celular: "(81) 99999-1234",
+        email: "ana@exemplo.com",
+        cpfMascarado: "***.***.*91-00",
+        responsavelLegal: true,
+        responsavelFinanceiro: true,
+      },
+    ]);
+    expect(r.paciente.conviteAtivo).toEqual({
+      emailMascarado: "a***@exemplo.com",
+      criadoEm: null,
+      expiraEm: "2026-12-04T15:00:00Z",
+    });
+    expect(r.paciente.vinculo).toBeNull();
+    // A tela nunca recebe "não sei" sobre a cobertura como "falta carteirinha".
+    expect(r.paciente.cobertura).toBeUndefined();
+  });
+
+  it("ficha: conexão ativa e conexão desfeita", async () => {
+    const conectada = {
+      ...detalheA,
+      familyLink: "conectada" as const,
+      link: {
+        ...detalheA.link!,
+        state: "conectada" as const,
+        inviteExpiresAt: null,
+        inviteEmail: null,
+        connectedAt: "2026-11-27T13:00:00Z",
+        connectedByName: "Ana QA",
+      },
+    };
+    let g = criarGatewayFatia1(fnsFalsas({ obter: async () => ok(conectada) }));
+    let r = await g.obter({ clinicId: CLINICA, pacienteId: P1 });
+    if (!r.ok) throw new Error("esperava ok");
+    expect(r.paciente.familiaConectada).toBe(true);
+    expect(r.paciente.conviteAtivo).toBeNull();
+    expect(r.paciente.vinculo).toEqual({
+      status: "ativo",
+      desde: "2026-11-27T13:00:00Z",
+      aceitoPor: "Ana QA",
+    });
+    const desfeita = {
+      ...detalheA,
+      familyLink: "desfeita" as const,
+      link: {
+        ...detalheA.link!,
+        state: "desfeita" as const,
+        inviteExpiresAt: null,
+        inviteEmail: null,
+        revokedAt: "2026-11-28T13:00:00Z",
+        revokedBySide: "clinica" as const,
+        revokeReason: "alta" as const,
+      },
+    };
+    g = criarGatewayFatia1(fnsFalsas({ obter: async () => ok(desfeita) }));
+    r = await g.obter({ clinicId: CLINICA, pacienteId: P1 });
+    if (!r.ok) throw new Error("esperava ok");
+    expect(r.paciente.vinculo).toMatchObject({
+      status: "revogado",
+      revogadoEm: "2026-11-28T13:00:00Z",
+      revogadoPeloLado: "clinica",
+      motivo: "alta",
+    });
+  });
+
+  it("ficha: nao_encontrado e sem_acesso viram erros da tela com a mensagem do servidor", async () => {
+    const g = criarGatewayFatia1(
+      fnsFalsas({
+        obter: async () => ({
+          ok: false,
+          error: "nao_encontrado",
+          message: "Paciente não encontrado.",
+        }),
+      }),
+    );
+    expect(await g.obter({ clinicId: CLINICA, pacienteId: P1 })).toEqual({
+      ok: false,
+      erro: "nao_encontrado",
+      codigo: "nao_encontrado",
+      mensagem: "Paciente não encontrado.",
+    });
+    expect(paraFalha({ error: "sem_acesso", message: "Seu papel não permite." })).toEqual({
+      ok: false,
+      erro: "sem_permissao",
+      codigo: "sem_acesso",
+      mensagem: "Seu papel não permite.",
+    });
+  });
+
+  it("criar: envia o PatientInput e devolve id e aviso de duplicidade", async () => {
+    const criar = vi.fn(async () => ok({ patientId: P1, duplicateWarning: true }));
+    const g = criarGatewayFatia1(fnsFalsas({ criar }));
+    const entrada = patientInput.parse(paraPatientInput(formValido(), CLINICA));
+    const r = await g.criar(entrada);
+    expect(criar).toHaveBeenCalledWith(entrada);
+    expect(r).toEqual({ ok: true, id: P1, duplicadoProvavel: true });
+  });
+
+  it("criar: recusa do servidor traz a mensagem; erro interno e exceção não mostram texto cru", async () => {
+    let g = criarGatewayFatia1(
+      fnsFalsas({
+        criar: async () => ({
+          ok: false,
+          error: "dados_invalidos",
+          message: "CID obrigatório para convênio ou liminar",
+        }),
+      }),
+    );
+    const entrada = patientInput.parse(paraPatientInput(formValido(), CLINICA));
+    expect(await g.criar(entrada)).toMatchObject({
+      ok: false,
+      erro: "recusado",
+      mensagem: "CID obrigatório para convênio ou liminar",
+    });
+    g = criarGatewayFatia1(
+      fnsFalsas({
+        criar: async () => ({ ok: false, error: "erro_interno", message: "qualquer coisa" }),
+      }),
+    );
+    const interno = await g.criar(entrada);
+    expect(interno.ok).toBe(false);
+    expect(interno).not.toHaveProperty("mensagem");
+    g = criarGatewayFatia1(
+      fnsFalsas({
+        criar: async () => {
+          throw new Error('duplicate key value violates unique constraint "x"');
+        },
+      }),
+    );
+    expect(await g.criar(entrada)).toEqual({ ok: false, erro: "falha" });
+  });
+
+  it("arquivar: manda o motivo exigido pelo servidor e devolve as sessões canceladas", async () => {
+    const arquivar = vi.fn(async () => ok({ cancelledFutureSessions: 2 }));
+    const g = criarGatewayFatia1(fnsFalsas({ arquivar }));
+    expect(await g.arquivar({ clinicId: CLINICA, pacienteId: P1 })).toEqual({
+      ok: true,
+      sessoesCanceladas: 2,
+    });
+    expect(arquivar).toHaveBeenCalledWith({
+      clinicId: CLINICA,
+      patientId: P1,
+      reason: MOTIVO_ARQUIVAR_PADRAO,
+    });
+    expect(MOTIVO_ARQUIVAR_PADRAO.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("convite: guardianId vai ao servidor e o link sai em /convite-familia/<token>", async () => {
+    const token = "A".repeat(43);
+    const criarConvite = vi.fn(async () =>
+      ok({
+        url: `https://outro.host/conectar-clinica/${token}`,
+        expiresAt: "2026-12-04T15:00:00Z",
+        email: "ana@exemplo.com",
+      }),
+    );
+    const g = criarGatewayFatia1(fnsFalsas({ criarConvite }), () => "https://app.teamo.test");
+    const r = await g.criarConvite({ clinicId: CLINICA, pacienteId: P1, guardianId: G1 });
+    expect(criarConvite).toHaveBeenCalledWith({
+      clinicId: CLINICA,
+      patientId: P1,
+      guardianId: G1,
+    });
+    expect(r).toEqual({
+      ok: true,
+      link: `https://app.teamo.test/convite-familia/${token}`,
+      email: "ana@exemplo.com",
+      emailMascarado: "a***@exemplo.com",
+      expiraEm: "2026-12-04T15:00:00Z",
+    });
+  });
+
+  it("link do convite: aceita URL relativa e com barra no fim", () => {
+    expect(linkDoConvite("/conectar-clinica/abc_DEF-123", "https://x.test/")).toBe(
+      "https://x.test/convite-familia/abc_DEF-123",
+    );
+    expect(linkDoConvite("https://y.test/convite-familia/tok/?a=1", "https://x.test")).toBe(
+      "https://x.test/convite-familia/tok",
+    );
+  });
+
+  it("convite: recepção recusada pelo servidor mostra a mensagem dele", async () => {
+    const g = criarGatewayFatia1(
+      fnsFalsas({
+        criarConvite: async () => ({
+          ok: false,
+          error: "sem_acesso",
+          message: "Seu papel na clínica não permite esta ação.",
+        }),
+      }),
+    );
+    expect(await g.criarConvite({ clinicId: CLINICA, pacienteId: P1, guardianId: G1 })).toEqual({
+      ok: false,
+      erro: "sem_permissao",
+      codigo: "sem_acesso",
+      mensagem: "Seu papel na clínica não permite esta ação.",
+    });
+  });
+
+  it("cancelar convite e desfazer conexão: entradas do contrato A", async () => {
+    const cancelarConvite = vi.fn(async () => ok(undefined));
+    const desfazerConexao = vi.fn(async () => ok(undefined));
+    const g = criarGatewayFatia1(fnsFalsas({ cancelarConvite, desfazerConexao }));
+    expect(await g.cancelarConvite({ clinicId: CLINICA, pacienteId: P1 })).toEqual({ ok: true });
+    expect(cancelarConvite).toHaveBeenCalledWith({ clinicId: CLINICA, patientId: P1 });
+    expect(
+      await g.desfazerConexao({
+        clinicId: CLINICA,
+        pacienteId: P1,
+        motivo: "outro",
+        detalhe: "  mudou de cidade ",
+      }),
+    ).toEqual({ ok: true });
+    expect(desfazerConexao).toHaveBeenCalledWith({
+      clinicId: CLINICA,
+      patientId: P1,
+      reason: "outro",
+      reasonText: "mudou de cidade",
+    });
+    await g.desfazerConexao({ clinicId: CLINICA, pacienteId: P1, motivo: "pedido_familia" });
+    expect(desfazerConexao).toHaveBeenLastCalledWith({
+      clinicId: CLINICA,
+      patientId: P1,
+      reason: "pedido_familia",
+      reasonText: null,
+    });
   });
 });

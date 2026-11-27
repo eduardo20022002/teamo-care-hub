@@ -104,7 +104,7 @@ export function Campo({
   );
 }
 
-/** Aviso dentro da tela (indisponível, erro ao salvar). Nunca só cor. */
+/** Aviso dentro da tela (atenção, erro ao salvar). Nunca só cor. */
 export function AvisoInline({
   children,
   tom = "atencao",

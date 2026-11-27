@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { barraInferior, menuDoPapel, pode, podeAbrir } from "./papeis";
-import { motivoDaMarca, mostraBotoesDePresenca, statusDaMarca } from "./presenca";
-import { contarHoje } from "./hoje";
+import {
+  avisoAntesDoVeio,
+  decisaoDaEscolha,
+  entradaDaMarca,
+  entradaDoDesfazer,
+  ERRO_PRESENCA,
+  MOTIVO_DESFAZER,
+  MOTIVOS_FALTA_AVISADA,
+  motivoDaMarca,
+  mostraBotoesDePresenca,
+  statusDaMarca,
+  textoDoErroDePresenca,
+} from "./presenca";
+import { contarHoje, dataPorExtenso, resumoDoDia, saudacao } from "./hoje";
+import { attendanceInput } from "@/types/fatia1";
+import type { AuthorizationBalance } from "@/types/clinic-financial";
 
 describe("menu por papel (doc 52, 3.3; doc 65)", () => {
   it("recepção: Hoje, Agenda, Pacientes e Convênios (consulta); sem Equipe, Avaliações e Grupos", () => {
@@ -23,7 +37,9 @@ describe("menu por papel (doc 52, 3.3; doc 65)", () => {
     expect(pode.agendar("at")).toBe(false);
   });
   it("recepção convida a família; só a coordenação desfaz a conexão", () => {
-    expect(pode.convidarFamilia("receptionist")).toBe(true);
+    expect(pode.convidarFamilia("receptionist")).toBe(false);
+    expect(pode.arquivarPaciente("receptionist")).toBe(false);
+    expect(pode.arquivarPaciente("coordinator")).toBe(true);
     expect(pode.desfazerConexao("receptionist")).toBe(false);
     expect(pode.desfazerConexao("coordinator")).toBe(true);
   });
@@ -49,12 +65,12 @@ describe("presença (T9; doc 65 itens 1 e 2)", () => {
   });
   it("falta sempre leva motivo (constraint clinic_sessions_absence_reason_required)", () => {
     expect(motivoDaMarca("faltou_sem_aviso")).toEqual({
-      absenceReasonCode: "sem_aviso",
-      absenceNotifiedBy: null,
+      absenceReason: "sem_aviso",
+      notifiedBy: null,
     });
     expect(motivoDaMarca("faltou_avisou", "doenca")).toEqual({
-      absenceReasonCode: "doenca",
-      absenceNotifiedBy: "familia",
+      absenceReason: "doenca",
+      notifiedBy: "familia",
     });
     expect(motivoDaMarca("veio")).toBeNull();
     expect(statusDaMarca("faltou_avisou")).toBe("falta_justificada");
@@ -77,5 +93,138 @@ describe("presença (T9; doc 65 itens 1 e 2)", () => {
       "10:00",
     );
     expect(c).toEqual({ semConfirmacao: 1, presencaAMarcar: 2, aguardandoPlano: 1 });
+  });
+});
+
+const CLINIC = "a0000000-0000-4000-b000-000000000001";
+const SESSION = "c0000000-0000-4000-b000-000000000001";
+
+describe("presença com markAttendanceServer (attendanceInput da parte A)", () => {
+  it("Veio, Faltou sem aviso e Faltou com motivo passam no contrato", () => {
+    expect(attendanceInput.safeParse(entradaDaMarca(CLINIC, SESSION, "veio")).success).toBe(true);
+    const semAviso = entradaDaMarca(CLINIC, SESSION, "faltou_sem_aviso");
+    expect(semAviso).toMatchObject({ status: "falta_nao_justificada", absenceReason: "sem_aviso" });
+    expect(attendanceInput.safeParse(semAviso).success).toBe(true);
+    const avisou = entradaDaMarca(CLINIC, SESSION, "faltou_avisou", "transporte");
+    expect(avisou).toMatchObject({
+      status: "falta_justificada",
+      absenceReason: "transporte",
+      notifiedBy: "familia",
+    });
+    expect(attendanceInput.safeParse(avisou).success).toBe(true);
+  });
+  it("Desfazer volta para agendada com o motivo que o servidor exige", () => {
+    const d = entradaDoDesfazer(CLINIC, SESSION);
+    expect(d).toEqual({
+      clinicId: CLINIC,
+      sessionId: SESSION,
+      status: "agendada",
+      changeReason: MOTIVO_DESFAZER,
+    });
+    expect(MOTIVO_DESFAZER).toBe("Desfeito pelo botão Desfazer");
+    expect(attendanceInput.safeParse(d).success).toBe(true);
+  });
+  it("motivos da falta avisada usam os rótulos do contrato e não incluem os da clínica", () => {
+    const codigos = MOTIVOS_FALTA_AVISADA.map((m) => m.codigo as string);
+    expect(codigos).not.toContain("sem_aviso");
+    expect(codigos).not.toContain("feriado");
+    expect(MOTIVOS_FALTA_AVISADA.find((m) => m.codigo === "doenca")?.rotulo).toBe("Doença");
+  });
+  it("erro nunca cru: usa a mensagem do Result ou o texto padrão", () => {
+    expect(textoDoErroDePresenca(null)).toBe(ERRO_PRESENCA);
+    expect(textoDoErroDePresenca({ error: "erro_interno", message: "x" })).toBe(ERRO_PRESENCA);
+    expect(
+      textoDoErroDePresenca({ error: "dados_invalidos", message: "Ainda não chegou o dia." }),
+    ).toBe("Ainda não chegou o dia.");
+  });
+});
+
+describe("9ª sessão de 8 (doc 46 §5.3 caso 4)", () => {
+  const saldo = (restantes: number): AuthorizationBalance => ({
+    authorizationId: "aut-1",
+    patientId: "p1",
+    specialty: "fono",
+    insurancePlan: "Plano QA",
+    validFrom: "2026-09-01",
+    validUntil: "2026-12-06",
+    status: "ativa",
+    renewalOf: null,
+    renewedBy: null,
+    sessionsAuthorized: 8,
+    sessionsDone: 8 - restantes,
+    sessionsRemaining: restantes,
+    sessionsOver: 0,
+    sessionsScheduled: 1,
+    sessionsScheduled14d: 1,
+    remainingAfterScheduled: restantes - 1,
+    daysToExpiry: 9,
+    situation: "normal",
+    legacyDivergent: false,
+    passwordMasked: null,
+  });
+  const s = {
+    session_date: "2026-11-27",
+    status: "agendada",
+    specialty: "fono",
+    coverage_status: "coberta",
+    insurance_authorization_id: "aut-1",
+  };
+  it("saldo zerado pede confirmação; com saldo, não", () => {
+    const a = avisoAntesDoVeio(s, [saldo(0)]);
+    expect(a?.title).toBe("Esta sessão passa do que o plano liberou");
+    expect(a?.text).toContain("O plano liberou 8 sessões de Fonoaudiologia");
+    expect(avisoAntesDoVeio(s, [saldo(3)])).toBeNull();
+  });
+  it("sem_cobertura pede confirmação; particular nunca", () => {
+    expect(avisoAntesDoVeio({ ...s, coverage_status: "sem_cobertura" }, null)).not.toBeNull();
+    expect(avisoAntesDoVeio({ ...s, coverage_status: "particular" }, [saldo(0)])).toBeNull();
+  });
+  it("escolha do aviso vira chamada de D", () => {
+    expect(decisaoDaEscolha({ choice: "sem_cobertura", reason: "Renovação pedida" })).toEqual({
+      tipo: "decidir",
+      choice: "sem_cobertura",
+      reason: "Renovação pedida",
+    });
+    expect(
+      decisaoDaEscolha({ choice: "particular", agreedBy: "Mãe", agreedAt: "2026-11-27" }),
+    ).toMatchObject({ choice: "particular", familyAgreed: true });
+    expect(
+      JSON.stringify(
+        decisaoDaEscolha({
+          choice: "particular",
+          agreedBy: "Nome Pessoal",
+          agreedAt: "2026-11-27",
+        }),
+      ),
+    ).not.toContain("Nome Pessoal");
+    expect(decisaoDaEscolha({ choice: "outra_autorizacao", authorizationId: "aut-2" })).toEqual({
+      tipo: "ligar",
+      authorizationId: "aut-2",
+    });
+  });
+});
+
+describe("Hoje: saudação, data e resumo (REVISAO-DESIGN itens 5 e 6)", () => {
+  it("saudação usa o nome do perfil; sem nome, só 'Bom dia.'", () => {
+    expect(saudacao("Coordenação QA", "08:30")).toBe("Bom dia, Coordenação QA.");
+    expect(saudacao("", "08:30")).toBe("Bom dia.");
+    expect(saudacao(null, "14:00")).toBe("Boa tarde.");
+    expect(saudacao("qa@example.com", "20:00")).toBe("Boa noite.");
+  });
+  it("data por extenso só com a primeira letra maiúscula", () => {
+    expect(dataPorExtenso("2026-11-27")).toBe("Sexta-feira, 27 de novembro de 2026");
+  });
+  it("contador com singular e plural certos", () => {
+    const s = [
+      { session_date: "2026-11-27", status: "realizada" },
+      { session_date: "2026-11-26", status: "falta_justificada" },
+    ];
+    expect(resumoDoDia(s, "2026-11-27")).toBe("1 realizada · 0 faltas");
+    expect(
+      resumoDoDia(
+        [...s, { session_date: "2026-11-27", status: "falta_nao_justificada" }],
+        "2026-11-27",
+      ),
+    ).toBe("1 realizada · 1 falta");
   });
 });
