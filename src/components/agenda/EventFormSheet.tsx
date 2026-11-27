@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Calendar, ChevronDown, Clock, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
 import {
   agendaEventSchema,
   AGENDA_EVENT_TYPES,
@@ -21,6 +22,7 @@ import type {
   RecurrenceConfig,
 } from "@/types/agenda";
 import type { Child, Professional } from "@/types/database";
+import { agendaFormProblem, friendlyFormIssue } from "@/lib/errors/friendly-error";
 import { TypeIcon } from "./icons";
 import { FieldLabel, inputClasses } from "./form/primitives/FieldLabel";
 import { MedicacaoFields } from "./form/MedicacaoFields";
@@ -93,7 +95,15 @@ export function EventFormSheet({
     setRecurrence(defaultRecurrence(next));
   };
 
-  const candidateInput = useMemo<AgendaEventInput | null>(() => {
+  // Valida e guarda o primeiro problema (campo + como corrigir) para avisar ao tocar em Salvar.
+  const validation = useMemo<{ input: AgendaEventInput | null; problem: string | null }>(() => {
+    const basicProblem = agendaFormProblem({
+      hasChild: !!childId,
+      title,
+      date,
+      startTime,
+      endTime,
+    });
     const typeData = { kind: type, ...typeDataByType[type] } as TypeDataInput;
     const parsed = agendaEventSchema.safeParse({
       child_id: childId,
@@ -109,7 +119,11 @@ export function EventFormSheet({
       reminders,
       type_data: typeData,
     });
-    return parsed.success ? parsed.data : null;
+    if (basicProblem) return { input: null, problem: basicProblem };
+    if (!parsed.success) {
+      return { input: null, problem: friendlyFormIssue(parsed.error.issues[0]?.message) };
+    }
+    return { input: parsed.data, problem: null };
   }, [
     type,
     typeDataByType,
@@ -125,12 +139,22 @@ export function EventFormSheet({
     reminders,
   ]);
 
+  const candidateInput = validation.input;
   const canSubmit = !!candidateInput && childrenList.length > 0 && !submitting;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!candidateInput) return;
-    await onSubmit(candidateInput);
+    if (submitting || childrenList.length === 0) return;
+    if (!candidateInput) {
+      if (validation.problem) toast.error(validation.problem);
+      return;
+    }
+    try {
+      await onSubmit(candidateInput);
+    } catch {
+      // A tela já mostrou o erro (toast); mantém o que foi digitado.
+      return;
+    }
     // Reset
     setTitle("");
     setProfessionalId("");
@@ -524,8 +548,10 @@ export function EventFormSheet({
 
           <button
             type="submit"
-            disabled={!canSubmit}
-            className="mt-5 flex h-[50px] w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold text-white transition-all hover:-translate-y-px disabled:cursor-not-allowed disabled:hover:translate-y-0"
+            // Só desabilita de fato ao salvar/sem criança: com campo faltando, o toque explica o que corrigir.
+            disabled={submitting || childrenList.length === 0}
+            aria-disabled={!canSubmit}
+            className={`mt-5 flex h-[50px] w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold text-white transition-all ${canSubmit ? "hover:-translate-y-px" : "cursor-not-allowed"} disabled:cursor-not-allowed disabled:hover:translate-y-0`}
             style={{
               background: BRAND_GRADIENT,
               boxShadow: BRAND_SHADOW,

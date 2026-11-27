@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { logAuthEvent } from "./audit.service";
 import { startSession, endSession } from "./session.service";
 import { resetSessionId } from "@/lib/analytics";
+import { friendlyAuthError, type AuthErrorContext } from "@/lib/errors/friendly-error";
 
 export interface AuthResult {
   ok: boolean;
@@ -17,59 +18,16 @@ export interface AuthResult {
   emailNotConfirmed?: boolean;
 }
 
-function translateAuthError(message: string): string {
-  const m = message.toLowerCase();
-  if (m.includes("invalid login") || m.includes("invalid credentials"))
-    return "E-mail ou senha incorretos.";
-  if (m.includes("already registered") || m.includes("already exists") || m.includes("user already registered"))
-    return "Este e-mail já está cadastrado. Faça login.";
-  if (m.includes("password") && m.includes("pwned"))
-    return "Esta senha aparece em vazamentos conhecidos. Escolha outra.";
-  if (m.includes("email not confirmed"))
-    return "Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada.";
-  if (m.includes("token has expired") || m.includes("otp expired") || m.includes("expired or is invalid"))
-    return "Código inválido ou expirado. Solicite um novo código.";
-  if (m.includes("invalid token") || (m.includes("otp") && m.includes("invalid")))
-    return "Código inválido. Verifique os dígitos e tente novamente.";
-  if (m.includes("new password should be different"))
-    return "A nova senha deve ser diferente da senha atual.";
-  if ((m.includes("password") && m.includes("at least")) || m.includes("weak password"))
-    return "A senha é muito fraca. Use ao menos 8 caracteres com letras, números e um símbolo.";
-  if (m.includes("signup_disabled") || m.includes("signups not allowed"))
-    return "O cadastro está temporariamente desativado. Tente mais tarde.";
-  if (m.includes("email address") && m.includes("invalid"))
-    return "O endereço de e-mail é inválido.";
-  if (m.includes("user not found") || m.includes("no user found"))
-    return "Não foi possível concluir. Verifique os dados e tente novamente.";
-  if (
-    m.includes("rate limit") ||
-    m.includes("for security purposes") ||
-    m.includes("you can only request") ||
-    m.includes("over_email_send_rate_limit") ||
-    m.includes("too many")
-  ) {
-    const match = message.match(/(\d+)\s*seconds?/i);
-    return match
-      ? `Aguarde ${match[1]} segundos antes de tentar novamente.`
-      : "Muitas tentativas. Aguarde um instante e tente novamente.";
-  }
-  if (m.includes("network") || m.includes("fetch"))
-    return "Falha de conexão. Verifique sua internet e tente novamente.";
-  return "Não foi possível concluir. Tente novamente.";
-}
-
-/** Extrai segundos de espera de mensagens de rate limit do Supabase. */
-function getRateLimitSeconds(message: string): number | undefined {
-  const m = message.toLowerCase();
-  const isRateLimit =
-    m.includes("rate limit") ||
-    m.includes("for security purposes") ||
-    m.includes("you can only request") ||
-    m.includes("over_email_send_rate_limit") ||
-    m.includes("too many");
-  if (!isRateLimit) return undefined;
-  const match = message.match(/(\d+)\s*seconds?/i);
-  return match ? parseInt(match[1]) : 60;
+/** Converte o erro do Supabase Auth em mensagem amigável (nunca a mensagem crua do servidor). */
+function toAuthResult(error: unknown, ctx: AuthErrorContext): AuthResult {
+  const friendly = friendlyAuthError(error, ctx);
+  return {
+    ok: false,
+    error: friendly.message,
+    rateLimitSeconds: friendly.retryAfterSeconds,
+    emailExists: friendly.kind === "email_exists" || undefined,
+    emailNotConfirmed: friendly.kind === "email_not_confirmed" || undefined,
+  };
 }
 
 export async function signUp(
@@ -93,13 +51,7 @@ export async function signUp(
   });
   if (error) {
     await logAuthEvent(null, "auth.login_failure", { stage: "signup" });
-    const isExisting = /already registered|already exists|user already registered/i.test(error.message);
-    return {
-      ok: false,
-      error: translateAuthError(error.message),
-      rateLimitSeconds: getRateLimitSeconds(error.message),
-      emailExists: isExisting || undefined,
-    };
+    return toAuthResult(error, "sign_up");
   }
   // Supabase retorna user com identities vazio quando o email já está cadastrado
   // (proteção contra enumeração). Detectamos aqui para dar feedback claro.
@@ -124,7 +76,7 @@ export async function resendVerification(email: string): Promise<AuthResult> {
     email,
     options: { emailRedirectTo: redirectTo },
   });
-  if (error) return { ok: false, error: translateAuthError(error.message), rateLimitSeconds: getRateLimitSeconds(error.message) };
+  if (error) return toAuthResult(error, "resend");
   return { ok: true };
 }
 
@@ -141,11 +93,7 @@ export async function verifySignupOtp(email: string, code: string): Promise<Auth
   });
   if (error) {
     await logAuthEvent(null, "auth.login_failure", { stage: "signup_otp" });
-    return {
-      ok: false,
-      error: translateAuthError(error.message),
-      rateLimitSeconds: getRateLimitSeconds(error.message),
-    };
+    return toAuthResult(error, "verify_otp");
   }
   await logAuthEvent(data.user?.id ?? null, "auth.signup_success", { method: "otp" });
   return { ok: true };
@@ -155,13 +103,7 @@ export async function signIn(email: string, password: string): Promise<AuthResul
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     await logAuthEvent(null, "auth.login_failure", {});
-    const notConfirmed = error.message.toLowerCase().includes("email not confirmed");
-    return {
-      ok: false,
-      error: translateAuthError(error.message),
-      rateLimitSeconds: getRateLimitSeconds(error.message),
-      emailNotConfirmed: notConfirmed || undefined,
-    };
+    return toAuthResult(error, "sign_in");
   }
   await logAuthEvent(data.user?.id ?? null, "auth.login_success", {});
   // Novo session_id por login (mesmo na mesma aba após logout) + inicia o rastreamento.
@@ -202,7 +144,7 @@ export async function requestPasswordReset(email: string): Promise<AuthResult> {
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
   if (error) {
     await logAuthEvent(null, "auth.login_failure", { stage: "password_reset_request" });
-    return { ok: false, error: translateAuthError(error.message), rateLimitSeconds: getRateLimitSeconds(error.message) };
+    return toAuthResult(error, "password_reset");
   }
   // Intentionally generic — never confirm if email exists (prevents enumeration)
   return { ok: true };
@@ -227,7 +169,7 @@ export async function signInWithGoogle(opts?: {
 export async function updatePassword(newPassword: string): Promise<AuthResult> {
   const { data, error } = await supabase.auth.updateUser({ password: newPassword });
   if (error) {
-    return { ok: false, error: translateAuthError(error.message) };
+    return toAuthResult(error, "update_password");
   }
   await logAuthEvent(data.user?.id ?? null, "auth.password_changed", {});
   return { ok: true };

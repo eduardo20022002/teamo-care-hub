@@ -4,11 +4,13 @@
  */
 import { useState, useEffect } from "react";
 import { X, Loader2, MapPin } from "lucide-react";
+import { toast } from "sonner";
 import { getPatientColor } from "@/lib/agenda/tokens";
 import type { TherapistSessionInput } from "@/services/agenda/events.service";
 import { usePlan } from "@/services/subscription.service";
 import { useUpgrade } from "@/components/premium/PremiumGate";
 import { PremiumBadge } from "@/components/premium/PremiumBadge";
+import { agendaFormProblem } from "@/lib/errors/friendly-error";
 
 const TEAL = "#0D9488";
 const TEAL_SOFT = "#F0FDFA";
@@ -126,6 +128,12 @@ export function TherapistEventFormSheet({
 
   const handleSubmit = async () => {
     if (!patientId) return;
+    // Data/hora em branco: diz o campo e como corrigir (em vez de um erro técnico ao salvar).
+    const problem = agendaFormProblem({ date, startTime });
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
     await onSubmit({
       childId:         patientId,
       childName:       selectedPatient?.name ?? "",
