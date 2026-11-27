@@ -53,13 +53,43 @@ export type ItemMenu = {
 // (UX52-T1-05). "Fila de espera" virou aba de Pacientes (doc 52, T2).
 // "Convênios" aponta para /clinica/financeiro até a parte D renomear a rota.
 export const ITENS_MENU: readonly ItemMenu[] = [
-  { id: "hoje", rotulo: "Hoje", to: "/clinica", papeis: ["coordinator", "receptionist", "therapist", "at", "supervisor"] },
-  { id: "agenda", rotulo: "Agenda", to: "/clinica/agenda", papeis: ["coordinator", "receptionist", "therapist", "at", "supervisor"] },
-  { id: "pacientes", rotulo: "Pacientes", to: "/clinica/pacientes", papeis: ["coordinator", "receptionist", "therapist", "at", "supervisor", "billing"] },
-  { id: "convenios", rotulo: "Convênios", to: "/clinica/financeiro", papeis: ["coordinator", "billing"] },
-  { id: "avaliacoes", rotulo: "Avaliações", to: "/clinica/avaliacoes", papeis: ["coordinator", "therapist"] },
+  {
+    id: "hoje",
+    rotulo: "Hoje",
+    to: "/clinica",
+    papeis: ["coordinator", "receptionist", "therapist", "at", "supervisor"],
+  },
+  {
+    id: "agenda",
+    rotulo: "Agenda",
+    to: "/clinica/agenda",
+    papeis: ["coordinator", "receptionist", "therapist", "at", "supervisor"],
+  },
+  {
+    id: "pacientes",
+    rotulo: "Pacientes",
+    to: "/clinica/pacientes",
+    papeis: ["coordinator", "receptionist", "therapist", "at", "supervisor", "billing"],
+  },
+  {
+    id: "convenios",
+    rotulo: "Convênios",
+    to: "/clinica/financeiro",
+    papeis: ["coordinator", "billing"],
+  },
+  {
+    id: "avaliacoes",
+    rotulo: "Avaliações",
+    to: "/clinica/avaliacoes",
+    papeis: ["coordinator", "therapist"],
+  },
   { id: "equipe", rotulo: "Equipe", to: "/clinica/equipe", papeis: ["coordinator"] },
-  { id: "configuracoes", rotulo: "Configurações", to: "/clinica/configuracoes", papeis: ["coordinator"] },
+  {
+    id: "configuracoes",
+    rotulo: "Configurações",
+    to: "/clinica/configuracoes",
+    papeis: ["coordinator"],
+  },
 ];
 
 export function menuDoPapel(papel: PapelClinica | null): ItemMenu[] {
@@ -70,7 +100,9 @@ export function menuDoPapel(papel: PapelClinica | null): ItemMenu[] {
 /** Barra inferior do celular: até 4 itens; o resto vai para "Mais" (T1). */
 export function barraInferior(papel: PapelClinica | null): { fixos: ItemMenu[]; mais: ItemMenu[] } {
   const itens = menuDoPapel(papel);
-  const fixos = itens.filter((i) => i.id === "hoje" || i.id === "agenda" || i.id === "pacientes").slice(0, 3);
+  const fixos = itens
+    .filter((i) => i.id === "hoje" || i.id === "agenda" || i.id === "pacientes")
+    .slice(0, 3);
   const mais = itens.filter((i) => !fixos.includes(i));
   return { fixos, mais };
 }
@@ -87,11 +119,15 @@ const ROTAS_EXTRAS: { prefixo: string; papeis: readonly PapelClinica[] }[] = [
 export function podeAbrir(papel: PapelClinica | null, pathname: string): boolean {
   if (!papel) return false;
   const caminho = pathname.replace(/\/+$/, "") || "/clinica";
-  const extra = ROTAS_EXTRAS.find((r) => caminho === r.prefixo || caminho.startsWith(r.prefixo + "/"));
+  const extra = ROTAS_EXTRAS.find(
+    (r) => caminho === r.prefixo || caminho.startsWith(r.prefixo + "/"),
+  );
   if (extra) return extra.papeis.includes(papel);
   // Item de menu mais específico que casa com o caminho.
   const candidatos = ITENS_MENU.filter((i) =>
-    i.to === "/clinica" ? caminho === "/clinica" : caminho === i.to || caminho.startsWith(i.to + "/"),
+    i.to === "/clinica"
+      ? caminho === "/clinica"
+      : caminho === i.to || caminho.startsWith(i.to + "/"),
   ).sort((a, b) => b.to.length - a.to.length);
   if (candidatos.length === 0) return papel === "coordinator";
   return candidatos[0].papeis.includes(papel);
@@ -99,11 +135,15 @@ export function podeAbrir(papel: PapelClinica | null, pathname: string): boolean
 
 export function itemAtivo(item: ItemMenu, pathname: string): boolean {
   const caminho = pathname.replace(/\/+$/, "") || "/clinica";
-  return item.to === "/clinica" ? caminho === "/clinica" : caminho === item.to || caminho.startsWith(item.to + "/");
+  return item.to === "/clinica"
+    ? caminho === "/clinica"
+    : caminho === item.to || caminho.startsWith(item.to + "/");
 }
 
 /** Para onde a pessoa da clínica vai ao entrar (T1, matriz 3.3). */
-export function destinoAoEntrar(papel: PapelClinica | null): "/clinica" | "/clinica/financeiro" | "/dashboard" {
+export function destinoAoEntrar(
+  papel: PapelClinica | null,
+): "/clinica" | "/clinica/financeiro" | "/dashboard" {
   if (!papel) return "/dashboard";
   if (papel === "billing") return "/clinica/financeiro";
   return "/clinica";
@@ -116,7 +156,9 @@ export const pode = {
   agendar: (p: PapelClinica | null) => p === "coordinator" || p === "receptionist",
   /** Presença: todos que atendem; terapeuta e AT só nas próprias sessões (T9). */
   marcarPresenca: (p: PapelClinica | null, ehDaPessoa: boolean) =>
-    p === "coordinator" || p === "receptionist" || ((p === "therapist" || p === "at") && ehDaPessoa),
+    p === "coordinator" ||
+    p === "receptionist" ||
+    ((p === "therapist" || p === "at") && ehDaPessoa),
   /** Ver a agenda inteira da clínica (T7). */
   verAgendaToda: (p: PapelClinica | null) => p === "coordinator" || p === "receptionist",
   /** Cadastrar, editar e arquivar paciente (T3/T4). */

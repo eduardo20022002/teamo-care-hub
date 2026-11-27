@@ -11,7 +11,10 @@ export function SemPermissao({ papel }: { papel: PapelClinica | null }) {
       className="mx-auto mt-10 flex max-w-md flex-col items-center gap-4 rounded-xl bg-white px-6 py-8 text-center"
       style={{ border: "0.5px solid #E5E7EB" }}
     >
-      <div className="flex h-12 w-12 items-center justify-center rounded-full" style={{ background: "#EEF2FF" }}>
+      <div
+        className="flex h-12 w-12 items-center justify-center rounded-full"
+        style={{ background: "#EEF2FF" }}
+      >
         <Lock size={22} color="#4F46E5" aria-hidden="true" />
       </div>
       <h1 id="sem-permissao-titulo" className="text-lg font-bold text-gray-900">
@@ -57,7 +60,11 @@ export function NaoEncontrado() {
 /** Erro de carga: nunca parece vazio (2.2). */
 export function ErroDeCarga({ oque, onTentar }: { oque: string; onTentar: () => void }) {
   return (
-    <div role="alert" className="flex flex-col gap-3 rounded-xl px-4 py-4" style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}>
+    <div
+      role="alert"
+      className="flex flex-col gap-3 rounded-xl px-4 py-4"
+      style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}
+    >
       <p className="text-base" style={{ color: "#92400E" }}>
         Não conseguimos carregar {oque}. Isso não quer dizer que esteja vazio. Tente de novo.
       </p>

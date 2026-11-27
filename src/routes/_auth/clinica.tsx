@@ -9,7 +9,12 @@ import { toast } from "sonner";
 import { useClinicaAtual } from "@/components/clinica/fatia1/useClinicaAtual";
 import { ClinicBottomNav } from "@/components/clinica/fatia1/ClinicBottomNav";
 import { SemPermissao, ErroDeCarga } from "@/components/clinica/fatia1/SemPermissao";
-import { itemAtivo, menuDoPapel, NOME_DO_PAPEL, podeAbrir } from "@/components/clinica/fatia1/papeis";
+import {
+  itemAtivo,
+  menuDoPapel,
+  NOME_DO_PAPEL,
+  podeAbrir,
+} from "@/components/clinica/fatia1/papeis";
 
 const HEADER_GRADIENT = "linear-gradient(to right, #4F46E5, #7C3AED, #EC4899)";
 
@@ -91,7 +96,11 @@ function ClinicLayout() {
         className="fixed top-0 left-0 right-0 z-50 flex items-center gap-4 px-4 md:px-6"
         style={{ height: 56, background: HEADER_GRADIENT }}
       >
-        <Link to="/clinica" className="flex min-h-11 shrink-0 items-center gap-2" aria-label={`TEAmo Clínica, ${clinica.name}: ir para Hoje`}>
+        <Link
+          to="/clinica"
+          className="flex min-h-11 shrink-0 items-center gap-2"
+          aria-label={`TEAmo Clínica, ${clinica.name}: ir para Hoje`}
+        >
           <span className="text-white font-extrabold text-lg tracking-tight">TEAmo</span>
           <span
             className="text-xs font-semibold uppercase tracking-widest px-2 py-0.5 rounded"
@@ -155,7 +164,9 @@ function ClinicLayout() {
                 <div className="px-4 py-3 border-b border-gray-100">
                   <p className="text-sm font-semibold text-gray-900 truncate">{displayName}</p>
                   <p className="text-sm text-gray-700 truncate mt-0.5">{clinica.name}</p>
-                  {papel && <p className="text-sm text-gray-700 mt-0.5">Acesso: {NOME_DO_PAPEL[papel]}</p>}
+                  {papel && (
+                    <p className="text-sm text-gray-700 mt-0.5">Acesso: {NOME_DO_PAPEL[papel]}</p>
+                  )}
                 </div>
                 {ehCoordenacao && (
                   <>

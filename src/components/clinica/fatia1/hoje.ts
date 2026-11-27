@@ -48,20 +48,37 @@ export function contarHoje(sessoes: SessaoContavel[], hoje: string, agora: strin
   let aguardandoPlano = 0;
   for (const s of sessoes) {
     if (s.status !== "agendada") continue;
-    if (s.session_date === hoje && (s.family_confirmation ?? "pendente") === "pendente") semConfirmacao++;
-    if (s.session_date < hoje || (s.session_date === hoje && s.start_time.slice(0, 5) <= agora)) presencaAMarcar++;
-    if (s.session_date >= hoje && (s.coverage_status === "sem_cobertura" || s.coverage_status === "pendente_autorizacao")) aguardandoPlano++;
+    if (s.session_date === hoje && (s.family_confirmation ?? "pendente") === "pendente")
+      semConfirmacao++;
+    if (s.session_date < hoje || (s.session_date === hoje && s.start_time.slice(0, 5) <= agora))
+      presencaAMarcar++;
+    if (
+      s.session_date >= hoje &&
+      (s.coverage_status === "sem_cobertura" || s.coverage_status === "pendente_autorizacao")
+    )
+      aguardandoPlano++;
   }
   return { semConfirmacao, presencaAMarcar, aguardandoPlano };
 }
 
-export function sessoesDoDia<T extends { session_date: string; start_time: string; status: string }>(sessoes: T[], dia: string): T[] {
+export function sessoesDoDia<
+  T extends { session_date: string; start_time: string; status: string },
+>(sessoes: T[], dia: string): T[] {
   return sessoes
-    .filter((s) => s.session_date === dia && s.status !== "cancelada_clinica" && s.status !== "cancelada_terapeuta")
+    .filter(
+      (s) =>
+        s.session_date === dia &&
+        s.status !== "cancelada_clinica" &&
+        s.status !== "cancelada_terapeuta",
+    )
     .sort((a, b) => a.start_time.localeCompare(b.start_time));
 }
 
 /** "Sem confirmação: 3 sessões" (nome completo para o leitor de tela). */
-export function nomeDaContagem(rotulo: string, n: number, unidade: [string, string] = ["sessão", "sessões"]): string {
+export function nomeDaContagem(
+  rotulo: string,
+  n: number,
+  unidade: [string, string] = ["sessão", "sessões"],
+): string {
   return `${rotulo}: ${n} ${n === 1 ? unidade[0] : unidade[1]}`;
 }

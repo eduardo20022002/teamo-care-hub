@@ -39,7 +39,10 @@ export function useAlterarStatus(): AlterarStatus {
   return async (input) => {
     // Os campos de motivo vão junto: hoje o validador da ServerFn os descarta;
     // com a ServerFn da parte A eles passam a ser gravados (ver LEIA-ME).
-    const data = { ...input } as { sessionId: string; status: Exclude<StatusSessao, "cancelada_terapeuta"> };
+    const data = { ...input } as {
+      sessionId: string;
+      status: Exclude<StatusSessao, "cancelada_terapeuta">;
+    };
     return update({ data, headers: await authHeaders() });
   };
 }
@@ -65,9 +68,12 @@ export function PresencaAcoes({
   const [erro, setErro] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   const marcar = async (marca: MarcaPresenca) => {
     setErro("");
@@ -104,7 +110,9 @@ export function PresencaAcoes({
       res = { ok: false };
     }
     if (!res.ok) {
-      setFase(anterior.tipo === "marcado" ? { ...anterior, podeDesfazer: false } : { tipo: "pronto" });
+      setFase(
+        anterior.tipo === "marcado" ? { ...anterior, podeDesfazer: false } : { tipo: "pronto" },
+      );
       setErro("Não conseguimos desfazer. Abra a sessão e use Corrigir presença.");
       return;
     }
@@ -146,16 +154,32 @@ export function PresencaAcoes({
 
       {fase.tipo === "perguntando" && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-base font-medium text-gray-900">A família avisou antes?</legend>
+          <legend className="mb-1 text-base font-medium text-gray-900">
+            A família avisou antes?
+          </legend>
           <div className="flex gap-2">
-            <button type="button" className={`${botao} bg-white text-gray-900`} style={{ border: "1px solid #8A9199" }} onClick={() => void marcar("faltou_avisou")}>
+            <button
+              type="button"
+              className={`${botao} bg-white text-gray-900`}
+              style={{ border: "1px solid #8A9199" }}
+              onClick={() => void marcar("faltou_avisou")}
+            >
               Sim, avisou
             </button>
-            <button type="button" className={`${botao} bg-white text-gray-900`} style={{ border: "1px solid #8A9199" }} onClick={() => void marcar("faltou_sem_aviso")}>
+            <button
+              type="button"
+              className={`${botao} bg-white text-gray-900`}
+              style={{ border: "1px solid #8A9199" }}
+              onClick={() => void marcar("faltou_sem_aviso")}
+            >
               Não avisou
             </button>
           </div>
-          <button type="button" className="min-h-11 text-base font-medium text-indigo-700 underline" onClick={() => setFase({ tipo: "pronto" })}>
+          <button
+            type="button"
+            className="min-h-11 text-base font-medium text-indigo-700 underline"
+            onClick={() => setFase({ tipo: "pronto" })}
+          >
             Voltar
           </button>
         </fieldset>
@@ -171,7 +195,11 @@ export function PresencaAcoes({
         <div className="flex min-h-11 items-center gap-3">
           <span
             className="inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold"
-            style={fase.marca === "veio" ? { background: "#DCFCE7", color: "#15803D" } : { background: "#FFFBEB", color: "#B45309" }}
+            style={
+              fase.marca === "veio"
+                ? { background: "#DCFCE7", color: "#15803D" }
+                : { background: "#FFFBEB", color: "#B45309" }
+            }
           >
             {STATUS_CLINICA[statusDaMarca(fase.marca)]}
           </span>

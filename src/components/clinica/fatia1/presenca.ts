@@ -8,7 +8,11 @@ export const DESFAZER_MS = 10_000;
 export type MarcaPresenca = "veio" | "faltou_avisou" | "faltou_sem_aviso";
 
 export function statusDaMarca(m: MarcaPresenca): StatusSessao {
-  return m === "veio" ? "realizada" : m === "faltou_avisou" ? "falta_justificada" : "falta_nao_justificada";
+  return m === "veio"
+    ? "realizada"
+    : m === "faltou_avisou"
+      ? "falta_justificada"
+      : "falta_nao_justificada";
 }
 
 /**
@@ -16,19 +20,28 @@ export function statusDaMarca(m: MarcaPresenca): StatusSessao {
  * exige absence_reason_code em toda falta nova; "sem_aviso" quando a família
  * não avisou e "outro" quando avisou sem dizer o motivo pelo app.
  */
-export function motivoDaMarca(m: MarcaPresenca): { absenceReasonCode: string; absenceNotifiedBy: string | null } | null {
+export function motivoDaMarca(
+  m: MarcaPresenca,
+): { absenceReasonCode: string; absenceNotifiedBy: string | null } | null {
   if (m === "veio") return null;
   if (m === "faltou_sem_aviso") return { absenceReasonCode: "sem_aviso", absenceNotifiedBy: null };
   return { absenceReasonCode: "outro", absenceNotifiedBy: "familia" };
 }
 
 /** Os botões só aparecem em sessão de hoje ou do passado, ainda agendada. */
-export function mostraBotoesDePresenca(s: { session_date: string; status: string }, hoje: string): boolean {
+export function mostraBotoesDePresenca(
+  s: { session_date: string; status: string },
+  hoje: string,
+): boolean {
   return s.status === "agendada" && s.session_date <= hoje;
 }
 
 /** Sessão de mais de 7 dias atrás sem presença: etiqueta âmbar e entra na contagem do Hoje. */
-export function presencaAtrasada(s: { session_date: string; status: string }, hoje: string, limite: string): boolean {
+export function presencaAtrasada(
+  s: { session_date: string; status: string },
+  hoje: string,
+  limite: string,
+): boolean {
   return s.status === "agendada" && s.session_date < hoje && s.session_date <= limite;
 }
 

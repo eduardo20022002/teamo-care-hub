@@ -18,7 +18,10 @@ export const STATUS_CLINICA: Record<StatusSessao, string> = {
   cancelada_terapeuta: "Cancelada pela clínica",
 };
 
-export const STATUS_CANCELADOS: readonly StatusSessao[] = ["cancelada_clinica", "cancelada_terapeuta"];
+export const STATUS_CANCELADOS: readonly StatusSessao[] = [
+  "cancelada_clinica",
+  "cancelada_terapeuta",
+];
 
 export type LocalSessao = "clinica" | "domicilio" | "escola" | "online";
 
@@ -52,9 +55,12 @@ export const ESPECIALIDADE_ROTULO: Record<Especialidade, string> = {
   outra: "Outra",
 };
 
-export const ESPECIALIDADES: readonly Especialidade[] = Object.keys(ESPECIALIDADE_ROTULO) as Especialidade[];
+export const ESPECIALIDADES: readonly Especialidade[] = Object.keys(
+  ESPECIALIDADE_ROTULO,
+) as Especialidade[];
 
-export type TipoSessao = "terapeutica" | "avaliacao" | "devolutiva" | "reposicao" | "orientacao_pais";
+export type TipoSessao =
+  "terapeutica" | "avaliacao" | "devolutiva" | "reposicao" | "orientacao_pais";
 
 export const TIPO_SESSAO_ROTULO: Record<TipoSessao, string> = {
   terapeutica: "Terapia",
@@ -65,11 +71,7 @@ export const TIPO_SESSAO_ROTULO: Record<TipoSessao, string> = {
 };
 
 export type SituacaoCobertura =
-  | "nao_verificada"
-  | "coberta"
-  | "sem_cobertura"
-  | "particular"
-  | "pendente_autorizacao";
+  "nao_verificada" | "coberta" | "sem_cobertura" | "particular" | "pendente_autorizacao";
 
 /** Etiqueta da cobertura na agenda e no Hoje. null = não mostra etiqueta. */
 export const COBERTURA_ETIQUETA: Record<SituacaoCobertura, string | null> = {
@@ -91,6 +93,30 @@ export const FORMA_PAGAMENTO_ROTULO: Record<FormaPagamento, string> = {
 
 export const DURACOES_MIN = [30, 40, 45, 50, 60, 90, 120, 180] as const;
 
-export const DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"] as const;
-export const DIAS_SEMANA_PLURAL = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"] as const;
-export const DIAS_SEMANA_TITULO = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"] as const;
+export const DIAS_SEMANA = [
+  "domingo",
+  "segunda",
+  "terça",
+  "quarta",
+  "quinta",
+  "sexta",
+  "sábado",
+] as const;
+export const DIAS_SEMANA_PLURAL = [
+  "domingos",
+  "segundas",
+  "terças",
+  "quartas",
+  "quintas",
+  "sextas",
+  "sábados",
+] as const;
+export const DIAS_SEMANA_TITULO = [
+  "Domingo",
+  "Segunda",
+  "Terça",
+  "Quarta",
+  "Quinta",
+  "Sexta",
+  "Sábado",
+] as const;

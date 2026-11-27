@@ -36,10 +36,18 @@ export function useMembros(clinicId: string) {
     enabled: !!clinicId,
     staleTime: 60_000,
     queryFn: async (): Promise<Membro[]> => {
-      const rows = (await list({ data: { clinicId }, headers: await authHeaders() })) as unknown as MembroBruto[];
+      const rows = (await list({
+        data: { clinicId },
+        headers: await authHeaders(),
+      })) as unknown as MembroBruto[];
       return rows
         .filter((m) => m.joined_at !== null)
-        .map((m) => ({ userId: m.user_id, nome: nomeDoMembro(m), papel: m.role, especialidade: m.specialty ?? null }));
+        .map((m) => ({
+          userId: m.user_id,
+          nome: nomeDoMembro(m),
+          papel: m.role,
+          especialidade: m.specialty ?? null,
+        }));
     },
   });
 }
@@ -87,7 +95,14 @@ export function useSessoesIntervalo(
       const blocos = Math.max(1, Math.ceil(dias / 7));
       const respostas = await Promise.all(
         Array.from({ length: blocos }, (_, i) =>
-          list({ data: { clinicId, weekStart: addDaysISO(inicio, 7 * i), therapistId: opts.therapistId ?? null }, headers }),
+          list({
+            data: {
+              clinicId,
+              weekStart: addDaysISO(inicio, 7 * i),
+              therapistId: opts.therapistId ?? null,
+            },
+            headers,
+          }),
         ),
       );
       const fim = addDaysISO(inicio, dias - 1);

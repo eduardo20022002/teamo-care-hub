@@ -35,7 +35,10 @@ export function ClinicBottomNav({
         className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <ul className="grid h-14" style={{ gridTemplateColumns: `repeat(${fixos.length + 1}, minmax(0, 1fr))` }}>
+        <ul
+          className="grid h-14"
+          style={{ gridTemplateColumns: `repeat(${fixos.length + 1}, minmax(0, 1fr))` }}
+        >
           {fixos.map((item) => {
             const Icone = ICONES[item.id] ?? Home;
             const ativo = itemAtivo(item, pathname);
