@@ -9,13 +9,18 @@ LANGUAGE sql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+  -- Correção E2 (27/11/2026): a versão anterior agrupava por um alias de
+  -- função set-returning (GROUP BY diagnosis), o que falha num banco limpo
+  -- e impedia recriar o schema do zero (doc 22, achado N9). A expansão do
+  -- array vai para um LATERAL; o resultado (diagnóstico, contagem) é o mesmo.
   SELECT
-    jsonb_array_elements_text(diagnoses) AS diagnosis,
-    COUNT(*)                             AS count
-  FROM public.children
-  WHERE jsonb_array_length(diagnoses) > 0
-  GROUP BY diagnosis
-  ORDER BY count DESC
+    d.diag      AS diagnosis,
+    COUNT(*)    AS count
+  FROM public.children c
+  CROSS JOIN LATERAL jsonb_array_elements_text(c.diagnoses) AS d(diag)
+  WHERE jsonb_typeof(c.diagnoses) = 'array'
+  GROUP BY d.diag
+  ORDER BY COUNT(*) DESC, d.diag
   LIMIT 10;
 $$;
 
