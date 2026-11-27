@@ -23,6 +23,7 @@
 //   supabase functions deploy campaign-dispatch --project-ref oguqnqdqqqzvfrdztykz
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { timingSafeEqualStr } from "../_shared/internal-auth.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -290,7 +291,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST" && req.method !== "GET") {
     return new Response("Method not allowed", { status: 405 });
   }
-  if (!CRON_TOKEN || req.headers.get("x-campaign-token") !== CRON_TOKEN) {
+  // #94: comparação em tempo constante do segredo do cron.
+  const presented = req.headers.get("x-campaign-token");
+  if (!CRON_TOKEN || !presented || !(await timingSafeEqualStr(presented, CRON_TOKEN))) {
     return new Response("Unauthorized", { status: 401 });
   }
 
