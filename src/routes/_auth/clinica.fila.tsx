@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useClinicPlan } from "@/services/subscription.service";
 import { useUpgrade } from "@/components/premium/PremiumGate";
 import { UsageBar } from "@/components/premium/UsageBar";
+import { parseISODateLocal } from "@/lib/date";
 import {
   QUEUE_MODALIDADE_LABELS,
   QUEUE_TIER_LABELS,
@@ -72,7 +73,7 @@ function StatusBadge({ status }: { status: QueueStatus }) {
 // ─── Utilitários ──────────────────────────────────────────────────────────────
 
 function calcAge(birthdate: string): string {
-  const birth = new Date(birthdate);
+  const birth = parseISODateLocal(birthdate);
   const now = new Date();
   const years = now.getFullYear() - birth.getFullYear();
   const months = now.getMonth() - birth.getMonth();

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { useCreatePatientWithGuardians, usePatients } from "@/services/therapist.service";
 import { usePlan } from "@/services/subscription.service";
+import { todayISODate } from "@/lib/date";
 import { useUpgrade } from "@/components/premium/PremiumGate";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 
@@ -224,7 +225,7 @@ function NovoPackientePage() {
               type="date"
               value={birthDate}
               onChange={(e) => setBirthDate(e.target.value)}
-              max={new Date().toISOString().split("T")[0]}
+              max={todayISODate()}
               className={inputClasses()}
             />
           </div>

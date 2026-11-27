@@ -17,6 +17,7 @@ import {
   clinicResourceCount,
 } from "@/lib/subscription.server";
 import { CLINIC_LIMITS } from "@/lib/plan-limits";
+import { addDaysISO, todayISODate } from "@/lib/date";
 import type { EvaluationReport, PatientProfile, ClinicFormToken } from "@/types/clinic-evaluation";
 
 // ─── createEvaluationReportServer ────────────────────────────────────────────
@@ -703,8 +704,8 @@ export const approvePatientProfileServer = createServerFn({ method: "POST" })
         patient_profile_id:   data.profileId,
         insurance_plan:       insuranceData.plano ?? "A definir",
         authorization_number: insuranceData.autorizacao ?? "Pendente",
-        valid_from:           new Date().toISOString().split("T")[0],
-        valid_until:          new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
+        valid_from:           todayISODate(),
+        valid_until:          addDaysISO(todayISODate(), 90),
         sessions_authorized:  96,
         status:               "ativa",
         created_by:           userId,

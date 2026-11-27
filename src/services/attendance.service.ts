@@ -12,6 +12,7 @@ import type {
   RecordShift,
 } from "@/lib/validation";
 import { deleteAllRecordAttachments } from "./attachments.service";
+import { addDaysISO, todayISODate } from "@/lib/date";
 
 export interface AttendanceRecordWithRelations extends AttendanceRecord {
   child: { id: string; name: string } | null;
@@ -40,13 +41,9 @@ export async function listAttendanceRecords(opts?: {
   from?: string;
   to?: string;
 }): Promise<AttendanceRecordWithRelations[]> {
-  const now = new Date();
-  const from =
-    opts?.from ??
-    new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-  const to = opts?.to ?? now.toISOString().slice(0, 10);
+  const today = todayISODate();
+  const from = opts?.from ?? addDaysISO(today, -180);
+  const to = opts?.to ?? today;
   const { data, error } = await supabase
     .from("attendance_records")
     .select(SELECT_WITH_RELATIONS)
@@ -120,13 +117,9 @@ export async function listDiaryRecords(opts?: {
   from?: string;
   to?: string;
 }): Promise<DiaryRecordWithRelations[]> {
-  const now = new Date();
-  const from =
-    opts?.from ??
-    new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-  const to = opts?.to ?? now.toISOString().slice(0, 10);
+  const today = todayISODate();
+  const from = opts?.from ?? addDaysISO(today, -180);
+  const to = opts?.to ?? today;
   const { data, error } = await supabase
     .from("attendance_records")
     .select(SELECT_WITH_RELATIONS)

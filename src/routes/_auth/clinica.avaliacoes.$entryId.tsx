@@ -18,6 +18,7 @@ import {
 import { getQueueEntryServer } from "@/lib/queue.functions";
 import { getMyClinicServer } from "@/lib/clinic.functions";
 import { authHeaders } from "@/lib/auth-headers";
+import { isoDateInTimeZone } from "@/lib/date";
 import {
   EVALUATION_INSTRUMENTS,
   VBMAPP_DOMAINS_LABELS,
@@ -410,7 +411,7 @@ function ClinicAvaliacoesEntryPage() {
           style={{ border: "0.5px solid #E5E7EB", background: "#F0FDF4" }}>
           <CheckCircle2 size={20} color="#16A34A" />
           <div className="flex-1">
-            <p className="text-sm font-medium text-gray-900">Relatório finalizado em {report?.finalized_at?.slice(0, 10)}</p>
+            <p className="text-sm font-medium text-gray-900">Relatório finalizado em {isoDateInTimeZone(report?.finalized_at ?? "")}</p>
             <p className="text-xs text-gray-500">Agora você pode enviar o Form 3 para a família preencher o cadastro completo.</p>
           </div>
           {clinicId && (

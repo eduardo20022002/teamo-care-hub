@@ -20,6 +20,7 @@ import { createAgendaEvent } from "@/services/agenda/events.service";
 import { upsertNotificationPrefs } from "@/services/agenda/prefs.service";
 import type { AgendaEventInput } from "@/lib/agenda/validation";
 import { defaultTypeData } from "@/lib/agenda/defaults";
+import { parseISODateLocal, todayISODate, toLocalISODate } from "@/lib/date";
 
 export const Route = createFileRoute("/_auth/agenda_/onboarding")({
   head: () => ({ meta: [{ title: "Agenda · Tutorial — TEAmo" }] }),
@@ -959,22 +960,23 @@ function StepReminders({
 // Helpers
 // ============================================================
 function nextOccurrenceForRoutine(profile: RoutineProfile): string {
-  const today = new Date();
+  // "Hoje" no fuso do app, como Date de calendário local (meia-noite) para usar getDay/setDate.
+  const today = parseISODateLocal(todayISODate());
   if (profile.freq === "daily") {
-    return today.toISOString().slice(0, 10);
+    return toLocalISODate(today);
   }
   if (profile.freq === "weekly" || profile.freq === "biweekly") {
     if (profile.daysOfWeek.length === 0) {
-      return today.toISOString().slice(0, 10);
+      return toLocalISODate(today);
     }
     // Próxima ocorrência a partir de hoje em qualquer dia da semana selecionado
     for (let offset = 0; offset < 14; offset++) {
       const d = new Date(today);
       d.setDate(today.getDate() + offset);
       if (profile.daysOfWeek.includes(d.getDay())) {
-        return d.toISOString().slice(0, 10);
+        return toLocalISODate(d);
       }
     }
   }
-  return today.toISOString().slice(0, 10);
+  return toLocalISODate(today);
 }

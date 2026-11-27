@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Stethoscope, ChevronRight, Loader2, Calendar } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { useMyTherapistAccesses } from "@/services/therapist.service";
+import { parseISODateLocal } from "@/lib/date";
 
 export const Route = createFileRoute("/_auth/meu-terapeuta")({
   head: () => ({ meta: [{ title: "Meu Terapeuta — TEAmo" }] }),
@@ -14,7 +15,7 @@ const TEAL_BORDER = "#CCFBF1";
 
 function calcAge(birthDate: string): string {
   const today = new Date();
-  const bd = new Date(birthDate);
+  const bd = parseISODateLocal(birthDate);
   let age = today.getFullYear() - bd.getFullYear();
   const m = today.getMonth() - bd.getMonth();
   if (m < 0 || (m === 0 && today.getDate() < bd.getDate())) age--;

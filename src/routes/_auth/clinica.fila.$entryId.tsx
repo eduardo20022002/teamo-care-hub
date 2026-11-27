@@ -12,6 +12,7 @@ import { getQueueEntryServer, adjustQueueTierServer } from "@/lib/queue.function
 import { getMyClinicServer } from "@/lib/clinic.functions";
 import { sendForm2Server } from "@/lib/clinic-evaluation.functions";
 import { authHeaders } from "@/lib/auth-headers";
+import { parseISODateLocal } from "@/lib/date";
 import {
   QUEUE_TIER_LABELS,
   QUEUE_MODALIDADE_LABELS,
@@ -488,7 +489,7 @@ function FilaCasoPage() {
   const scoreTime = Math.min(dias / 180 * 100, 100);
 
   const age = (() => {
-    const birth = new Date(entry.child_birthdate);
+    const birth = parseISODateLocal(entry.child_birthdate);
     const now = new Date();
     const totalMonths = (now.getFullYear() - birth.getFullYear()) * 12 + (now.getMonth() - birth.getMonth());
     const y = Math.floor(totalMonths / 12);

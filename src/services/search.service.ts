@@ -3,6 +3,7 @@ import { listProfessionals } from "./professionals.service";
 import { listAllDocuments, normalizeForSearch, type UnifiedDocument } from "./documents.service";
 import { ATTENDANCE_CATEGORY_LABELS, type AttendanceCategoryValue } from "@/lib/validation";
 import type { Professional } from "@/types/database";
+import { isoDateInTimeZone } from "@/lib/date";
 
 export type SearchKind = "record" | "professional" | "document";
 
@@ -48,8 +49,8 @@ function truncate(s: string, max = 80): string {
 }
 
 function dateInRange(date: string, from?: string, to?: string): boolean {
-  // Compara apenas a parte YYYY-MM-DD
-  const d = date.slice(0, 10);
+  // Compara apenas a parte YYYY-MM-DD (timestamps convertidos para a data de São Paulo)
+  const d = isoDateInTimeZone(date);
   if (from && d < from) return false;
   if (to && d > to) return false;
   return true;

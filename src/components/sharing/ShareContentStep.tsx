@@ -19,6 +19,7 @@ import { normalizeForSearch, type UnifiedDocument } from "@/services/documents.s
 import type { DiaryRecordWithRelations } from "@/services/attendance.service";
 import { CATEGORIES } from "@/components/documents/AddChildDocumentDialog";
 import { formatDateBR, formatFileSize } from "@/lib/formatters";
+import { isoDateInTimeZone } from "@/lib/date";
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -623,7 +624,7 @@ export function ShareContentStep({
                         )}
                         <span className="text-[10px] text-muted-foreground">
                           {d.child_name} · {formatFileSize(d.size_bytes)} ·{" "}
-                          {formatDateBR(d.created_at.slice(0, 10))}
+                          {formatDateBR(isoDateInTimeZone(d.created_at))}
                         </span>
                       </div>
                     </div>

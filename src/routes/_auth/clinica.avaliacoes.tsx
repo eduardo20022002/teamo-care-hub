@@ -7,6 +7,7 @@ import { listEvaluationReportsServer } from "@/lib/clinic-evaluation.functions";
 import { listQueueEntriesServer } from "@/lib/queue.functions";
 import { getMyClinicServer } from "@/lib/clinic.functions";
 import { authHeaders } from "@/lib/auth-headers";
+import { isoDateInTimeZone } from "@/lib/date";
 import { EVALUATION_INSTRUMENTS, type EvaluationReport } from "@/types/clinic-evaluation";
 import { useClinicPlan } from "@/services/subscription.service";
 import { useUpgrade } from "@/components/premium/PremiumGate";
@@ -229,7 +230,7 @@ function ClinicAvaliacoesPage() {
                           )}
                         </div>
                         <p className="text-sm text-gray-500 mt-0.5">{entry.responsavel_nome}</p>
-                        <p className="text-xs text-gray-400 mt-1">Última atualização: {entry.updated_at.slice(0, 10)}</p>
+                        <p className="text-xs text-gray-400 mt-1">Última atualização: {isoDateInTimeZone(entry.updated_at)}</p>
                       </div>
                       <Link
                         to="/clinica/avaliacoes/$entryId"
@@ -285,7 +286,7 @@ function ClinicAvaliacoesPage() {
                         ) : <span className="text-gray-400 text-xs">—</span>}
                       </span>
                       <span className="w-20 text-center text-xs text-gray-500">
-                        {report.finalized_at?.slice(0, 10) ?? "—"}
+                        {report.finalized_at ? isoDateInTimeZone(report.finalized_at) : "—"}
                       </span>
                       <span className="w-24 text-center">{statusBadge(report.status)}</span>
                       <span className="w-24 text-center">

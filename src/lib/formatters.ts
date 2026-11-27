@@ -1,3 +1,5 @@
+import { APP_TIME_ZONE, parseISODateLocal } from "./date";
+
 const MONTHS_PT = [
   "janeiro",
   "fevereiro",
@@ -46,13 +48,18 @@ export function getInitial(name: string): string {
   return name.trim().charAt(0).toUpperCase() || "?";
 }
 
-/** Formata ISO timestamp ou "YYYY-MM-DD" como "23 de maio de 2026". */
+/**
+ * Formata ISO timestamp ou "YYYY-MM-DD" como "23 de maio de 2026".
+ * Só-data: dia civil (sem virar meia-noite UTC). Timestamp: data no fuso do app.
+ */
 export function formatDateLong(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString("pt-BR", {
+    const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso);
+    return parseISODateLocal(iso).toLocaleDateString("pt-BR", {
       day: "numeric",
       month: "long",
       year: "numeric",
+      ...(isDateOnly ? {} : { timeZone: APP_TIME_ZONE }),
     });
   } catch {
     return iso;

@@ -32,6 +32,7 @@ import {
   isTherapistPremium,
 } from "@/lib/subscription.server";
 import { THERAPIST_LIMITS } from "@/lib/plan-limits";
+import { todayISODate } from "@/lib/date";
 
 const APP_URL = appBaseUrl;
 
@@ -610,7 +611,7 @@ export const createPatientWithGuardiansServer = createServerFn({ method: "POST" 
       .insert({
         user_id:         userId,
         name:            data.name.trim(),
-        birth_date:      data.birthDate ?? new Date().toISOString().split("T")[0],
+        birth_date:      data.birthDate ?? todayISODate(),
         diagnoses:       data.diagnoses ?? [],
         created_by_type: "therapist",
         guardian_info:   data.guardians ?? [],

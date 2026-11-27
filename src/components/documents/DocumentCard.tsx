@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { FileText, Image as ImageIcon, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDateBR, formatFileSize } from "@/lib/formatters";
+import { isoDateInTimeZone } from "@/lib/date";
 import { getAttachmentSignedUrl } from "@/services/attachments.service";
 import { CategoryBadge } from "@/components/attendance/CategoryBadge";
 import type { UnifiedDocument } from "@/services/documents.service";
@@ -72,7 +73,7 @@ export function DocumentCard({ doc, onDelete, deleting }: Props) {
         </button>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
           {doc.child_name} · {formatFileSize(doc.size_bytes)} ·{" "}
-          {formatDateBR(doc.created_at.slice(0, 10))}
+          {formatDateBR(isoDateInTimeZone(doc.created_at))}
         </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {/* Categoria do documento da criança */}

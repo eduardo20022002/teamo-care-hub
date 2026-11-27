@@ -26,6 +26,7 @@ import {
   clinicResourceCount,
 } from "@/lib/subscription.server";
 import { CLINIC_LIMITS } from "@/lib/plan-limits";
+import { addDaysISO, todayISODate } from "@/lib/date";
 
 
 // ─── listClinicRoomsServer ───────────────────────────────────────────────────
@@ -285,10 +286,7 @@ export const listClinicSessionsServer = createServerFn({ method: "GET" })
     if (!sessAccess) return { ok: false, error: "Acesso negado." };
 
     // Compute week end (6 days after weekStart)
-    const start = new Date(data.weekStart);
-    const end   = new Date(start);
-    end.setDate(end.getDate() + 6);
-    const weekEnd = end.toISOString().slice(0, 10);
+    const weekEnd = addDaysISO(data.weekStart, 6);
 
     let query = supabaseAdmin
       .from("clinic_sessions")
@@ -407,9 +405,8 @@ export const registerTherapistAbsenceServer = createServerFn({ method: "POST" })
 
     // 3. Criar reposições
     const deadlineDays = data.replacementDeadlineDays ?? 45;
-    const deadline = new Date();
-    deadline.setDate(deadline.getDate() + deadlineDays);
-    const deadlineDate = deadline.toISOString().slice(0, 10);
+    // Prazo contado a partir do "hoje" de São Paulo (o servidor roda em UTC).
+    const deadlineDate = addDaysISO(todayISODate(), deadlineDays);
 
     let replacementsCreated = 0;
     if (sessions.length > 0) {

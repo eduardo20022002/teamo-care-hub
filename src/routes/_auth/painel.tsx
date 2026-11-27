@@ -35,6 +35,7 @@ import {
   getDiagnosticsStatsServer,
 } from "@/lib/analytics.functions";
 import { getLoginActivityServer, getAccessLogServer } from "@/lib/session-tracking.functions";
+import { parseISODateLocal } from "@/lib/date";
 import {
   Dialog,
   DialogContent,
@@ -906,7 +907,7 @@ function LoginActivitySection({ data }: { data: LoginActivityData }) {
                 height: `${Math.max(2, Math.round((d.count / maxDay) * 100))}%`,
                 background: d.count ? "#7C3AED" : "#E5E7EB",
               }}
-              title={`${new Date(d.date).toLocaleDateString("pt-BR")}: ${d.count} acesso(s)`}
+              title={`${parseISODateLocal(d.date).toLocaleDateString("pt-BR")}: ${d.count} acesso(s)`}
             />
           ))}
         </div>

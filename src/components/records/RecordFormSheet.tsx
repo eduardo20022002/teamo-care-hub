@@ -31,6 +31,7 @@ import {
   type RecordShift,
   type DiaryRecordInput,
 } from "@/lib/validation";
+import { todayISODate } from "@/lib/date";
 import { RecordTypeChip } from "./RecordTypeChip";
 import type { DiaryRecordWithRelations } from "@/services/attendance.service";
 import type { Child, Professional } from "@/types/database";
@@ -42,7 +43,7 @@ const BRAND_GRADIENT =
 const BRAND_SHADOW =
   "0 8px 18px -8px rgba(79,70,229,0.45), 0 3px 8px -3px rgba(236,72,153,0.25)";
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => todayISODate();
 
 // ─── Shared primitive components ─────────────────────────────────────────────
 

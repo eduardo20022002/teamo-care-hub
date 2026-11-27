@@ -4,6 +4,7 @@
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
+import { addDaysISO, isoDateInTimeZone, todayISODate } from "@/lib/date";
 
 export interface TrackEventPayload {
   userId: string;
@@ -553,7 +554,8 @@ function sessionDurationMs(startedAt: string, lastSeenAt: string, endedAt: strin
 export async function fetchLoginActivityData(): Promise<LoginActivityData> {
   const now = Date.now();
   const d30 = new Date(now - 30 * 86400_000).toISOString();
-  const startOfToday = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+  // Dias agregados no fuso de São Paulo (o servidor roda em UTC; ver src/lib/date.ts).
+  const todayKey = todayISODate(new Date(now));
 
   const testIds = await getTestUserIds();
 
@@ -586,12 +588,12 @@ export async function fetchLoginActivityData(): Promise<LoginActivityData> {
 
     const isActive = !endedAt && now - new Date(lastSeenAt).getTime() < ACTIVE_WINDOW_MS;
     if (isActive) activeNow++;
-    if (startedAt >= startOfToday) loginsToday++;
+    const key = isoDateInTimeZone(startedAt);
+    if (key === todayKey) loginsToday++;
     durationSum += sessionDurationMs(startedAt, lastSeenAt, endedAt);
 
     const d = new Date(startedAt);
     peakHours[d.getDay()][d.getHours()]++;
-    const key = d.toISOString().slice(0, 10);
     perDay.set(key, (perDay.get(key) ?? 0) + 1);
   }
 
@@ -602,7 +604,7 @@ export async function fetchLoginActivityData(): Promise<LoginActivityData> {
   // Série de 30 dias preenchida (inclui dias sem login = 0).
   const loginsPerDay: { date: string; count: number }[] = [];
   for (let i = 29; i >= 0; i--) {
-    const key = new Date(now - i * 86400_000).toISOString().slice(0, 10);
+    const key = addDaysISO(todayKey, -i);
     loginsPerDay.push({ date: key, count: perDay.get(key) ?? 0 });
   }
 
