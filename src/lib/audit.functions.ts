@@ -1,8 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/logger";
 import type { Json } from "@/integrations/supabase/types";
+import { rateLimit, getClientIp } from "@/server/rate-limit";
+import { resolveAuditUserId } from "@/lib/audit-evidence.server";
 
 const ALLOWED_EVENTS = [
   "auth.signup_success",
@@ -13,7 +16,9 @@ const ALLOWED_EVENTS = [
 ] as const;
 
 const logAuthEventSchema = z.object({
-  userId: z.string().uuid().nullable(),
+  // Mantido por compatibilidade com o cliente, mas IGNORADO (#74): o usuário do
+  // evento vem do token verificado da requisição.
+  userId: z.string().uuid().nullable().optional(),
   eventType: z.enum(ALLOWED_EVENTS),
   // Free-form metadata is bounded and stripped of obviously sensitive keys.
   metadata: z.record(z.string(), z.unknown()).optional().default({}),
@@ -38,19 +43,27 @@ function sanitizeMetadata(meta: Record<string, unknown>): Record<string, unknown
 }
 
 /**
- * Server-only audit log insert. The client cannot bypass this — RLS denies
- * authenticated INSERTs to audit_logs (see migration 20260514000000).
+ * Server-only audit log insert. RLS nega INSERT autenticado em audit_logs, mas
+ * esta ServerFn é pública: por isso (#74) ela tem rate limit por IP e grava como
+ * user_id apenas o usuário do token verificado da própria requisição.
  */
 export const logAuthEventServer = createServerFn({ method: "POST" })
   .inputValidator((data) => logAuthEventSchema.parse(data))
   .handler(async ({ data }) => {
+    const request = getRequest();
+    const ip = request ? getClientIp(request) : "unknown";
+    if (!rateLimit(`audit:${ip}`, 20, 60_000).allowed) {
+      return { ok: false as const, error: "rate_limited" };
+    }
+    const userId = await resolveAuditUserId(request?.headers.get("authorization") ?? null);
+
     const metadata = sanitizeMetadata(data.metadata);
     if (Object.keys(metadata).length > 32) {
       // Cap metadata size — no large payloads in audit storage.
       return { ok: false as const, error: "metadata_too_large" };
     }
     const { error } = await supabaseAdmin.from("audit_logs").insert({
-      user_id: data.userId,
+      user_id: userId,
       event_type: data.eventType,
       metadata: metadata as Json,
     });

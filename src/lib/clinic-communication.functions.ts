@@ -9,6 +9,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { rateLimit, getClientIp } from "@/server/rate-limit";
+import { hashIpForEvidence } from "@/lib/audit-evidence.server";
 import { isClinicPremium, clinicGateError } from "@/lib/subscription.server";
 import { CLINIC_LIMITS } from "@/lib/plan-limits";
 import type { ClinicCommunication, CommType } from "@/types/clinic-communication";
@@ -186,7 +187,6 @@ export const confirmCommunicationServer = createServerFn({ method: "POST" })
     z.object({
       token:     z.string().min(20),
       action:    z.enum(["confirmar", "rejeitar", "ciencia"]).default("ciencia"),
-      ipAddress: z.string().max(64).optional().nullable(),
     }).parse(d)
   )
   .handler(async ({ data }): Promise<{ ok: true; alreadyConfirmed: boolean } | { ok: false; error: string }> => {
@@ -219,14 +219,9 @@ export const confirmCommunicationServer = createServerFn({ method: "POST" })
       return { ok: false, error: "Este link expirou. Entre em contato com a clínica." };
     }
 
-    // Anonimizar IP: SHA-256 truncado para 16 hex chars (LGPD)
-    let ipHash: string | null = null;
-    if (data.ipAddress) {
-      const encoder = new TextEncoder();
-      const hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(data.ipAddress));
-      ipHash = Array.from(new Uint8Array(hashBuffer))
-        .map(b => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
-    }
+    // #104: evidência de quem confirmou vem do IP REAL da requisição (o mesmo usado
+    // no rate limit acima), nunca de um campo enviado pelo cliente.
+    const ipHash = await hashIpForEvidence(ip);
 
     const now = new Date().toISOString();
 

@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { AuthEventType } from "@/types/database";
 import { logAuthEventServer } from "@/lib/audit.functions";
+import { authHeaders } from "@/lib/auth-headers";
 
 /**
  * Registra evento de autenticação.
@@ -32,7 +33,8 @@ export async function logAuthEvent(
       return;
     }
     // Demais eventos exigem servidor (RLS bloqueia insert autenticado).
-    await logAuthEventServer({ data: { userId, eventType, metadata } });
+    // O servidor identifica o usuário pelo token da sessão (#74); userId é ignorado lá.
+    await logAuthEventServer({ data: { userId, eventType, metadata }, headers: await authHeaders() });
   } catch {
     // intencionalmente silencioso — auditoria não deve quebrar a UX
   }
