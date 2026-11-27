@@ -15,17 +15,28 @@ export function statusDaMarca(m: MarcaPresenca): StatusSessao {
       : "falta_nao_justificada";
 }
 
+/** Motivos da falta avisada (códigos de absence_reason_code da parte A). */
+export const MOTIVOS_FALTA_AVISADA = [
+  { codigo: "doenca", rotulo: "Doença" },
+  { codigo: "consulta_medica", rotulo: "Consulta médica" },
+  { codigo: "compromisso_familiar", rotulo: "Compromisso da família" },
+  { codigo: "outro", rotulo: "Outro motivo" },
+] as const;
+
+export type MotivoFalta = (typeof MOTIVOS_FALTA_AVISADA)[number]["codigo"];
+
 /**
  * Motivo enviado junto com a falta. A migração da parte A (20261127100200)
- * exige absence_reason_code em toda falta nova; "sem_aviso" quando a família
- * não avisou e "outro" quando avisou sem dizer o motivo pelo app.
+ * exige absence_reason_code em toda falta nova (doc 65 item 1): "sem_aviso"
+ * quando a família não avisou; o motivo escolhido quando avisou.
  */
 export function motivoDaMarca(
   m: MarcaPresenca,
+  motivo: MotivoFalta = "outro",
 ): { absenceReasonCode: string; absenceNotifiedBy: string | null } | null {
   if (m === "veio") return null;
   if (m === "faltou_sem_aviso") return { absenceReasonCode: "sem_aviso", absenceNotifiedBy: null };
-  return { absenceReasonCode: "outro", absenceNotifiedBy: "familia" };
+  return { absenceReasonCode: motivo, absenceNotifiedBy: "familia" };
 }
 
 /** Os botões só aparecem em sessão de hoje ou do passado, ainda agendada. */

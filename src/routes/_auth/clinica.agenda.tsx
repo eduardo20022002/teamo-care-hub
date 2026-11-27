@@ -798,7 +798,7 @@ function PainelSessao({
             valor={TIPO_SESSAO_ROTULO[sessao.session_type as TipoSessao] ?? "Sessão"}
           />
           {esp && <Linha rotulo="Especialidade" valor={esp} />}
-          <Linha rotulo="Profissional" valor={profissional ?? "Profissional fora da equipe"} />
+          <Linha rotulo="Profissional" valor={profissional ?? "Não conseguimos carregar o nome agora"} />
           <Linha rotulo="Onde" valor={local} />
           <Linha rotulo="Duração" valor={`${sessao.duration_minutes} minutos`} />
           <Linha

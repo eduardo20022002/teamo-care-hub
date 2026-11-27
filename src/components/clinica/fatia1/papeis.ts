@@ -75,7 +75,8 @@ export const ITENS_MENU: readonly ItemMenu[] = [
     id: "convenios",
     rotulo: "Convênios",
     to: "/clinica/financeiro",
-    papeis: ["coordinator", "billing"],
+    // Recepção vê em modo consulta, sem valores (decisão do Atlas, doc 65 item 5).
+    papeis: ["coordinator", "receptionist", "billing"],
   },
   {
     id: "avaliacoes",
@@ -169,6 +170,8 @@ export const pode = {
   convidarFamilia: (p: PapelClinica | null) => p === "coordinator" || p === "receptionist",
   /** Desfazer a conexão com a família: só a coordenação (T12). */
   desfazerConexao: (p: PapelClinica | null) => p === "coordinator",
+  /** Convênios só para consulta (sem editar, sem valores): recepção (doc 65 item 5). */
+  consultarConvenios: (p: PapelClinica | null) => p === "receptionist",
   /** Bloco "Requer atenção" (convênio) no Hoje: coordenação (T1). */
   verRequerAtencao: (p: PapelClinica | null) => p === "coordinator",
   /** Ver CPF do paciente (T3-05: terapeuta não vê). */

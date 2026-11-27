@@ -7,6 +7,8 @@ import {
   avisoDaMarca,
   DESFAZER_MS,
   motivoDaMarca,
+  MOTIVOS_FALTA_AVISADA,
+  type MotivoFalta,
   nomeAcessivelFaltou,
   nomeAcessivelVeio,
   statusDaMarca,
@@ -23,6 +25,7 @@ export type SessaoParaPresenca = {
 type Fase =
   | { tipo: "pronto" }
   | { tipo: "perguntando" }
+  | { tipo: "motivo" }
   | { tipo: "salvando"; marca: MarcaPresenca | "desfazer" }
   | { tipo: "marcado"; marca: MarcaPresenca; podeDesfazer: boolean };
 
@@ -75,13 +78,17 @@ export function PresencaAcoes({
     [],
   );
 
-  const marcar = async (marca: MarcaPresenca) => {
+  const marcar = async (marca: MarcaPresenca, motivo?: MotivoFalta) => {
     setErro("");
     setFase({ tipo: "salvando", marca });
     const status = statusDaMarca(marca);
     let res: { ok: boolean; error?: string };
     try {
-      res = await alterarStatus({ sessionId: sessao.id, status, ...(motivoDaMarca(marca) ?? {}) });
+      res = await alterarStatus({
+        sessionId: sessao.id,
+        status,
+        ...(motivoDaMarca(marca, motivo) ?? {}),
+      });
     } catch {
       res = { ok: false };
     }
@@ -162,7 +169,7 @@ export function PresencaAcoes({
               type="button"
               className={`${botao} bg-white text-gray-900`}
               style={{ border: "1px solid #8A9199" }}
-              onClick={() => void marcar("faltou_avisou")}
+              onClick={() => setFase({ tipo: "motivo" })}
             >
               Sim, avisou
             </button>
@@ -179,6 +186,32 @@ export function PresencaAcoes({
             type="button"
             className="min-h-11 text-base font-medium text-indigo-700 underline"
             onClick={() => setFase({ tipo: "pronto" })}
+          >
+            Voltar
+          </button>
+        </fieldset>
+      )}
+
+      {fase.tipo === "motivo" && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-base font-medium text-gray-900">Qual foi o motivo?</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {MOTIVOS_FALTA_AVISADA.map((m) => (
+              <button
+                key={m.codigo}
+                type="button"
+                className={`${botao} bg-white text-gray-900`}
+                style={{ border: "1px solid #8A9199" }}
+                onClick={() => void marcar("faltou_avisou", m.codigo)}
+              >
+                {m.rotulo}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="min-h-11 text-base font-medium text-indigo-700 underline"
+            onClick={() => setFase({ tipo: "perguntando" })}
           >
             Voltar
           </button>

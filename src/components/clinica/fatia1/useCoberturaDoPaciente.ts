@@ -28,10 +28,13 @@ export function useCoberturaDoPaciente(
   hoje: string,
 ): CoberturaDoPaciente {
   const list = useServerFn(listInsuranceAuthorizationsServer);
-  const habilitado = !!clinicId && papel === "coordinator";
+  // Recepção também consulta (doc 65 item 5); se o servidor ainda recusar, a
+  // cobertura fica "não verificada" e o aviso não aparece (nunca bloqueia).
+  const habilitado = !!clinicId && (papel === "coordinator" || papel === "receptionist");
   const q = useQuery({
     queryKey: ["autorizacoesNovoAgendamento", clinicId],
     enabled: habilitado,
+    retry: false,
     staleTime: 60_000,
     queryFn: async (): Promise<AutorizacaoBruta[]> => {
       const res = await list({ data: { clinicId }, headers: await authHeaders() });
