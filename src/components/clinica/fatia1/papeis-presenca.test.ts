@@ -12,6 +12,8 @@ import {
   mostraBotoesDePresenca,
   statusDaMarca,
   textoDoErroDePresenca,
+  agoraEmSaoPaulo,
+  sessaoJaComecou,
 } from "./presenca";
 import { contarHoje, dataPorExtenso, resumoDoDia, saudacao } from "./hoje";
 import { attendanceInput } from "@/types/fatia1";
@@ -37,7 +39,8 @@ describe("menu por papel (doc 52, 3.3; doc 65)", () => {
     expect(pode.agendar("at")).toBe(false);
   });
   it("recepção convida a família; só a coordenação desfaz a conexão", () => {
-    expect(pode.convidarFamilia("receptionist")).toBe(false);
+    expect(pode.convidarFamilia("receptionist")).toBe(true); // decisão do Atlas (INT-1)
+    expect(pode.convidarFamilia("therapist")).toBe(false);
     expect(pode.arquivarPaciente("receptionist")).toBe(false);
     expect(pode.arquivarPaciente("coordinator")).toBe(true);
     expect(pode.desfazerConexao("receptionist")).toBe(false);
@@ -232,5 +235,17 @@ describe("Hoje: saudação, data e resumo (REVISAO-DESIGN itens 5 e 6)", () => {
         "2026-11-27",
       ),
     ).toBe("1 realizada · 1 falta");
+  });
+});
+
+describe("N-02 (doc 66): botões antes do horário", () => {
+  it("sessão das 8h às 02h50 de São Paulo ainda não começou; às 8h começa", () => {
+    const s = { session_date: "2026-11-27", start_time: "08:00:00" };
+    expect(sessaoJaComecou(s, new Date("2026-11-27T05:50:00Z"))).toBe(false);
+    expect(sessaoJaComecou(s, new Date("2026-11-27T11:00:00Z"))).toBe(true);
+    expect(sessaoJaComecou(s, new Date("2026-11-28T01:30:00Z"))).toBe(true);
+  });
+  it("relógio de São Paulo, não do aparelho", () => {
+    expect(agoraEmSaoPaulo(new Date("2026-11-28T01:30:00Z"))).toBe("2026-11-27T22:30");
   });
 });

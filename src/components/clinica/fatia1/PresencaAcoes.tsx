@@ -11,6 +11,7 @@ import {
 import type { AttendanceInput, ClinicSessionView, Result } from "@/types/fatia1";
 import type { AuthorizationBalance } from "@/types/clinic-financial";
 import { AvisoCobertura } from "@/components/clinica/convenio/AvisoCobertura";
+import { horaCurta } from "./agendamento";
 import { STATUS_CLINICA, type StatusSessao } from "./glossario";
 import type { PapelClinica } from "./papeis";
 import {
@@ -25,6 +26,7 @@ import {
   nomeAcessivelFaltou,
   nomeAcessivelVeio,
   statusDaMarca,
+  sessaoJaComecou,
   textoDoErroDePresenca,
   dadosDaDecisao,
   type EscolhaDeCobertura,
@@ -105,6 +107,13 @@ export function PresencaAcoes({
   const [aviso, setAviso] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clinicId = sessao.clinic_id;
+  // N-02: antes do horário, só a falta avisada (o servidor recusa o resto).
+  const [comecou, setComecou] = useState(() => sessaoJaComecou(sessao));
+  useEffect(() => {
+    if (comecou) return;
+    const id = setInterval(() => setComecou(sessaoJaComecou(sessao)), 30_000);
+    return () => clearInterval(id);
+  }, [comecou, sessao]);
 
   // Saldo da senha ligada à sessão: decide se o "Veio" pede confirmação (9ª de 8).
   const saldoQ = useQuery({
@@ -245,7 +254,27 @@ export function PresencaAcoes({
         {anuncio}
       </span>
 
-      {fase.tipo === "pronto" && (
+      {fase.tipo === "pronto" && !comecou && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-gray-700">
+            A presença abre às {horaCurta(sessao.start_time)}, no horário da sessão.
+          </p>
+          <button
+            type="button"
+            className={`${botao} bg-white text-gray-900 hover:bg-gray-50`}
+            style={{ border: "1px solid #8A9199" }}
+            aria-label={`Registrar que a família de ${sessao.patient_name} avisou falta na sessão das ${horaCurta(sessao.start_time)}`}
+            onClick={() => {
+              setErro("");
+              setFase({ tipo: "motivo" });
+            }}
+          >
+            A família avisou falta
+          </button>
+        </div>
+      )}
+
+      {fase.tipo === "pronto" && comecou && (
         <div className="flex gap-2">
           <button
             type="button"

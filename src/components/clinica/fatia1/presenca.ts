@@ -103,6 +103,34 @@ export function mostraBotoesDePresenca(
   return s.status === "agendada" && s.session_date <= hoje;
 }
 
+const relogioSP = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** "AAAA-MM-DDTHH:MM" de agora em São Paulo (mesma régua do servidor). */
+export function agoraEmSaoPaulo(now: Date = new Date()): string {
+  const p: Record<string, string> = {};
+  for (const part of relogioSP.formatToParts(now)) p[part.type] = part.value;
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+/**
+ * Doc 66 N-02: "Veio" e "Não avisou" só depois do horário de início (o servidor
+ * recusa antes). Antes disso, a tela oferece só a falta avisada com antecedência.
+ */
+export function sessaoJaComecou(
+  s: { session_date: string; start_time: string },
+  now: Date = new Date(),
+): boolean {
+  return `${s.session_date}T${s.start_time.slice(0, 5)}` <= agoraEmSaoPaulo(now);
+}
+
 /** Sessão de mais de 7 dias atrás sem presença: etiqueta âmbar e entra na contagem do Hoje. */
 export function presencaAtrasada(
   s: { session_date: string; status: string },

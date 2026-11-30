@@ -168,9 +168,9 @@ export const pode = {
   verFila: (p: PapelClinica | null) => p === "coordinator" || p === "receptionist",
   /**
    * Convidar a família (T5). Segue o servidor (INVITE_ROLES, links.service.ts):
-   * hoje só a coordenação. Se o Atlas liberar a recepção, mudar os dois juntos.
+   * coordenação e recepção (decisão do Atlas, INT-1 e INT-2).
    */
-  convidarFamilia: (p: PapelClinica | null) => p === "coordinator",
+  convidarFamilia: (p: PapelClinica | null) => p === "coordinator" || p === "receptionist",
   /** Arquivar paciente: só a coordenação (archivePatient, patients.service.ts). */
   arquivarPaciente: (p: PapelClinica | null) => p === "coordinator",
   /** Desfazer a conexão com a família: só a coordenação (T12). */
