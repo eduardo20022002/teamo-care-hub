@@ -288,6 +288,9 @@ describe.skipIf(!ENABLED)("agenda fatia 1 · TEAmo - Dev", () => {
           status: "particular",
           agreedGuardianId: g.id,
           channel: "presencial_assinado",
+          // INT-2: as datas do teste estão no passado (INT-1); o aceite precisa
+          // ser anterior ao início da sessão (D2), então vai a hora informada.
+          agreedAt: `${TUE}T09:00:00-03:00`,
           reason: "Plano não cobre psicologia (QA)",
         },
       }),
