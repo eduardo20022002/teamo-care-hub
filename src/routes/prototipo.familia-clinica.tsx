@@ -14,7 +14,7 @@ import { Botao, COR, ConviteFamiliaCasca, PrototipoSelo } from "@/components/fam
 import {
   FamiliaClinicaProvider,
   gatewayPrototipo,
-  modoPrototipoAtivo,
+  modoAtual,
 } from "@/lib/familia-clinica/gateway";
 import { CENARIOS, type CenarioConvite } from "@/lib/familia-clinica/prototipo";
 
@@ -49,7 +49,10 @@ const ROTULO_CENARIO: Record<CenarioConvite, string> = {
 };
 
 function PrototipoPage() {
-  if (!modoPrototipoAtivo()) {
+  // Doc 66 N-04: o staging roda em modo "servidor" e a demo mostra o protótipo
+  // (doc 71). O protótipo é isolado (dados em memória), então abre nos dois
+  // modos; com a variável desligada (produção) continua "não encontrada".
+  if (modoAtual() === "desligado") {
     return (
       <ConviteFamiliaCasca>
         <p className="mx-auto max-w-md px-4 py-8 text-[17px]" style={{ color: COR.texto }}>
