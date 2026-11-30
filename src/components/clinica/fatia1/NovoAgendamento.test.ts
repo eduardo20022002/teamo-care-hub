@@ -175,7 +175,12 @@ describe("criação com scheduleSessionsServer (parte A)", () => {
       item("2027-01-15", sem),
       item("2026-12-11"),
       item("2027-01-22", sem),
-      item("2027-01-08", { status: "particular", agreedGuardianId: RESP }),
+      item("2027-01-08", {
+        status: "particular",
+        agreedGuardianId: RESP,
+        channel: "telefone",
+        reason: "Família prefere particular",
+      }),
     ]);
     expect(blocos.map((b) => [b.inicio, b.fim, b.cobertura.status, b.datas.length])).toEqual([
       ["2026-12-04", "2026-12-11", "auto", 2],
@@ -312,19 +317,24 @@ describe("cobertura pela parte D (suggestSessionCoverageServer)", () => {
     expect(p[2].depois).toBeNull();
   });
 
-  it("particular: responsável da criança vira agreedGuardianId; senão, decisão em D", () => {
-    const esc = { choice: "particular" as const, agreedBy: RESP, agreedAt: HOJE };
+  it("particular (D2): responsável financeiro com canal, motivo e hora; senão, aguardando", () => {
+    const esc = {
+      choice: "particular" as const,
+      guardianId: RESP,
+      agreedAt: "2026-11-27T10:00:00-03:00",
+      channel: "presencial_assinado" as const,
+      reason: "Família optou pelo particular",
+    };
     expect(planoDeCriacao(DATAS, results, esc, null, [{ id: RESP }])[2].cobertura).toEqual({
       status: "particular",
       agreedGuardianId: RESP,
+      channel: "presencial_assinado",
+      reason: "Família optou pelo particular",
+      agreedAt: "2026-11-27T10:00:00-03:00",
     });
-    const semResp = planoDeCriacao(DATAS, results, { ...esc, agreedBy: "Mãe" }, null, []);
+    const semResp = planoDeCriacao(DATAS, results, esc, null, []);
     expect(semResp[2].cobertura).toEqual(auto);
-    expect(semResp[2].depois).toMatchObject({
-      tipo: "decidir",
-      choice: "particular",
-      familyAgreed: true,
-    });
+    expect(semResp[2].depois).toEqual({ tipo: "decidir", choice: "pendente_autorizacao" });
   });
 
   it("outra autorização e senha escolhida entre duas", () => {
@@ -342,6 +352,7 @@ describe("cobertura pela parte D (suggestSessionCoverageServer)", () => {
       validUntil: "2027-02-01",
       sessionsRemaining: 5,
       sessionsAuthorized: 8,
+      remainingAfterScheduled: 5,
     };
     const duas: ResultadoDaData[] = [
       { date: "2026-12-04", pick: { kind: "escolher", options: [opt] } },

@@ -161,6 +161,8 @@ describe("9ª sessão de 8 (doc 46 §5.3 caso 4)", () => {
     situation: "normal",
     legacyDivergent: false,
     passwordMasked: null,
+    hasPassword: false,
+    canRevealPassword: false,
   });
   const s = {
     session_date: "2026-11-27",
@@ -186,17 +188,21 @@ describe("9ª sessão de 8 (doc 46 §5.3 caso 4)", () => {
       reason: "Renovação pedida",
     });
     expect(
-      decisaoDaEscolha({ choice: "particular", agreedBy: "Mãe", agreedAt: "2026-11-27" }),
-    ).toMatchObject({ choice: "particular", familyAgreed: true });
-    expect(
-      JSON.stringify(
-        decisaoDaEscolha({
-          choice: "particular",
-          agreedBy: "Nome Pessoal",
-          agreedAt: "2026-11-27",
-        }),
-      ),
-    ).not.toContain("Nome Pessoal");
+      decisaoDaEscolha({
+        choice: "particular",
+        guardianId: "g-1",
+        agreedAt: "2026-11-27T09:00:00-03:00",
+        channel: "telefone",
+        reason: "Família pediu particular",
+      }),
+    ).toEqual({
+      tipo: "decidir",
+      choice: "particular",
+      guardianId: "g-1",
+      agreedAt: "2026-11-27T09:00:00-03:00",
+      channel: "telefone",
+      reason: "Família pediu particular",
+    });
     expect(decisaoDaEscolha({ choice: "outra_autorizacao", authorizationId: "aut-2" })).toEqual({
       tipo: "ligar",
       authorizationId: "aut-2",

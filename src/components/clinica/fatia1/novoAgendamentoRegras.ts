@@ -21,7 +21,7 @@ import {
   type Sala,
 } from "./agendamento";
 import type { Especialidade, LocalSessao, TipoSessao } from "./glossario";
-import type { EscolhaDeCobertura } from "./presenca";
+import type { DecisaoDeCobertura, EscolhaDeCobertura } from "./presenca";
 
 export type FormularioAgendamento = {
   patientId: string;
@@ -199,15 +199,7 @@ export function opcoesParaEscolher(
 type CoberturaDoAgendamento = ScheduleInput["coverage"];
 
 /** O que fazer com a sessão depois de criada (parte D). */
-export type DepoisDeCriar =
-  | { tipo: "ligar"; authorizationId: string }
-  | {
-      tipo: "decidir";
-      choice: "pendente_autorizacao" | "sem_cobertura" | "particular";
-      reason?: string;
-      familyAgreed?: boolean;
-    }
-  | null;
+export type DepoisDeCriar = DecisaoDeCobertura | null;
 
 export type ItemDoPlano = {
   data: string;
@@ -224,8 +216,8 @@ export type ItemDoPlano = {
  *      só as cobertas -> não cria;
  *      outra autorização -> "auto" + liga à escolhida;
  *      sem cobertura -> coverage sem_cobertura com o motivo (servidor audita);
- *      particular -> coverage particular com o responsável (aceite), quando é
- *        um responsável da criança; senão "auto" + decide particular.
+ *      particular -> coverage particular com responsável financeiro, canal,
+ *        motivo e hora do aceite (contrato D2); senão "auto" + aguardando.
  *  - sem resposta de D (não usa plano ou falhou): "auto" (servidor marca não verificada).
  */
 export function planoDeCriacao(
@@ -286,22 +278,26 @@ export function planoDeCriacao(
         cobertura: { status: "sem_cobertura", reason: escolha.reason },
         depois: null,
       });
-    } else if (responsaveis.some((g) => g.id === escolha.agreedBy)) {
+    } else if (responsaveis.some((g) => g.id === escolha.guardianId)) {
+      // D2: o aceite vai junto da criação (record_private_session_agreement).
       out.push({
         data,
-        cobertura: { status: "particular", agreedGuardianId: escolha.agreedBy },
+        cobertura: {
+          status: "particular",
+          agreedGuardianId: escolha.guardianId,
+          channel: escolha.channel,
+          reason: escolha.reason,
+          agreedAt: escolha.agreedAt,
+        },
         depois: null,
       });
     } else {
+      // Responsável fora da lista de financeiros: o servidor recusaria o aceite.
+      // Cria como "auto" e deixa aguardando a decisão em Convênios.
       out.push({
         data,
         cobertura: auto,
-        depois: {
-          tipo: "decidir",
-          choice: "particular",
-          familyAgreed: true,
-          reason: escolha.note || "Responsável concordou com particular",
-        },
+        depois: { tipo: "decidir", choice: "pendente_autorizacao" },
       });
     }
   }

@@ -2,10 +2,15 @@
 // Sem React e sem rede. A entrada enviada segue attendanceInput (parte A).
 
 import { LABELS, type AbsenceReason, type AttendanceInput, type ErrorCode } from "@/types/fatia1";
-import type { AuthorizationBalance, InsuranceSpecialty } from "@/types/clinic-financial";
+import type {
+  AuthorizationBalance,
+  InsuranceSpecialty,
+  PrivateAgreementChannel,
+} from "@/types/clinic-financial";
 import { formatDateBR, specialtyLabel } from "@/lib/clinic-insurance.rules";
 import { horaCurta } from "./agendamento";
 import type { StatusSessao } from "./glossario";
+import type { AvisoCoberturaEscolha } from "@/components/clinica/convenio/AvisoCobertura";
 
 export const DESFAZER_MS = 10_000;
 
@@ -167,28 +172,31 @@ export function avisoAntesDoVeio(
 
 // ─── Escolha do aviso -> chamada de D (decideSessionCoverageServer / link) ───
 
-/** Mesmo formato de AvisoCoberturaEscolha (components/clinica/convenio/AvisoCobertura). */
-export type EscolhaDeCobertura =
-  | { choice: "pendente_autorizacao"; note?: string }
-  | { choice: "so_cobertas" }
-  | { choice: "outra_autorizacao"; authorizationId: string }
-  | { choice: "sem_cobertura"; reason: string }
-  | { choice: "particular"; agreedBy: string; agreedAt: string; note?: string };
+/**
+ * Mesma escolha de <AvisoCobertura/> (D2): o particular traz o responsável
+ * FINANCEIRO que aceitou, quando, por qual canal e o motivo.
+ */
+export type EscolhaDeCobertura = AvisoCoberturaEscolha;
 
 export type DecisaoDeCobertura =
+  | { tipo: "decidir"; choice: "pendente_autorizacao" | "sem_cobertura"; reason?: string }
   | {
       tipo: "decidir";
-      choice: "pendente_autorizacao" | "sem_cobertura" | "particular";
-      reason?: string;
-      familyAgreed?: boolean;
+      choice: "particular";
+      guardianId: string;
+      agreedAt: string;
+      channel: PrivateAgreementChannel;
+      reason: string;
     }
   | { tipo: "ligar"; authorizationId: string };
 
-/**
- * O que gravar em D depois da escolha. "particular": o nome de quem concordou
- * não vai para o banco (não há coluna para o aceite, LEIA-ME de D); grava só
- * a data do aceite no motivo.
- */
+/** Corpo de decideSessionCoverageServer (sem o "tipo" interno). */
+export function dadosDaDecisao(d: Extract<DecisaoDeCobertura, { tipo: "decidir" }>) {
+  const { tipo: _tipo, ...rest } = d;
+  return rest;
+}
+
+/** O que gravar em D depois da escolha (contrato D2 para o particular). */
 export function decisaoDaEscolha(e: EscolhaDeCobertura): DecisaoDeCobertura | null {
   switch (e.choice) {
     case "pendente_autorizacao":
@@ -199,12 +207,10 @@ export function decisaoDaEscolha(e: EscolhaDeCobertura): DecisaoDeCobertura | nu
       return {
         tipo: "decidir",
         choice: "particular",
-        familyAgreed: true,
-        reason:
-          e.note ||
-          (e.agreedAt
-            ? `Responsável concordou com particular em ${formatDateBR(e.agreedAt)}`
-            : "Responsável concordou com particular"),
+        guardianId: e.guardianId,
+        agreedAt: e.agreedAt,
+        channel: e.channel,
+        reason: e.reason,
       };
     case "outra_autorizacao":
       return { tipo: "ligar", authorizationId: e.authorizationId };

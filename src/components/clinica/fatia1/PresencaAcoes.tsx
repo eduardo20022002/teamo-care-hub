@@ -26,6 +26,7 @@ import {
   nomeAcessivelVeio,
   statusDaMarca,
   textoDoErroDePresenca,
+  dadosDaDecisao,
   type EscolhaDeCobertura,
   type MarcaPresenca,
   type MotivoFalta,
@@ -157,13 +158,7 @@ export function PresencaAcoes({
               headers,
             })
           : await decidir({
-              data: {
-                clinicId,
-                sessionIds: [sessao.id],
-                choice: d.choice,
-                reason: d.reason,
-                familyAgreed: d.familyAgreed,
-              },
+              data: { clinicId, sessionIds: [sessao.id], ...dadosDaDecisao(d) },
               headers,
             });
       if (!res.ok)

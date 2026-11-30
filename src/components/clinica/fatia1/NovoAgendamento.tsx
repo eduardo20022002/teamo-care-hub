@@ -15,9 +15,10 @@ import { authHeaders } from "@/lib/auth-headers";
 import { todayISODate } from "@/lib/date";
 import { createClinicRoomServer } from "@/lib/clinic-agenda.functions";
 import { listSessionsServer, scheduleSessionsServer } from "@/lib/clinic-agenda-f1.functions";
-import { getPatientServer, listPatientsServer } from "@/lib/clinic-patients.functions";
+import { listPatientsServer } from "@/lib/clinic-patients.functions";
 import {
   decideSessionCoverageServer,
+  listFinancialGuardiansServer,
   linkSessionAuthorizationServer,
   suggestSessionCoverageServer,
 } from "@/lib/clinic-insurance.functions";
@@ -71,7 +72,7 @@ import {
 } from "./glossario";
 import { pode, type PapelClinica } from "./papeis";
 import { chaveDoSaldo, invalidarPlano } from "./PresencaAcoes";
-import type { EscolhaDeCobertura } from "./presenca";
+import { dadosDaDecisao, type EscolhaDeCobertura } from "./presenca";
 import { ErroDeCarga } from "./SemPermissao";
 import {
   blocosDeCriacao,
@@ -203,22 +204,18 @@ function usePacientes(clinicId: string, habilitado: boolean) {
   });
 }
 
-/** Responsáveis financeiros da criança (aceite do "particular"). */
+/** Responsáveis financeiros da criança (aceite do "particular", contrato D2). */
 function useResponsaveis(clinicId: string, patientId: string, habilitado: boolean) {
-  const get = useServerFn(getPatientServer);
+  const get = useServerFn(listFinancialGuardiansServer);
   return useQuery({
-    queryKey: ["clinicPatientGuardiansFatia1", clinicId, patientId],
+    queryKey: ["clinicFinancialGuardiansFatia1", clinicId, patientId],
     enabled: !!clinicId && !!patientId && habilitado,
     staleTime: 60_000,
     retry: false,
     queryFn: async (): Promise<{ id: string; name: string }[]> => {
       const res = await get({ data: { clinicId, patientId }, headers: await authHeaders() });
-      if (!res.ok) throw new Error(res.message);
-      const financeiros = res.data.guardians.filter((g) => g.isFinancialGuardian);
-      return (financeiros.length ? financeiros : res.data.guardians).map((g) => ({
-        id: g.id,
-        name: g.fullName,
-      }));
+      if (!res.ok) throw new Error(res.error);
+      return res.guardians;
     },
   });
 }
@@ -388,7 +385,7 @@ function FormularioNovoAgendamento({
       .filter(
         (b) =>
           !b.renewedBy &&
-          b.sessionsRemaining > 0 &&
+          b.remainingAfterScheduled > 0 && // D2: conta as já agendadas
           b.validFrom <= ultima &&
           b.validUntil >= primeira,
       )
@@ -399,6 +396,7 @@ function FormularioNovoAgendamento({
         validUntil: b.validUntil,
         sessionsRemaining: b.sessionsRemaining,
         sessionsAuthorized: b.sessionsAuthorized,
+        remainingAfterScheduled: b.remainingAfterScheduled,
       }));
   }, [sugestao]);
 
@@ -559,13 +557,7 @@ function FormularioNovoAgendamento({
       if (d.tipo !== "decidir") continue;
       try {
         const r = await decidir({
-          data: {
-            clinicId,
-            sessionIds: ids,
-            choice: d.choice,
-            reason: d.reason,
-            familyAgreed: d.familyAgreed,
-          },
+          data: { clinicId, sessionIds: ids, ...dadosDaDecisao(d) },
           headers,
         });
         if (!r.ok) falhas += ids.length;
