@@ -65,11 +65,11 @@ function ValidityBadge({ validUntil }: { validUntil: string }) {
 
 function StatusBadge({ status }: { status: AuthorizationStatus }) {
   const colors: Record<AuthorizationStatus, { bg: string; text: string }> = {
-    ativa:                   { bg: "#DCFCE7", text: "#16A34A" },
-    vencendo:                { bg: "#FEF9C3", text: "#CA8A04" },
-    vencida:                 { bg: "#FEE2E2", text: "#DC2626" },
-    renovacao_em_andamento:  { bg: "#EEF2FF", text: "#4F46E5" },
-    encerrada:               { bg: "#F3F4F6", text: "#6B7280" },
+    ativa:                   { bg: "#DCFCE7", text: "#166534" },
+    vencendo:                { bg: "#FEF9C3", text: "#854D0E" },
+    vencida:                 { bg: "#FEE2E2", text: "#B91C1C" },
+    renovacao_em_andamento:  { bg: "#EEF2FF", text: "#4338CA" },
+    encerrada:               { bg: "#F3F4F6", text: "#4B5563" },
   };
   const c = colors[status];
   return (
@@ -375,6 +375,55 @@ function AuthRow({
   );
 }
 
+// ─── Cartão (celular) ─────────────────────────────────────────────────────────
+// Doc 66 N-05: em 390 px a tabela escondia validade, saldo, status e ação.
+// No celular cada autorização vira um cartão com tudo visível.
+
+function AuthCard({
+  auth,
+  onRenew,
+  readOnly = false,
+}: {
+  auth: InsuranceAuthorization;
+  readOnly?: boolean;
+  onRenew: (authId: string) => void;
+}) {
+  const critical = auth.sessions_remaining <= 10;
+  return (
+    <li className="flex flex-col gap-2 px-4 py-3">
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 break-words text-base font-semibold text-gray-900">
+          {auth.patient_name ?? "—"}
+        </p>
+        <StatusBadge status={auth.status} />
+      </div>
+      <p className="break-words text-sm text-gray-700">
+        {auth.insurance_plan} · <span className="font-mono">{auth.authorization_number}</span>
+      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-700">
+        <ValidityBadge validUntil={auth.valid_until} />
+        <span>
+          {auth.sessions_used} de {auth.sessions_authorized} usadas ·{" "}
+          <span className={critical ? "font-semibold text-red-700" : undefined}>
+            {auth.sessions_remaining} {auth.sessions_remaining === 1 ? "restante" : "restantes"}
+          </span>
+        </span>
+      </div>
+      {readOnly ? (
+        <span className="text-sm text-gray-600">Somente consulta</span>
+      ) : auth.status !== "encerrada" ? (
+        <button
+          onClick={() => onRenew(auth.id)}
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-indigo-200 px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+        >
+          <RefreshCw size={14} aria-hidden="true" />
+          Renovar
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
 // ─── Página principal ─────────────────────────────────────────────────────────
 
 function ClinicFinanceiroPage() {
@@ -486,20 +535,20 @@ function ClinicFinanceiroPage() {
         </div>
 
         {/* Tabs de filtro */}
-        <div className="flex gap-1 p-1 rounded-lg w-fit" style={{ background: "#F3F4F6" }}>
+        <div className="flex max-w-full flex-wrap gap-1 p-1 rounded-lg w-fit" style={{ background: "#F3F4F6" }}>
           {STATUS_TABS.map((tab) => (
             <button
               key={tab.key}
               onClick={() => setFilter(tab.key)}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+              className={`min-h-[44px] px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
                 filter === tab.key
                   ? "bg-white text-gray-900 shadow-sm"
-                  : "text-gray-500 hover:text-gray-700"
+                  : "text-gray-600 hover:text-gray-800"
               }`}
             >
               {tab.label}
               {tab.key !== "todas" && (
-                <span className="ml-1.5 text-gray-400">
+                <span className="ml-1.5 text-gray-600">
                   {allAuths.filter((a) => a.status === tab.key).length}
                 </span>
               )}
@@ -549,7 +598,18 @@ function ClinicFinanceiroPage() {
               )}
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            <ul className="divide-y divide-gray-100 sm:hidden" aria-label="Autorizações">
+              {filtered.map((auth) => (
+                <AuthCard
+                  key={auth.id}
+                  auth={auth}
+                  readOnly={readOnly}
+                  onRenew={(id) => setRenewingId(id)}
+                />
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full text-left">
                 <thead>
                   <tr className="border-b border-gray-100">
@@ -577,6 +637,7 @@ function ClinicFinanceiroPage() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </div>
       </div>
