@@ -10,12 +10,13 @@ import { describe, expect, it } from "vitest";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { db } from "@/server/clinic/access.server";
 import { scheduleSessions } from "@/server/clinic/agenda.service";
+import { listFamilyClinicSessions } from "@/server/clinic/family.service";
 import {
   acceptLinkInvite,
   createLinkInvite,
   getFamilyLinkInvite,
 } from "@/server/clinic/links.service";
-import { todayISODate } from "@/lib/date";
+import { addDaysISO, todayISODate } from "@/lib/date";
 
 const RUN =
   process.env.DEV_SEED_INT2 === "1" &&
@@ -168,5 +169,12 @@ describe.skipIf(!RUN)("seed da demo INT-2 (Dev)", { timeout: 120_000 }, () => {
       );
       if (!link.ok) throw new Error(`aceite: ${link.error} ${link.message}`);
     }
+
+    // N-04: a família passa a ver as sessões das 11h da Duda.
+    const vis = await listFamilyClinicSessions(familia, { from: hoje, to: addDaysISO(hoje, 30) });
+    if (!vis.ok) throw new Error(`leitura da família: ${vis.error} ${vis.message}`);
+    const onze = vis.data.filter((x) => x.startTime.startsWith("11:00"));
+    console.log(`N-04: ${vis.data.length} sessões da clínica visíveis; às 11h: ${onze.map((x) => x.date).join(", ")}`);
+    expect(onze.length).toBeGreaterThan(0);
   });
 });
