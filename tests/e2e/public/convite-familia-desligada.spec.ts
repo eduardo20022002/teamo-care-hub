@@ -1,12 +1,14 @@
-// S5/C2: com VITE_FAMILIA_CLINICA_MODO desligada (produção e staging hoje), a
+// S5/C2: com VITE_FAMILIA_CLINICA_MODO desligada (produção), a
 // rota /convite-familia é inerte: não guarda o token, não chama o servidor e o
 // Início não redireciona. Roda no build padrão da suíte pública (sem a variável).
 import { expect, test } from "@playwright/test";
 
 const TOKEN = "Abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE"; // formato válido, fictício
 
+// INT-2: o staging roda com a variável ligada (modo "servidor"); ao testar
+// contra ele, passe E2E_FAMILIA_LIGADA=1 e esta suíte é pulada.
 test.skip(
-  !!process.env.VITE_FAMILIA_CLINICA_MODO,
+  !!process.env.VITE_FAMILIA_CLINICA_MODO || process.env.E2E_FAMILIA_LIGADA === "1",
   "Só no build sem a variável (funcionalidade desligada)",
 );
 
