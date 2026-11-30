@@ -53,10 +53,15 @@ export function testeDoPapel(papel: Papel) {
 }
 
 export async function semRolagemHorizontal(page: Page) {
-  const { scroll, largura } = await page.evaluate(() => ({
+  // INT-2: com emulação de celular, conteúdo largo alarga a própria janela
+  // (innerWidth passa de 390); compara com o viewport pedido, não com innerWidth.
+  const pedido = page.viewportSize()?.width ?? 0;
+  const medido = await page.evaluate(() => ({
     scroll: document.documentElement.scrollWidth,
-    largura: window.innerWidth,
+    janela: window.innerWidth,
   }));
+  const largura = pedido || medido.janela;
+  const scroll = Math.max(medido.scroll, medido.janela);
   expect(scroll, `rolagem horizontal: ${scroll}px de conteúdo em ${largura}px`).toBeLessThanOrEqual(
     largura + 1,
   );
